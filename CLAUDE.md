@@ -1,0 +1,177 @@
+# CLAUDE.md — SpaceFit AR
+
+Application web de fit mobilier 3D & AR (catalogue fabricants, studio CAO sur-mesure,
+test caméra à l'échelle 1:1, capture photo multi-angles). Projet portfolio PropTech :
+le code doit être propre, modulaire, typé strictement, et de qualité « SaaS en production ».
+
+Architecture détaillée : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — à relire avant toute
+modification structurelle (modèle de scène, historique, AR).
+
+## Règle d'échelle (non négociable)
+
+- **1 unité Three.js = 1 mètre**, partout : core, scène, catalogue, AR, exports GLB/USDZ.
+- L'UI affiche et saisit en **cm** (1 décimale) ou mm. Toute conversion passe par
+  `src/core/units` (`cm()`, `mm()`, `toCm()`, `formatCm()`…). Jamais de `* 100` / `/ 100` épars.
+- Axes : **Y vers le haut**, sol à `y = 0`, face avant vers `+Z`.
+  Dimensions produit : **L = X (largeur), P = Z (profondeur), H = Y (hauteur)**.
+- Un objet posé a `boundingBox.min.y === 0`. Aucune mise à l'échelle n'est appliquée en AR.
+- Rotations stockées en radians, affichées en degrés (snap 15° par défaut).
+
+## Stack
+
+React 19 · Vite 8 · TypeScript 6.0 strict · Tailwind CSS v4 · lucide-react · three ·
+@react-three/fiber · @react-three/drei · three-bvh-csg · @react-three/xr · zustand + immer ·
+idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate. Pas d'autre dépendance sans la justifier.
+
+Versions épinglées volontairement (stabilité) :
+- `three` et `@types/three` à la **même** version exacte (0.187.0) — les monter ensemble.
+- `typescript` ~6.0 : typescript-eslint ne supporte pas encore TS 7.
+
+## Commandes
+
+```bash
+npm install
+npm run dev          # serveur local http://localhost:5173
+npm run dev:host     # HTTPS + exposé sur le LAN (test caméra/AR sur smartphone)
+npm run build        # tsc -b && vite build — doit passer sans erreur à la fin de chaque phase
+npm run preview      # sert le build
+npm run typecheck    # tsc -b --noEmit
+npm run lint         # eslint
+npm run test         # vitest run (core : unités, document, historique, CSG)
+```
+
+Sur smartphone : même réseau Wi-Fi, ouvrir `https://<ip-du-pc>:5173`, accepter le certificat
+auto-signé. La caméra et WebXR exigent HTTPS.
+
+## Organisation du code
+
+```
+src/app        shell, routes, layout, providers
+src/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, export
+src/three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
+src/features   catalog | studio | ar | capture | gallery (chaque feature autonome)
+src/stores     stores zustand transverses (creations, gallery, prefs)
+src/lib        persistance IndexedDB, utilitaires navigateur
+src/ui         design system (Button, Sheet, NumberInputCm…)
+```
+
+Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` utilisable partout.
+**`src/core` n'importe jamais React, R3F ni un fichier de `features`.**
+
+## Modèle de scène, CSG et historique
+
+- Tout objet (catalogue ou création) est un `SceneDocument` : JSON pur, normalisé
+  (`nodes: Record<NodeId, SceneNode>`), versionné (`schemaVersion`).
+- Nœuds : `primitive` | `group` | `boolean` (union/subtract/intersect) | `shell` (Vider).
+  Couper / Vider / Attacher **ajoutent un nœud** : jamais de modification destructive.
+- Chemin de rendu unique : `src/three/buildSceneObject.ts` (document → graphe Three.js),
+  utilisé par la visionneuse, les vignettes hors écran, et plus tard l'AR, les exports et
+  la capture. Géométries (`getPrimitiveGeometry`) et matières (`getMaterial`) viennent de
+  caches partagés : ne jamais les `dispose()` depuis un composant.
+- Catalogue : chaque meuble est décrit en cm par étendues min/max (`FurnitureBuilder`) ; un
+  test vérifie que la boîte englobante du modèle égale les cotes de la fiche.
+- La géométrie est **dérivée** : `core/csg/evaluate` (three-bvh-csg) avec cache par hash de
+  sous-arbre. On ne stocke jamais de BufferGeometry dans le document ni dans l'historique.
+- Toute mutation du document passe par une commande pure de `core/commands`, exécutée via
+  `produceWithPatches` (immer). L'historique stocke les patches / inversePatches.
+- Les interactions continues (gizmo, slider) sont regroupées en **transaction**
+  (`beginTransaction` / `commitTransaction`) = une seule entrée d'historique.
+- Sélection, caméra, outil actif : état UI, non historisé.
+
+## Studio (Phase 2) — points d'attention
+
+- `core/commands` : toute modification du document est une « recette » pure ; `core/history`
+  l'exécute via immer (`applyCommand`) et gère annuler/rétablir. Les réglages continus
+  (curseurs, flèches clavier) passent un `coalesceKey` pour fusionner en une seule étape.
+- Le gizmo ne touche PAS le document pendant le geste : seul l'objet Three.js bouge, la
+  commande part au relâchement (`applyGizmoTransform`). Une mise à l'échelle devient de
+  vraies dimensions (`scale` reste à 1), y compris pour un volume évidé.
+- Une opération (`boolean`, `shell`) adopte la transformation de sa pièce principale
+  (`adoptTransform`) ; un groupe a son pivot au centre de son contenu.
+- `core/csg/evaluate` rend la géométrie dans le repère local du nœud. three-bvh-csg exprime
+  son résultat dans le repère de l'opérande A : on « cuit » donc chaque opérande (clone +
+  matrice) avant d'opérer. Les primitives n'ont aucun groupe de géométrie (`clearGroups`).
+- Dimensions hors-tout affichées : `computeExactBounds` (CSG compris), jamais `computeBounds`
+  seul dès qu'il peut y avoir une découpe.
+- La vue Blueprint est en SVG (`core/geometry/outline`), pas en WebGL.
+- Qualité : `three/quality.ts` et `three/stage/ambiances.ts` n'importent pas Three.js
+  (utilisés par l'interface) ; tout canvas 3D passe par `QualityCanvas` + `StudioStage`.
+- Persistance : `lib/persistence/creations.ts` (IndexedDB, sauvegarde automatique du Studio).
+- `tools/render-harness/` : banc de rendu de développement (visuels de maquette / README),
+  hors build.
+
+## Conventions TypeScript
+
+- `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`.
+- Interdit : `any`, `@ts-ignore`, `as unknown as`. `@ts-expect-error` seulement avec commentaire.
+- Unions discriminées (`kind`, `type`) + `switch` exhaustif (`assertNever`).
+- Ids typés par « brand » (`NodeId`, `MaterialId`, `ProductId`).
+- Composants : fonctions nommées, un composant exporté par fichier, `PascalCase.tsx` ;
+  hooks `useXxx.ts` ; modules non React `camelCase.ts`.
+- Pas d'export par défaut (sauf pages lazy-loadées si nécessaire).
+
+## Conventions 3D / R3F
+
+- Aucun asset externe (modèles, HDRI, textures distantes) : géométries et textures PBR
+  **procédurales** (canvas), générées une fois et mises en cache.
+- Libérer géométries, matériaux et textures créés manuellement (`dispose`) au démontage.
+- Ne jamais créer d'objets Three dans le corps d'un rendu sans `useMemo`.
+- Pas de `setState` React dans `useFrame` : muter les refs.
+- Recalcul CSG au relâchement d'un gizmo, pas à chaque frame.
+- Canvas AR/capture : `preserveDrawingBuffer: true`, `alpha: true`.
+- Ombres : `PCFShadowMap` (`shadows="percentage"` en R3F) — `PCFSoftShadowMap` a été retiré
+  de three. Pas de `<Text>` drei (police chargée depuis un CDN) : étiquettes en sprites canvas.
+- Aucun travail périodique hors écran ne doit dépendre de `requestAnimationFrame`
+  (suspendu en arrière-plan) : utiliser `setTimeout`.
+- Routes AR et Studio chargées en lazy (`React.lazy`).
+
+## UI / UX
+
+- Mobile-first pour l'AR et le catalogue, ergonomie desktop pour le Studio.
+- Langue de l'interface : **français**. Code, noms de variables et commits : anglais.
+- Tailwind v4, tokens dans `@theme` (`src/styles/index.css`) ; pas de couleurs en dur.
+- Accessibilité : boutons icône avec `aria-label`, focus visible, cibles tactiles ≥ 44 px.
+- Toujours gérer : permission caméra refusée, HTTPS absent, WebXR non supporté.
+
+## Hébergement : GitHub Pages
+
+L'application est un site 100 % statique publié sur GitHub Pages (HTTPS natif, requis pour
+la caméra et WebXR sur smartphone).
+
+- **`base` Vite** : `/` en dev ; en build de production, `/<nom-du-dépôt>/`, déduit de
+  `GITHUB_REPOSITORY` (CI) ou de `git remote get-url origin` (build local). `VITE_BASE`
+  permet de le forcer. Voir `resolveBase` dans `vite.config.ts`.
+- **Aucun chemin absolu** vers un asset dans le code (`/image.png` casserait sous
+  `/<dépôt>/`) : importer l'asset ou utiliser `import.meta.env.BASE_URL`.
+- **Routage** : `HashRouter` uniquement (`/#/studio`). Jamais de `BrowserRouter` ni de route
+  qui dépende d'une réécriture serveur : un rafraîchissement donnerait un 404 sur Pages.
+- **Déploiement** : `.github/workflows/deploy.yml` (lint + tests + build puis
+  `actions/deploy-pages`) se déclenche **uniquement sur un push vers `prod`**.
+  Réglage unique côté GitHub : Settings › Pages › Source = « GitHub Actions ».
+
+## Git : deux branches, `dev` et `prod`
+
+- **`dev`** — branche de travail par défaut : fonctionnalités, prototypes, correctifs,
+  étapes intermédiaires. Tout le développement se fait ici.
+- **`prod`** — version en ligne, strictement stable (celle que voient les recruteurs).
+  **On ne code jamais directement sur `prod`** : elle ne reçoit que des fusions de `dev`.
+
+Règles de commit et de push :
+
+1. **Travail en cours, sous-étape, correctif** : commit au format Conventional Commits
+   (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`…), en anglais, puis push sur `dev`.
+2. **Fin de phase / version stable** : seulement après (a) `npm run build` sans erreur
+   TypeScript/Vite, et (b) la validation explicite de Rayen — fusionner `dev` dans `prod`
+   (`git checkout prod && git merge --no-ff dev`), pousser `prod` (ce qui met en ligne),
+   puis revenir sur `dev`.
+3. **Avant CHAQUE `git push`** : annoncer à Rayen la branche visée (`dev` ou `prod`) et
+   résumer en 2 lignes l'avancement inclus.
+4. Ne jamais pousser sur `prod` sans validation, ne jamais forcer (`--force`) une branche
+   partagée, ne jamais committer `node_modules`, `dist` ou des secrets.
+
+## Workflow
+
+- Travail par phases (0 → 4). **À la fin de chaque phase : `npm run build` sans erreur
+  TypeScript, puis attendre la validation de Rayen avant la phase suivante.**
+- Toute logique du core est couverte par des tests Vitest (`*.test.ts` à côté du fichier).
+- Commits : Conventional Commits en anglais (`feat(studio): add hollow tool`).
