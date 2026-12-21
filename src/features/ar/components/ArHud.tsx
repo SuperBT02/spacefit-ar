@@ -1,5 +1,9 @@
 import {
   Box,
+  Camera,
+  Check,
+  Images,
+  LayoutGrid,
   Download,
   Grid3x3,
   LocateFixed,
@@ -18,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { degToRad, formatDimensions } from '@/core/units';
+import { angleError, ANGLE_TOLERANCE, CAPTURE_ANGLES, rotationForAzimuth, viewAzimuth } from '@/features/capture/angles';
 import { FinishSwatch } from '@/features/catalog/components/FinishSwatch';
 import { cn } from '@/lib/cn';
 import { usePrefsStore } from '@/stores/prefsStore';
@@ -26,7 +31,20 @@ import type { ArCapabilities, ArMode } from '../capabilities';
 import { downloadModel, openQuickLook } from '../exportModel';
 import { productSubject, type SubjectChoice } from '../subject';
 
-type SheetTab = 'article' | 'material' | 'settings' | 'export';
+type SheetTab = 'article' | 'material' | 'photo' | 'settings' | 'export';
+
+/** Actions de capture, fournies par la page (qui détient la vidéo et le canvas 3D). */
+export interface CaptureActions {
+  /** Prend la photo composite ; `label` nomme le point de vue. */
+  shoot: (label: string) => Promise<void>;
+  /** Génère la planche 4 angles, sur fond studio ou sur l'image de la pièce. */
+  sheet: (withRoom: boolean) => Promise<void>;
+  openGallery: () => void;
+  /** Nombre de photos prises pendant cet essai. */
+  count: number;
+  /** Le flux caméra est-il affiché ? */
+  live: boolean;
+}
 
 interface ArHudProps {
   mode: ArMode;
@@ -36,6 +54,8 @@ interface ArHudProps {
   onOpenQuality: () => void;
   /** Gyroscope (mode Caméra Live) : disponible, actif, bascule. */
   gyro?: { supported: boolean; active: boolean; toggle: () => void };
+  /** Capture photo (absente en AR native : la caméra n'y est pas accessible au navigateur). */
+  capture?: CaptureActions;
 }
 
 const MODE_LABELS: Record<ArMode, string> = {
@@ -50,13 +70,16 @@ const MODE_LABELS: Record<ArMode, string> = {
  * N'utilise ni le routeur ni le contexte React de la page : elle peut être rendue dans
  * la surcouche DOM d'une session WebXR.
  */
-export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyro }: ArHudProps) {
+export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyro, capture }: ArHudProps) {
   const subject = useArStore((state) => state.subject);
   const showDimensions = useArStore((state) => state.showDimensions);
   const placed = useArStore((state) => state.placed);
   const surfaceFound = useArStore((state) => state.surfaceFound);
   const unit = usePrefsStore((state) => state.unit);
   const [tab, setTab] = useState<SheetTab | null>(null);
+  const [shooting, setShooting] = useState(false);
+  const placement = useArStore((state) => state.placement);
+  const guide = useArStore((state) => state.guide);
   const store = useArStore.getState();
   if (!subject) return null;
 
@@ -67,12 +90,36 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
   const tabs: ReadonlyArray<{ id: SheetTab; label: string; icon: LucideIcon; show: boolean }> = [
     { id: 'article', label: 'Article', icon: Sofa, show: true },
     { id: 'material', label: 'Matière', icon: Palette, show: !!subject.product },
+    { id: 'photo', label: 'Photo', icon: Camera, show: !!capture },
     { id: 'settings', label: 'Réglages', icon: SlidersHorizontal, show: !xr },
     { id: 'export', label: 'Exporter', icon: Download, show: !xr },
   ];
 
+  // Guide multi-angles : prochain point de vue à photographier et écart à la cible.
+  const target = guide.active ? CAPTURE_ANGLES.find((angle) => !guide.done.includes(angle.id)) : undefined;
+  const error = target ? angleError(viewAzimuth(placement), target.azimuth) : 0;
+  const aligned = !target || Math.abs(error) <= ANGLE_TOLERANCE;
+  const guideComplete = guide.active && !target;
+
+  const shoot = async () => {
+    if (!capture || shooting) return;
+    if (target && !aligned) {
+      // Pas encore au bon angle : on y amène l'objet, la photo se prend au toucher suivant.
+      store.setPlacement({ rotation: rotationForAzimuth(placement, target.azimuth) });
+      return;
+    }
+    setShooting(true);
+    try {
+      await capture.shoot(target?.label ?? 'Vue libre');
+      if (target) store.markAngleDone(target.id);
+    } finally {
+      setShooting(false);
+    }
+  };
+
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col text-white">
+      {shooting && <div className="absolute inset-0 animate-pulse bg-white/70" aria-hidden />}
       {/* ── Barre d'état ─────────────────────────────────────────────────────────── */}
       <div className="flex items-start gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <RoundButton label="Quitter l’essai" onClick={onClose} dark>
@@ -94,7 +141,16 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
           {surfaceFound ? 'Visez l’endroit voulu, puis touchez « Placer ici ».' : 'Déplacez lentement le téléphone en visant le sol.'}
         </p>
       )}
-      {!xr && tab === null && (
+      {guide.active && (
+        <p className="mx-auto mt-2 max-w-[18rem] rounded-2xl bg-black/75 px-4 py-2.5 text-center text-sm font-semibold" aria-live="polite">
+          {guideComplete
+            ? 'Les 4 points de vue sont pris. Retrouvez-les dans la galerie.'
+            : aligned
+              ? `Point de vue « ${target?.label} » : prenez la photo.`
+              : `Point de vue « ${target?.label} » : pivotez l’objet de ${Math.round(Math.abs(error))}°, ou touchez le déclencheur orange pour l’aligner.`}
+        </p>
+      )}
+      {!xr && tab === null && !guide.active && (
         <p className="mx-auto mt-2 max-w-[18rem] rounded-2xl bg-black/65 px-4 py-2 text-center text-xs font-semibold">
           Glissez pour déplacer l’objet · deux doigts ou molette pour le pivoter
         </p>
@@ -128,8 +184,26 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
             )}
       </div>
 
+      {/* ── Déclencheur ──────────────────────────────────────────────────────────── */}
+      <div className="mt-auto flex justify-center pb-3">
+        {capture && (
+          <button
+            type="button"
+            aria-label={target && !aligned ? `Aligner l’objet sur « ${target.label} »` : `Prendre la photo${target ? ` « ${target.label} »` : ''}`}
+            disabled={shooting || guideComplete}
+            onClick={shoot}
+            className={cn(
+              'pointer-events-auto grid size-[4.5rem] place-items-center rounded-full border-4 border-white bg-white/35 p-1 shadow-float disabled:opacity-40',
+              target && !aligned && 'border-accent',
+            )}
+          >
+            <span className={cn('size-full rounded-full', target && !aligned ? 'bg-accent' : 'bg-white')} />
+          </button>
+        )}
+      </div>
+
       {/* ── Panneau bas ──────────────────────────────────────────────────────────── */}
-      <div className="pointer-events-auto mt-auto rounded-t-3xl bg-surface px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink shadow-float">
+      <div className="pointer-events-auto rounded-t-3xl bg-surface px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink shadow-float">
         <span className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-line-strong" aria-hidden />
         <div className="flex items-center gap-3">
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sunken text-brand">
@@ -167,8 +241,9 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
                   tab === item.id ? 'bg-surface text-ink shadow-sm' : 'text-muted',
                 )}
               >
-                <item.icon size={14} aria-hidden />
-                {item.label}
+                <item.icon size={15} aria-hidden />
+                {/* Sur un écran étroit, seul l'onglet actif garde son libellé visible. */}
+                <span className={cn(tab !== item.id && 'max-[26rem]:sr-only')}>{item.label}</span>
               </button>
             ))}
         </div>
@@ -225,12 +300,113 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
               </ul>
             )}
 
+            {tab === 'photo' && capture && <PhotoPanel capture={capture} />}
             {tab === 'settings' && <CalibrationPanel gyro={gyro} live={mode === 'camera'} />}
             {tab === 'export' && <ExportPanel ios={capabilities.ios} />}
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+/* ── Capture : guide 4 angles et planche automatique ──────────────────────────────────── */
+
+function PhotoPanel({ capture }: { capture: CaptureActions }) {
+  const guide = useArStore((state) => state.guide);
+  const { setGuideActive } = useArStore.getState();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const makeSheet = (withRoom: boolean) => async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await capture.sheet(withRoom);
+    } catch (cause) {
+      console.error('Planche impossible :', cause);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-extrabold">Guide 4 points de vue</h3>
+            <p className="text-xs text-muted">
+              {guide.active ? `${guide.done.length} sur ${CAPTURE_ANGLES.length} pris` : 'Face, 3/4 gauche, 3/4 droit et profil'}
+            </p>
+          </div>
+          <Toggle icon={Camera} selected={guide.active} onClick={() => setGuideActive(!guide.active)}>
+            {guide.active ? 'Arrêter' : 'Démarrer'}
+          </Toggle>
+        </div>
+        <ol className="grid grid-cols-4 gap-2" aria-label="Progression du guide">
+          {CAPTURE_ANGLES.map((angle) => {
+            const done = guide.done.includes(angle.id);
+            const next = guide.active && !done && CAPTURE_ANGLES.find((item) => !guide.done.includes(item.id))?.id === angle.id;
+            return (
+              <li key={angle.id} className="flex flex-col items-center gap-1.5">
+                <span
+                  className={cn(
+                    'grid h-12 w-full place-items-center rounded-xl border-2',
+                    done ? 'border-brand bg-brand-soft text-brand' : next ? 'border-accent text-accent' : 'border-line text-muted',
+                  )}
+                >
+                  {done ? <Check size={20} aria-hidden /> : <Camera size={18} aria-hidden />}
+                </span>
+                <span className={cn('text-center text-[0.6875rem] leading-tight font-bold', done || next ? 'text-ink' : 'text-muted')}>
+                  {angle.label}
+                  <span className="sr-only">{done ? ' : pris' : next ? ' : à prendre' : ''}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section>
+        <h3 className="text-sm font-extrabold">Planche automatique</h3>
+        <p className="mb-2 text-xs text-muted">Quatre rendus avec les cotes, générés d’un coup sans bouger le téléphone.</p>
+        <div className="flex flex-wrap gap-2">
+          <ActionPill icon={LayoutGrid} disabled={busy} onClick={makeSheet(false)}>
+            {busy ? 'Génération…' : 'Fond studio'}
+          </ActionPill>
+          {capture.live && (
+            <ActionPill icon={LayoutGrid} disabled={busy} onClick={makeSheet(true)}>
+              Sur ma pièce
+            </ActionPill>
+          )}
+        </div>
+        {failed && (
+          <p className="mt-2 text-xs font-semibold text-accent" role="alert">
+            La planche n’a pas pu être générée. Réessayez.
+          </p>
+        )}
+      </section>
+
+      <ActionPill icon={Images} onClick={capture.openGallery}>
+        Ouvrir la galerie{capture.count > 0 ? ` (${capture.count} ${capture.count > 1 ? 'nouvelles photos' : 'nouvelle photo'})` : ''}
+      </ActionPill>
+    </div>
+  );
+}
+
+function ActionPill({ icon: Icon, disabled, onClick, children }: { icon: LucideIcon; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-bold disabled:opacity-50"
+    >
+      <Icon size={16} aria-hidden />
+      {children}
+    </button>
   );
 }
 

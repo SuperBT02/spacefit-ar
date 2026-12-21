@@ -11,6 +11,10 @@ import type { Orientation } from './useDeviceOrientation';
 export interface SceneBridge {
   camera: PerspectiveCamera;
   invalidate: () => void;
+  /** Canvas WebGL de la scène (pour la capture photo). */
+  canvas: HTMLCanvasElement;
+  /** Rend immédiatement une image : garantit un tampon à jour avant une capture. */
+  render: () => void;
 }
 
 interface CameraViewProps {
@@ -134,12 +138,14 @@ export function CameraView({ videoRef, live, bridgeRef }: CameraViewProps) {
 function Bridge({ bridgeRef }: { bridgeRef: RefObject<SceneBridge | null> }) {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const invalidate = useThree((state) => state.invalidate);
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
   useEffect(() => {
-    bridgeRef.current = { camera, invalidate };
+    bridgeRef.current = { camera, invalidate, canvas: gl.domElement, render: () => gl.render(scene, camera) };
     return () => {
       bridgeRef.current = null;
     };
-  }, [bridgeRef, camera, invalidate]);
+  }, [bridgeRef, camera, invalidate, gl, scene]);
   return null;
 }
 

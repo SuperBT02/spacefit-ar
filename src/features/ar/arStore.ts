@@ -48,6 +48,8 @@ interface ArState {
   placeRequest: number;
   /** Rapport largeur / hauteur de la vue, pour cadrer l'objet à son arrivée. */
   viewAspect: number;
+  /** Guide de capture : actif, et points de vue déjà photographiés. */
+  guide: { active: boolean; done: string[] };
 
   setSubject: (subject: ArSubject) => void;
   setPlacement: (placement: Partial<Placement>) => void;
@@ -61,6 +63,8 @@ interface ArState {
   setLight: (light: LightEstimate) => void;
   setSurfaceFound: (found: boolean) => void;
   setViewAspect: (aspect: number) => void;
+  setGuideActive: (active: boolean) => void;
+  markAngleDone: (id: string) => void;
 }
 
 /**
@@ -88,6 +92,7 @@ export const useArStore = create<ArState>()((set) => ({
   surfaceFound: false,
   placeRequest: 0,
   viewAspect: 0.5,
+  guide: { active: false, done: [] },
 
   setSubject: (subject) =>
     set((state) => {
@@ -105,5 +110,8 @@ export const useArStore = create<ArState>()((set) => ({
   setGyro: (gyro) => set({ gyro }),
   setLight: (light) => set({ light }),
   setSurfaceFound: (surfaceFound) => set((state) => (state.surfaceFound === surfaceFound ? state : { surfaceFound })),
+  // Activer le guide repart d'une série vierge.
+  setGuideActive: (active) => set({ guide: { active, done: [] } }),
+  markAngleDone: (id) => set((state) => ({ guide: { ...state.guide, done: state.guide.done.includes(id) ? state.guide.done : [...state.guide.done, id] } })),
   setViewAspect: (viewAspect) => set((state) => (Math.abs(state.viewAspect - viewAspect) < 0.01 ? state : { viewAspect })),
 }));

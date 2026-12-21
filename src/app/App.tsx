@@ -3,7 +3,7 @@ import { HashRouter, Route, Routes } from 'react-router';
 import { CatalogPage } from '@/features/catalog/CatalogPage';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AppShell } from './layout/AppShell';
-import { GalleryPage, NotFoundPage } from './pages/upcoming';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 // La fiche produit embarque React Three Fiber : chargée à la demande.
 const ProductPage = lazy(() =>
@@ -14,6 +14,10 @@ const ProductPage = lazy(() =>
 const StudioPage = lazy(() => import('@/features/studio/StudioPage').then((module) => ({ default: module.StudioPage })));
 const CreationsPage = lazy(() =>
   import('@/features/studio/CreationsPage').then((module) => ({ default: module.CreationsPage })),
+);
+
+const GalleryPage = lazy(() =>
+  import('@/features/gallery/GalleryPage').then((module) => ({ default: module.GalleryPage })),
 );
 
 // L'essai en situation (caméra, WebXR) s'affiche en plein écran, hors de la coquille.

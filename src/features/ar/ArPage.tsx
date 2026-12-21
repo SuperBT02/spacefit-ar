@@ -3,13 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { QualitySettings } from '@/app/layout/QualitySettings';
 import { cn } from '@/lib/cn';
+import { canvasToBlob, composePhoto } from '@/features/capture/compose';
+import { buildSheet } from '@/features/capture/sheet';
+import { savePhoto } from '@/lib/persistence/gallery';
+import { usePrefsStore } from '@/stores/prefsStore';
 import { DEFAULT_CALIBRATION, useArStore } from './arStore';
 import { applyOrientation, CameraView, type SceneBridge } from './camera/CameraView';
 import { useCameraStream, type CameraStatus } from './camera/useCameraStream';
 import { useDeviceOrientation } from './camera/useDeviceOrientation';
 import { useVideoLight } from './camera/useVideoLight';
 import { detectArCapabilities, preferredMode, type ArCapabilities, type ArMode } from './capabilities';
-import { ArHud } from './components/ArHud';
+import { ArHud, type CaptureActions } from './components/ArHud';
 import { listSubjectChoices, resolveSubject, type SubjectChoice } from './subject';
 import { XrView, xrStore } from './webxr/XrView';
 
@@ -103,6 +107,56 @@ export function ArPage() {
 
   const onXrEnd = useCallback(() => setStage('intro'), []);
 
+  /* ── Capture photo ──────────────────────────────────────────────────────────────── */
+  const [photoCount, setPhotoCount] = useState(0);
+  const isLive = stage === 'camera' && camera.status === 'live';
+  const capture: CaptureActions = {
+    count: photoCount,
+    live: isLive,
+    openGallery: () => {
+      camera.stop();
+      navigate('/galerie');
+    },
+    shoot: async (label) => {
+      const current = useArStore.getState().subject;
+      if (!bridge.current || !current) return;
+      bridge.current.render();
+      const photo = composePhoto({ scene: bridge.current.canvas, video: isLive ? camera.videoRef.current : null });
+      await savePhoto({
+        blob: await canvasToBlob(photo, 'image/jpeg', 0.92),
+        width: photo.width,
+        height: photo.height,
+        subjectName: current.name,
+        subjectSize: current.size,
+        label,
+      });
+      setPhotoCount((count) => count + 1);
+    },
+    sheet: async (withRoom) => {
+      const current = useArStore.getState().subject;
+      if (!current) return;
+      const video = withRoom && isLive ? camera.videoRef.current : null;
+      const sheet = await buildSheet({
+        doc: current.doc,
+        name: current.name,
+        caption: current.caption,
+        size: current.size,
+        unit: usePrefsStore.getState().unit,
+        backdrop: video,
+        ...(video && { backdropSize: { width: video.videoWidth, height: video.videoHeight } }),
+      });
+      await savePhoto({
+        blob: await canvasToBlob(sheet, 'image/jpeg', 0.92),
+        width: sheet.width,
+        height: sheet.height,
+        subjectName: current.name,
+        subjectSize: current.size,
+        label: withRoom ? 'Planche 4 angles · ma pièce' : 'Planche 4 angles · studio',
+      });
+      setPhotoCount((count) => count + 1);
+    },
+  };
+
   // La caméra n'a pas pu démarrer : on bascule sur l'aperçu, avec l'explication.
   const cameraFailed = stage === 'camera' && (camera.status === 'denied' || camera.status === 'unavailable' || camera.status === 'error');
 
@@ -122,6 +176,7 @@ export function ArPage() {
       choices={choices}
       onClose={close}
       onOpenQuality={() => setQualityOpen(true)}
+      {...(mode !== 'webxr' && { capture })}
       {...(mode !== 'webxr' && { gyro: { supported: orientation.supported && capabilities.camera, active: orientation.active, toggle: toggleGyro } })}
     />
   );
