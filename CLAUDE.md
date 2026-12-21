@@ -100,6 +100,23 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - `tools/render-harness/` : banc de rendu de développement (visuels de maquette / README),
   hors build.
 
+## AR (Phase 3) — points d'attention
+
+- `features/ar/ArPage.tsx` est en plein écran, HORS de `AppShell`. Trois modes, choisis par
+  `capabilities.ts` : `webxr` (Chrome Android), `camera` (getUserMedia + calibration),
+  `preview` (fond neutre, sans caméra).
+- Échelle 1:1 : `PlacedObject` n'applique aucune mise à l'échelle ; il recentre seulement
+  l'objet sur son emprise au sol.
+- Mode caméra : caméra virtuelle = hauteur + inclinaison + champ de vision (`arStore`
+  `calibration`). Le gyroscope et les gestes écrivent directement sur la caméra Three.js
+  via `SceneBridge` (pas de rendu React à 60 Hz). Lumière estimée depuis l'image vidéo
+  (`useVideoLight`).
+- WebXR : `webxr/XrView.tsx` (`@react-three/xr` v6). L'interface passe par `XRDomOverlay` ;
+  `ArHud` n'utilise donc ni le routeur ni un contexte React de la page. Non testable sur
+  ordinateur : vérifier sur un Android compatible ARCore après toute modification.
+- Exports : `exportModel.ts` (USDZ pour AR Quick Look iOS, GLB). Les maillages multi-matières
+  issus du CSG sont éclatés par matière avant export.
+
 ## Conventions TypeScript
 
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`.

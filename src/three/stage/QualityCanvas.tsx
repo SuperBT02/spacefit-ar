@@ -9,6 +9,8 @@ interface QualityCanvasProps extends Omit<CanvasProps, 'dpr' | 'shadows' | 'gl' 
   children: ReactNode;
   /** `true` : conserve le tampon de dessin (nécessaire pour capturer l'image). */
   preserveDrawingBuffer?: boolean;
+  /** `true` : fond transparent (la 3D se superpose au flux caméra). */
+  transparent?: boolean;
 }
 
 /**
@@ -16,7 +18,7 @@ interface QualityCanvasProps extends Omit<CanvasProps, 'dpr' | 'shadows' | 'gl' 
  * anti-crénelage. En mode Auto, la densité baisse d'elle-même si la fluidité chute
  * (et remonte quand elle revient), pour rester utilisable sur les machines modestes.
  */
-export function QualityCanvas({ children, preserveDrawingBuffer = false, style, ...props }: QualityCanvasProps) {
+export function QualityCanvas({ children, preserveDrawingBuffer = false, transparent = false, style, ...props }: QualityCanvasProps) {
   const { profile, epoch } = useQuality();
   const auto = usePrefsStore((state) => state.quality === 'auto');
   const ambiance = usePrefsStore((state) => state.ambiance);
@@ -30,8 +32,8 @@ export function QualityCanvas({ children, preserveDrawingBuffer = false, style, 
       key={`${epoch}-${preserveDrawingBuffer}`}
       shadows={profile.shadows ? 'percentage' : false}
       dpr={[Math.min(1, maxDpr), maxDpr]}
-      gl={{ antialias: profile.antialias, powerPreference: 'high-performance', preserveDrawingBuffer }}
-      style={{ background: `linear-gradient(${top}, ${bottom})`, ...style }}
+      gl={{ antialias: profile.antialias, powerPreference: 'high-performance', preserveDrawingBuffer, alpha: true }}
+      style={transparent ? { ...style } : { background: `linear-gradient(${top}, ${bottom})`, ...style }}
       {...props}
     >
       {auto && <PerformanceMonitor onChange={({ factor: next }) => setFactor(Math.round(next * 4) / 4)} />}
