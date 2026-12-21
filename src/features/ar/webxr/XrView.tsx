@@ -8,10 +8,17 @@ import { useQuality } from '@/three/stage/useQuality';
 import { useArStore } from '../arStore';
 import { footprintRadius, PlacedObject } from '../PlacedObject';
 
+/** Conteneur de l'interface superposée à la caméra pendant la session (DOM overlay). */
+const overlayRoot = typeof document === 'undefined' ? undefined : document.createElement('div');
+
 /**
  * Session WebXR `immersive-ar` (Chrome Android + ARCore). Les entrées manettes / mains
  * sont désactivées : l'objet se pilote par l'interface superposée (DOM overlay).
- * `light-estimation` est demandée en option pour éclairer l'objet comme la pièce réelle.
+ *
+ * ATTENTION : `customSessionInit` REMPLACE entièrement la demande de session construite
+ * par la librairie. Il doit donc tout lister : `local-floor` (repère au sol), `hit-test`
+ * (détection des surfaces) et `dom-overlay` (interface), plus `light-estimation` en
+ * option pour éclairer l'objet comme la pièce réelle.
  */
 export const xrStore = createXRStore({
   controller: false,
@@ -19,12 +26,14 @@ export const xrStore = createXRStore({
   gaze: false,
   transientPointer: false,
   screenInput: false,
-  hitTest: true,
-  anchors: false,
-  domOverlay: true,
   offerSession: false,
   emulate: false,
-  customSessionInit: { optionalFeatures: ['light-estimation'] },
+  ...(overlayRoot && { domOverlay: overlayRoot }),
+  customSessionInit: {
+    requiredFeatures: ['local-floor', 'hit-test', 'dom-overlay'],
+    optionalFeatures: ['light-estimation'],
+    ...(overlayRoot && { domOverlay: { root: overlayRoot } }),
+  },
 });
 
 interface XrViewProps {

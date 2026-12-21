@@ -14,6 +14,7 @@ import { useDeviceOrientation } from './camera/useDeviceOrientation';
 import { useVideoLight } from './camera/useVideoLight';
 import { detectArCapabilities, preferredMode, type ArCapabilities, type ArMode } from './capabilities';
 import { ArHud, type CaptureActions } from './components/ArHud';
+import { openQuickLook } from './exportModel';
 import { listSubjectChoices, resolveSubject, type SubjectChoice } from './subject';
 import { XrView, xrStore } from './webxr/XrView';
 
@@ -32,7 +33,8 @@ export function ArPage() {
   const [capabilities, setCapabilities] = useState<ArCapabilities | null>(null);
   const [choices, setChoices] = useState<SubjectChoice[]>([]);
   const [stage, setStage] = useState<Stage>('intro');
-  const [xrError, setXrError] = useState(false);
+  const [xrError, setXrError] = useState<string | null>(null);
+  const [quickLookBusy, setQuickLookBusy] = useState(false);
   const [qualityOpen, setQualityOpen] = useState(false);
   const camera = useCameraStream();
   const bridge = useRef<SceneBridge | null>(null);
@@ -84,16 +86,37 @@ export function ArPage() {
     await camera.start();
   }, [camera]);
 
-  const startXr = useCallback(async () => {
-    setXrError(false);
+  // La vue WebXR est déjà montée (voir le rendu) : `enterAR` trouve son canvas, et l'appel
+  // part directement du geste de l'utilisateur, comme l'exige le navigateur.
+  const startXr = useCallback(() => {
+    setXrError(null);
     setStage('webxr');
+    xrStore.enterAR().then(
+      (session) => {
+        if (!session) {
+          setXrError('Le navigateur n’a pas ouvert de session AR.');
+          setStage('intro');
+        }
+      },
+      (error: unknown) => {
+        console.warn('Session WebXR impossible :', error);
+        setXrError(describeXrError(error));
+        setStage('intro');
+      },
+    );
+  }, []);
+
+  const startQuickLook = useCallback(async () => {
+    const current = useArStore.getState().subject;
+    if (!current) return;
+    setQuickLookBusy(true);
     try {
-      const session = await xrStore.enterAR();
-      if (!session) throw new Error('Session AR refusée');
+      await openQuickLook(current.doc);
     } catch (error) {
-      console.warn('Session WebXR impossible :', error);
-      setXrError(true);
-      setStage('intro');
+      console.error('AR Quick Look impossible :', error);
+      setXrError('Le fichier AR n’a pas pu être préparé. Réessayez.');
+    } finally {
+      setQuickLookBusy(false);
     }
   }, []);
 
@@ -183,7 +206,9 @@ export function ArPage() {
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-ink">
-      {stage === 'webxr' ? (
+      {/* La vue WebXR reste montée dès l'écran d'accueil : son canvas doit exister avant
+          que l'on demande la session AR. */}
+      {capabilities.webxr && (stage === 'intro' || stage === 'webxr') ? (
         <XrView overlay={hud} onSessionEnd={onXrEnd} />
       ) : (
         <>
@@ -197,6 +222,8 @@ export function ArPage() {
           name={subject.name}
           capabilities={capabilities}
           xrError={xrError}
+          quickLookBusy={quickLookBusy}
+          onQuickLook={startQuickLook}
           onStartXr={startXr}
           onStartCamera={startCamera}
           onPreview={() => setStage('preview')}
@@ -220,14 +247,16 @@ export function ArPage() {
 interface IntroCardProps {
   name: string;
   capabilities: ArCapabilities;
-  xrError: boolean;
+  xrError: string | null;
+  quickLookBusy: boolean;
+  onQuickLook: () => void;
   onStartXr: () => void;
   onStartCamera: () => void;
   onPreview: () => void;
   onClose: () => void;
 }
 
-function IntroCard({ name, capabilities, xrError, onStartXr, onStartCamera, onPreview, onClose }: IntroCardProps) {
+function IntroCard({ name, capabilities, xrError, quickLookBusy, onQuickLook, onStartXr, onStartCamera, onPreview, onClose }: IntroCardProps) {
   const best = preferredMode(capabilities);
   return (
     <div className="absolute inset-0 grid place-items-end bg-ink/45 p-3 sm:place-items-center">
@@ -245,7 +274,7 @@ function IntroCard({ name, capabilities, xrError, onStartXr, onStartCamera, onPr
           {best === 'webxr' && 'Votre téléphone gère la réalité augmentée : l’objet sera ancré au sol, à sa taille réelle.'}
           {best === 'camera' &&
             (capabilities.ios
-              ? 'La caméra s’ouvre avec l’objet par-dessus. Pour un ancrage réel au sol, utilisez ensuite « Voir en AR (Quick Look) » dans Exporter.'
+              ? 'Sur iPhone et iPad, « Voir en AR » ouvre la visionneuse d’Apple : l’objet est ancré au sol, à sa taille réelle, dans votre pièce.'
               : 'La caméra s’ouvre avec l’objet par-dessus, à l’échelle. Vous réglez la hauteur pour que la grille colle à votre sol.')}
           {best === 'preview' &&
             (capabilities.secure
@@ -255,7 +284,7 @@ function IntroCard({ name, capabilities, xrError, onStartXr, onStartCamera, onPr
 
         {xrError && (
           <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-xs font-semibold text-accent" role="alert">
-            La session AR n’a pas pu démarrer (autorisation refusée ou ARCore indisponible). Essayez la caméra simple.
+            {xrError}
           </p>
         )}
 
@@ -265,8 +294,13 @@ function IntroCard({ name, capabilities, xrError, onStartXr, onStartCamera, onPr
               Démarrer l’AR à l’échelle 1:1
             </StartButton>
           )}
+          {capabilities.ios && (
+            <StartButton primary icon={<ScanLine size={19} aria-hidden />} onClick={onQuickLook}>
+              {quickLookBusy ? 'Préparation du modèle…' : 'Voir en AR dans ma pièce'}
+            </StartButton>
+          )}
           {capabilities.camera && (
-            <StartButton primary={!capabilities.webxr} icon={<Camera size={19} aria-hidden />} onClick={onStartCamera}>
+            <StartButton primary={!capabilities.webxr && !capabilities.ios} icon={<Camera size={19} aria-hidden />} onClick={onStartCamera}>
               {capabilities.webxr ? 'Utiliser la caméra simple' : 'Activer la caméra'}
             </StartButton>
           )}
@@ -277,8 +311,66 @@ function IntroCard({ name, capabilities, xrError, onStartXr, onStartCamera, onPr
             Retour
           </button>
         </div>
+
+        <Diagnostic capabilities={capabilities} />
       </section>
     </div>
+  );
+}
+
+/** Traduit l'échec d'une demande de session WebXR en explication utile. */
+function describeXrError(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'L’AR a été refusée : autorisez la caméra pour ce site, puis réessayez.';
+  }
+  if (name === 'NotSupportedError') {
+    return 'Ce téléphone ne peut pas ouvrir de session AR : installez ou mettez à jour « Services Google Play pour la RA » (ARCore), puis réessayez.';
+  }
+  const detail = error instanceof Error ? error.message : String(error);
+  return `La session AR n’a pas pu démarrer (${detail}). Essayez la caméra simple.`;
+}
+
+/**
+ * Explique, point par point, pourquoi tel mode est proposé : utile pour comprendre sur
+ * place ce qui manque (HTTPS, navigateur, ARCore) quand l'AR native n'apparaît pas.
+ */
+function Diagnostic({ capabilities }: { capabilities: ArCapabilities }) {
+  const xrApi = typeof navigator !== 'undefined' && 'xr' in navigator;
+  const rows: Array<{ ok: boolean; label: string; help: string }> = [
+    { ok: capabilities.secure, label: 'Connexion sécurisée (HTTPS)', help: 'Ouvrez le site avec une adresse en https://.' },
+    { ok: capabilities.camera, label: 'Accès à la caméra', help: 'Indisponible sans HTTPS ou sans caméra.' },
+    {
+      ok: xrApi,
+      label: 'Navigateur compatible WebXR',
+      help: capabilities.ios ? 'Safari sur iPhone ne le propose pas : utilisez « Voir en AR ».' : 'Utilisez Chrome sur Android.',
+    },
+    {
+      ok: capabilities.webxr,
+      label: 'AR native (ARCore)',
+      help: capabilities.ios
+        ? 'Remplacée sur iPhone par AR Quick Look.'
+        : 'Téléphone Android compatible ARCore requis, avec « Services Google Play pour la RA » à jour.',
+    },
+  ];
+  return (
+    <details className="mt-3 rounded-2xl bg-sunken/70 px-3.5 py-2.5 text-xs">
+      <summary className="cursor-pointer font-bold text-ink-soft">Ce que votre appareil permet</summary>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {rows.map((row) => (
+          <li key={row.label} className="flex gap-2">
+            <span className={cn('font-extrabold', row.ok ? 'text-brand' : 'text-accent')} aria-hidden>
+              {row.ok ? '✓' : '✕'}
+            </span>
+            <span>
+              <span className="font-semibold">{row.label}</span>
+              <span className="sr-only">{row.ok ? ' : disponible' : ' : indisponible'}</span>
+              {!row.ok && <span className="block text-muted">{row.help}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
