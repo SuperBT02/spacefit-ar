@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Neutres chauds — l'interface s'efface derrière les matières des meubles. */
+  --color-canvas: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-sunken: #efece5;
+  --color-line: #e3dfd6;
+  --color-line-strong: #cfc9bd;
+  --color-ink: #1b1d1c;
+  --color-ink-soft: #4a4e4b;
+  --color-muted: #747873;
+
+  /* Marque : vert sapin profond + accent terre cuite. */
+  --color-brand: #1d4a3e;
+  --color-brand-strong: #143529;
+  --color-brand-soft: #e2ece7;
+  --color-accent: #c8683f;
+  --color-accent-soft: #f8e9e1;
+
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(27 29 28 / 0.04), 0 8px 24px -12px rgb(27 29 28 / 0.12);
+  --shadow-float: 0 12px 40px -12px rgb(27 29 28 / 0.28);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    min-height: 100dvh;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  /* Champs numériques sans flèches : la saisie en cm reste lisible. */
+  input[type='number'] {
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
