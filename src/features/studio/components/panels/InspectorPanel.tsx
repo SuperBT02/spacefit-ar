@@ -323,7 +323,7 @@ export function Pill({ selected, onClick, disabled, children }: { selected: bool
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'min-h-9 rounded-full border px-3 text-xs font-bold transition-colors disabled:opacity-40',
+        'min-h-11 rounded-full border px-3 text-xs font-bold transition-colors disabled:opacity-40 lg:min-h-9',
         selected ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink',
       )}
     >
@@ -341,7 +341,7 @@ function TextField({ label, value, onCommit }: { label: string; value: string; o
         defaultValue={value}
         onBlur={(event) => event.currentTarget.value.trim() && event.currentTarget.value !== value && onCommit(event.currentTarget.value)}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-bold outline-none focus:border-brand"
+        className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm font-bold outline-none focus:border-brand"
       />
     </label>
   );

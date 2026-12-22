@@ -377,7 +377,7 @@ export function BlueprintView({ view }: BlueprintViewProps) {
             aria-label={label}
             title={label}
             onClick={action}
-            className="grid size-10 place-items-center text-ink-soft hover:bg-sunken hover:text-ink"
+            className="grid size-11 place-items-center text-ink-soft hover:bg-sunken hover:text-ink lg:size-10"
           >
             <Icon size={16} aria-hidden />
           </button>

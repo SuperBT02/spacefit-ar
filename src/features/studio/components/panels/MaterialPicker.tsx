@@ -31,7 +31,7 @@ export function MaterialPicker({ value, onChange }: MaterialPickerProps) {
             >
               <span
                 className={cn(
-                  'size-10 rounded-xl ring-1 ring-ink/15 transition-shadow',
+                  'size-11 rounded-xl ring-1 ring-ink/15 transition-shadow',
                   selected && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
                 )}
                 style={{
@@ -58,7 +58,7 @@ export function MaterialPicker({ value, onChange }: MaterialPickerProps) {
           type="color"
           value={resolved.color}
           onChange={(event) => onChange({ ...value, color: event.target.value }, true)}
-          className="size-9 cursor-pointer rounded-lg border border-line bg-surface p-0.5"
+          className="size-11 cursor-pointer rounded-lg border border-line bg-surface p-0.5"
         />
       </div>
 

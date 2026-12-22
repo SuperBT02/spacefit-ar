@@ -123,7 +123,7 @@ function MaxDimensionInput({ label, placeholder, value, onChange }: MaxDimension
             const next = event.target.valueAsNumber;
             onChange(Number.isFinite(next) && next > 0 ? next : null);
           }}
-          className="h-11 w-full rounded-xl border border-line bg-surface pr-9 pl-3 text-sm font-semibold placeholder:font-normal placeholder:text-muted/60 focus:border-brand focus:outline-none"
+          className="h-11 w-full rounded-xl border border-line bg-surface pr-9 pl-3 text-sm font-semibold placeholder:font-normal placeholder:text-muted focus:border-brand focus:outline-none"
         />
         <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">cm</span>
       </div>

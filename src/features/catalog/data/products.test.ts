@@ -33,3 +33,12 @@ describe('catalogue — modèles procéduraux', () => {
     });
   });
 });
+
+describe('catalogue — vignettes pré-rendues', () => {
+  it('chaque produit a sa vignette statique (accueil sans moteur 3D)', () => {
+    const files = Object.keys(import.meta.glob('../thumbnails/*.webp'));
+    for (const product of PRODUCTS) {
+      expect(files, `vignette manquante : ${product.id}.webp`).toContain(`../thumbnails/${product.id}.webp`);
+    }
+  });
+});

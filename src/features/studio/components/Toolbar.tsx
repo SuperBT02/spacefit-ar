@@ -69,7 +69,7 @@ export function Toolbar() {
           value={snap.grid}
           onChange={(event) => store.setSnap({ grid: Number(event.target.value) })}
           className={cn(
-            'h-10 rounded-full border px-3 text-xs font-bold outline-none focus:border-brand',
+            'h-11 rounded-full border px-3 text-xs font-bold outline-none focus:border-brand lg:h-10',
             snap.grid > 0 ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft',
           )}
         >
@@ -121,7 +121,7 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-10 place-items-center rounded-full border border-line bg-surface text-ink-soft transition-colors hover:border-line-strong hover:text-ink disabled:opacity-35"
+      className="grid size-11 place-items-center rounded-full border border-line bg-surface text-ink-soft transition-colors hover:border-line-strong hover:text-ink disabled:opacity-35 lg:size-10"
     >
       {children}
     </button>
@@ -152,7 +152,7 @@ function SegmentButton({ selected, onClick, title, className, children }: Segmen
       title={title}
       onClick={onClick}
       className={cn(
-        'inline-flex h-[2.125rem] items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors',
+        'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors lg:h-[2.125rem]',
         selected ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
         className,
       )}
@@ -170,7 +170,7 @@ function Toggle({ selected, onClick, title, children }: { selected: boolean; onC
       title={title}
       onClick={onClick}
       className={cn(
-        'inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors',
+        'inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors lg:h-10',
         selected ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft hover:border-line-strong',
       )}
     >

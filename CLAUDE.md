@@ -114,6 +114,15 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - WebXR : `webxr/XrView.tsx` (`@react-three/xr` v6). L'interface passe par `XRDomOverlay` ;
   `ArHud` n'utilise donc ni le routeur ni un contexte React de la page. Non testable sur
   ordinateur : vérifier sur un Android compatible ARCore après toute modification.
+- WebXR, pose : seules les surfaces horizontales sont acceptées (normale du hit-test) ;
+  l'objet est tenu par une ancre WebXR (`anchors`, optionnel) recréée après chaque glisser.
+  Les gestes passent par `GestureLayer` (DOM) et le pont `interaction` de `XrView`.
+- Quick Look : toujours `allowsContentScaling=0` dans le fragment du lien (`quickLookFragment`),
+  sinon l'utilisateur peut agrandir le meuble et l'échelle 1:1 est fausse.
+- Vignettes du catalogue : images statiques `features/catalog/thumbnails/<id>.webp` (première
+  finition). Après modification d'un modèle ou d'une matière, les régénérer avec
+  `renderCatalogThumbnails` du banc de rendu ; un test échoue si une vignette manque.
+- Créations : fichier `.spacefit.json` (export / import validé par `isSceneDocument`).
 - Exports : `exportModel.ts` (USDZ pour AR Quick Look iOS, GLB). Les maillages multi-matières
   issus du CSG sont éclatés par matière avant export.
 

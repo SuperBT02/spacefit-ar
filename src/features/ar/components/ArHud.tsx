@@ -75,6 +75,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
   const showDimensions = useArStore((state) => state.showDimensions);
   const placed = useArStore((state) => state.placed);
   const surfaceFound = useArStore((state) => state.surfaceFound);
+  const surface = useArStore((state) => state.surface);
   const unit = usePrefsStore((state) => state.unit);
   const [tab, setTab] = useState<SheetTab | null>(null);
   const [shooting, setShooting] = useState(false);
@@ -85,7 +86,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
 
   const xr = mode === 'webxr';
   const aiming = xr && !placed;
-  const status = xr ? (placed ? 'Objet ancré au sol' : surfaceFound ? 'Sol détecté' : 'Recherche du sol…') : mode === 'camera' ? 'Aperçu calibré' : 'Fond neutre';
+  const status = xr ? (placed ? 'Objet ancré au sol' : surface === 'floor' ? 'Sol détecté' : surface === 'raised' ? 'Surface surélevée' : surface === 'wall' ? 'Surface verticale' : 'Recherche du sol…') : mode === 'camera' ? 'Aperçu calibré' : 'Fond neutre';
 
   const tabs: ReadonlyArray<{ id: SheetTab; label: string; icon: LucideIcon; show: boolean }> = [
     { id: 'article', label: 'Article', icon: Sofa, show: true },
@@ -144,7 +145,13 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
 
       {aiming && (
         <p className="mx-auto mt-2 max-w-[17rem] rounded-2xl bg-black/75 px-4 py-2.5 text-center text-sm font-semibold">
-          {surfaceFound ? 'Visez l’endroit voulu, puis touchez « Placer ici ».' : 'Déplacez lentement le téléphone en visant le sol.'}
+          {surface === 'floor'
+            ? 'Visez l’endroit voulu, puis touchez « Placer ici ».'
+            : surface === 'raised'
+              ? 'Cette surface est au-dessus du sol (table, lit…). Visez le sol, ou placez ici si c’est voulu.'
+              : surface === 'wall'
+                ? 'Cette surface est verticale : un meuble se pose au sol. Visez plus bas.'
+                : 'Déplacez lentement le téléphone en visant le sol.'}
         </p>
       )}
       {guide.active && (
@@ -154,6 +161,11 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
             : aligned
               ? `Point de vue « ${target?.label} » : prenez la photo.`
               : `Point de vue « ${target?.label} » : pivotez l’objet de ${Math.round(Math.abs(error))}°, ou touchez le déclencheur orange pour l’aligner.`}
+        </p>
+      )}
+      {xr && placed && tab === null && (
+        <p className="mx-auto mt-2 max-w-[18rem] rounded-2xl bg-black/65 px-4 py-2 text-center text-xs font-semibold">
+          Glissez un doigt pour déplacer l’objet · deux doigts pour le pivoter
         </p>
       )}
       {!xr && tab === null && !guide.active && (
@@ -232,7 +244,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
           )}
         </div>
 
-        <div className="mt-3 flex gap-1 rounded-full bg-sunken p-1" role="tablist" aria-label="Options de l’essai">
+        <div className="mt-3 flex gap-1 rounded-[1.25rem] bg-sunken p-1" role="tablist" aria-label="Options de l’essai">
           {tabs
             .filter((item) => item.show)
             .map((item) => (
@@ -243,13 +255,13 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
                 aria-selected={tab === item.id}
                 onClick={() => setTab(tab === item.id ? null : item.id)}
                 className={cn(
-                  'flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-colors',
-                  tab === item.id ? 'bg-surface text-ink shadow-sm' : 'text-muted',
+                  'flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-bold transition-colors sm:h-11 sm:flex-row sm:gap-1.5 sm:text-xs',
+                  tab === item.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft',
                 )}
               >
                 <item.icon size={15} aria-hidden />
-                {/* Sur un écran étroit, seul l'onglet actif garde son libellé visible. */}
-                <span className={cn(tab !== item.id && 'max-[26rem]:sr-only')}>{item.label}</span>
+                {/* Le libellé reste toujours visible : une icône seule se rate plus souvent. */}
+                <span className="max-w-full truncate">{item.label}</span>
               </button>
             ))}
         </div>
@@ -464,6 +476,7 @@ function CalibrationPanel({ gyro, live }: { gyro: ArHudProps['gyro']; live: bool
 
 function ExportPanel({ ios }: { ios: boolean }) {
   const subject = useArStore((state) => state.subject);
+  const unit = usePrefsStore((state) => state.unit);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState(false);
   if (!subject) return null;
@@ -487,8 +500,10 @@ function ExportPanel({ ios }: { ios: boolean }) {
         primary={ios}
         busy={busy === 'ar'}
         title="Voir en AR (Quick Look)"
-        hint={ios ? 'Ancrage réel au sol sur iPhone et iPad, à l’échelle 1:1' : 'Fichier .usdz, à ouvrir sur un iPhone ou un iPad'}
-        onClick={run('ar', () => (ios ? openQuickLook(subject.doc) : downloadModel(subject.doc, 'usdz')))}
+        hint={ios ? 'Ancrage réel au sol sur iPhone et iPad, taille réelle verrouillée' : 'Fichier .usdz, à ouvrir sur un iPhone ou un iPad'}
+        onClick={run('ar', () => (ios
+            ? openQuickLook(subject.doc, { title: subject.name, subtitle: formatDimensions(subject.size, unit) })
+            : downloadModel(subject.doc, 'usdz')))}
       />
       <ExportButton
         busy={busy === 'glb'}

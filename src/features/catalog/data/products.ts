@@ -55,9 +55,10 @@ export const PRODUCTS: readonly Product[] = [
     leadTimeWeeks: 6,
     highlights: ['Hauteur d’assise 45 cm', 'Coussins déhoussables', 'Pieds en bois massif'],
     finishes: [
+      // La première finition est celle des vignettes : une teinte qui se détache du fond clair.
+      finish('boucle-terracotta', 'Bouclé terracotta · chêne', { tissu: boucle('#c88a6a'), pieds: oak }),
       finish('boucle-ivoire', 'Bouclé ivoire · chêne', { tissu: boucle(), pieds: oak }),
       finish('lin-ardoise', 'Lin ardoise · noyer', { tissu: linen('#6f7478'), pieds: walnut }),
-      finish('boucle-terracotta', 'Bouclé terracotta · chêne', { tissu: boucle('#c88a6a'), pieds: oak }),
       finish('lin-sauge', 'Lin sauge · métal noir', { tissu: linen('#9aa58e'), pieds: blackMetal }),
     ],
     build: (materials) => buildSofa('canape-aalto', materials),
@@ -77,8 +78,8 @@ export const PRODUCTS: readonly Product[] = [
     leadTimeWeeks: 5,
     highlights: ['Hauteur d’assise 49 cm', 'Pieds fuselés', 'Assorti au canapé Aalto'],
     finishes: [
-      finish('boucle-ivoire', 'Bouclé ivoire · chêne', { tissu: boucle(), pieds: oak }),
       finish('boucle-moutarde', 'Bouclé moutarde · noyer', { tissu: boucle('#d1a54e'), pieds: walnut }),
+      finish('boucle-ivoire', 'Bouclé ivoire · chêne', { tissu: boucle(), pieds: oak }),
       finish('lin-ardoise', 'Lin ardoise · métal noir', { tissu: linen('#6f7478'), pieds: blackMetal }),
     ],
     build: (materials) => buildArmchair('fauteuil-coque', materials),

@@ -95,7 +95,7 @@ function LayerRow({ doc, id, depth, role }: LayerRowProps) {
     <li role="treeitem" aria-selected={selected} aria-level={depth + 1}>
       <div
         className={cn(
-          'group flex h-10 items-center gap-1 rounded-xl pr-1 transition-colors',
+          'group flex h-11 items-center gap-1 rounded-xl pr-1 transition-colors lg:h-10',
           selected ? 'bg-brand-soft' : 'hover:bg-sunken/70',
           !node.visible && 'opacity-55',
         )}
@@ -174,7 +174,7 @@ function RowToggle({ label, active, onClick, icon: Icon }: RowToggleProps) {
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-lg transition-opacity hover:bg-surface',
+        'grid size-11 shrink-0 place-items-center rounded-lg transition-opacity hover:bg-surface lg:size-8',
         active ? 'text-ink' : 'text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-lg:opacity-100',
       )}
     >

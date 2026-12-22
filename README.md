@@ -9,7 +9,7 @@ l'échelle 1:1, et photos multi-angles exportables.
 > 100 % front-end, sans serveur ni asset externe : tout — modèles 3D, matières, textures —
 > est généré par le code.
 
-**Démo en ligne :** https://superbt02.github.io/spacefit-ar/ (branche `prod`)
+**Démo :** https://superbt02.github.io/spacefit-ar/ — publiée depuis la branche `prod` ; le lien n'est actif qu'une fois cette branche mise en ligne.
 
 ![Canapé du catalogue rendu dans une pièce, avec ses cotes réelles](docs/images/piece-canape.jpg)
 
@@ -81,7 +81,8 @@ Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Machines modestes.** Préréglages de qualité (Auto / Éco / Moyen / Haut) agissant sur la
   densité de pixels, les ombres, les textures et le facettage ; en Auto, la netteté baisse
   d'elle-même si la fluidité chute. Le plan 2D est en SVG, sans WebGL. Le moteur 3D est chargé
-  à la demande : la page d'accueil pèse environ 100 ko compressés.
+  à la demande, et les vignettes du catalogue sont pré-rendues : la page d'accueil s'affiche sans
+  télécharger Three.js.
 
 ## Lancer le projet
 
@@ -128,6 +129,7 @@ par fusion de `dev`). Commits au format Conventional Commits.
 - Les modèles sont procéduraux : volumes francs et arêtes adoucies, sans plis ni coutures.
 - En mode caméra (sans WebXR), l'objet n'est pas ancré dans l'espace : il suit la rotation du
   téléphone (gyroscope) mais pas ses déplacements. L'ancrage réel passe par WebXR ou Quick Look.
-- En AR native, le navigateur ne donne pas accès à l'image caméra : la photo composite n'est
-  disponible qu'en mode caméra ; en WebXR, utiliser la capture d'écran du téléphone.
+- En AR native, la photo composite n'est pas encore branchée (Chrome Android expose l'image
+  caméra via `camera-access`, non intégré ici) : elle n'est disponible qu'en mode caméra ; en
+  WebXR, utiliser la capture d'écran du téléphone.
 - Les créations et les photos sont stockées sur l'appareil (IndexedDB), sans synchronisation.

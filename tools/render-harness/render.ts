@@ -430,4 +430,24 @@ export async function renderAll(saveUrl?: string, only?: string): Promise<string
   return done;
 }
 
-Object.assign(window, { renderAll, renderShot, SHOTS });
+/**
+ * Vignettes du catalogue (première finition de chaque produit), en WebP transparent.
+ * À relancer après toute modification d'un modèle ou d'une matière, puis copier les
+ * fichiers dans `src/features/catalog/thumbnails/` : l'accueil les affiche sans charger
+ * le moteur 3D.
+ */
+export async function renderCatalogThumbnails(saveUrl: string): Promise<string[]> {
+  const { PRODUCTS } = await import('@/features/catalog/data/products');
+  const { renderDocumentCanvas } = await import('@/three/thumbnails');
+  const done: string[] = [];
+  for (const product of PRODUCTS) {
+    const canvas = renderDocumentCanvas(product.build(product.finishes[0].materials));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
+    if (!blob) throw new Error(`Vignette impossible : ${product.id}`);
+    await fetch(`${saveUrl}?name=${encodeURIComponent(`${product.id}.webp`)}`, { method: 'POST', body: blob });
+    done.push(`${product.id}.webp ${Math.round(blob.size / 1024)} ko`);
+  }
+  return done;
+}
+
+Object.assign(window, { renderAll, renderShot, renderCatalogThumbnails, SHOTS });

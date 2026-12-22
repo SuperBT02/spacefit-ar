@@ -58,7 +58,7 @@ export function NumberField({ label, value, unit, onCommit, min, max, step = 1, 
       </label>
       <div
         className={cn(
-          'flex h-10 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 focus-within:border-brand',
+          'flex h-11 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 focus-within:border-brand',
           disabled && 'opacity-50',
         )}
       >

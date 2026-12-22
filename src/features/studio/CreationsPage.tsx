@@ -1,7 +1,17 @@
-import { Boxes, PencilRuler, Plus, ScanLine, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Boxes, Download, PencilRuler, Plus, ScanLine, ShieldCheck, Trash2, TriangleAlert, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDimensions } from '@/core/units';
-import { deleteCreation, listCreations, type StoredCreation } from '@/lib/persistence/creations';
+import {
+  deleteCreation,
+  exportCreationFile,
+  getPersistenceStatus,
+  importCreationFile,
+  InvalidCreationFileError,
+  listCreations,
+  requestPersistentStorage,
+  type PersistenceStatus,
+  type StoredCreation,
+} from '@/lib/persistence/creations';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { ButtonLink } from '@/ui';
 
@@ -11,6 +21,9 @@ const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'lo
 export function CreationsPage() {
   const [creations, setCreations] = useState<StoredCreation[] | null>(null);
   const [error, setError] = useState(false);
+  const [persistence, setPersistence] = useState<PersistenceStatus>('unknown');
+  const [importMessage, setImportMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -18,6 +31,7 @@ export function CreationsPage() {
       (list) => !cancelled && setCreations(list),
       () => !cancelled && setError(true),
     );
+    getPersistenceStatus().then((status) => !cancelled && setPersistence(status));
     return () => {
       cancelled = true;
     };
@@ -28,9 +42,25 @@ export function CreationsPage() {
     setCreations((current) => current?.filter((creation) => creation.doc.id !== id) ?? null);
   };
 
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const imported = await importCreationFile(file);
+      setCreations((current) => [imported, ...(current ?? []).filter((creation) => creation.doc.id !== imported.doc.id)]);
+      setImportMessage({ ok: true, text: `« ${imported.doc.name} » a été importée.` });
+    } catch (cause) {
+      setImportMessage({
+        ok: false,
+        text: cause instanceof InvalidCreationFileError ? cause.message : 'L’import a échoué : le fichier est illisible.',
+      });
+    } finally {
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-10 sm:px-6 lg:px-8 lg:pt-10">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-brand">Mes créations</p>
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Vos meubles sur-mesure</h1>
@@ -38,11 +68,63 @@ export function CreationsPage() {
             Enregistrés automatiquement sur cet appareil, prêts à être retouchés dans le Studio ou testés chez vous.
           </p>
         </div>
-        <ButtonLink to="/studio?nouveau=1">
-          <Plus size={18} aria-hidden />
-          Nouvelle création
-        </ButtonLink>
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            aria-label="Fichier de création à importer"
+            onChange={(event) => importFile(event.target.files?.[0])}
+          />
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-5 text-sm font-semibold hover:bg-sunken/60"
+          >
+            <Upload size={17} aria-hidden />
+            Importer un fichier
+          </button>
+          <ButtonLink to="/studio?nouveau=1">
+            <Plus size={18} aria-hidden />
+            Nouvelle création
+          </ButtonLink>
+        </div>
       </header>
+
+      {/* Où vivent les créations, et comment ne pas les perdre. */}
+      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-sunken/70 px-4 py-3 text-sm">
+        {persistence === 'persistent' ? (
+          <ShieldCheck size={18} className="shrink-0 text-brand" aria-hidden />
+        ) : (
+          <TriangleAlert size={18} className="shrink-0 text-accent" aria-hidden />
+        )}
+        <p className="min-w-0 flex-1 text-ink-soft">
+          Vos créations sont enregistrées <strong className="text-ink">dans ce navigateur uniquement</strong>, sans compte ni
+          serveur.{' '}
+          {persistence === 'persistent'
+            ? 'Le navigateur a accepté de les conserver. Exportez-les en fichier pour les garder ou les ouvrir sur un autre appareil.'
+            : 'Effacer les données du site les supprime : exportez en fichier celles qui comptent.'}
+        </p>
+        {persistence === 'best-effort' && (
+          <button
+            type="button"
+            onClick={() => requestPersistentStorage().then(setPersistence)}
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold"
+          >
+            Protéger le stockage
+          </button>
+        )}
+      </div>
+
+      {importMessage && (
+        <p
+          className={importMessage.ok ? 'mb-5 rounded-card bg-brand-soft px-5 py-3 text-sm font-semibold' : 'mb-5 rounded-card bg-accent-soft px-5 py-3 text-sm font-semibold text-accent'}
+          role={importMessage.ok ? 'status' : 'alert'}
+        >
+          {importMessage.text}
+        </p>
+      )}
 
       {error && (
         <p className="rounded-card border border-accent/40 bg-accent-soft px-5 py-4 text-sm" role="alert">
@@ -120,7 +202,7 @@ function CreationCard({ creation, onDelete }: { creation: StoredCreation; onDele
           {pieceCount > 0 ? formatDimensions(size, unit) : 'Création vide'}
           {pieceCount > 0 && <span className="ml-1.5 font-normal text-muted">L × P × H</span>}
         </p>
-        <div className="mt-auto flex items-center gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           <ButtonLink to={`/studio?id=${doc.id}`} variant="secondary" className="flex-1">
             <PencilRuler size={16} aria-hidden />
             Modifier
@@ -131,6 +213,22 @@ function CreationCard({ creation, onDelete }: { creation: StoredCreation; onDele
               Tester en AR
             </ButtonLink>
           )}
+          <button
+            type="button"
+            aria-label={`Exporter ${doc.name} en fichier`}
+            title="Exporter en fichier"
+            onClick={() => {
+              const url = URL.createObjectURL(exportCreationFile(doc));
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `${doc.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase() || 'creation'}.spacefit.json`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 60_000);
+            }}
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink-soft hover:border-line-strong hover:text-ink"
+          >
+            <Download size={17} aria-hidden />
+          </button>
           {confirming ? (
             <button
               type="button"

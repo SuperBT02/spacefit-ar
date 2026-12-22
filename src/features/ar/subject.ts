@@ -42,12 +42,23 @@ export function creationSubject(doc: SceneDocument): ArSubject {
   };
 }
 
+/** La création demandée n'existe pas sur cet appareil (lien ouvert ailleurs, ou supprimée). */
+export class CreationNotFoundError extends Error {
+  constructor() {
+    super('Création introuvable sur cet appareil.');
+    this.name = 'CreationNotFoundError';
+  }
+}
+
 /** Objet demandé par l'URL (`?produit=…&finition=…` ou `?creation=…`), sinon le premier du catalogue. */
 export async function resolveSubject(params: URLSearchParams): Promise<ArSubject> {
   const creationId = params.get('creation');
   if (creationId) {
     const stored = await getCreation(creationId).catch(() => undefined);
     if (stored && stored.doc.rootIds.length > 0) return creationSubject(stored.doc);
+    // Les créations vivent dans le navigateur où elles ont été faites : plutôt que de montrer
+    // un autre meuble sans rien dire, on l'explique.
+    throw new CreationNotFoundError();
   }
   const product = findProduct(params.get('produit') ?? undefined) ?? PRODUCTS[0];
   if (!product) throw new Error('Catalogue vide.');

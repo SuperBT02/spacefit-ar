@@ -87,15 +87,38 @@ export async function downloadModel(doc: SceneDocument, format: ModelFormat): Pr
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Bandeau affiché en bas de la visionneuse : nom de l'objet et ses cotes réelles. */
+export interface QuickLookBanner {
+  title: string;
+  subtitle: string;
+}
+
+/**
+ * Options d'AR Quick Look, passées dans le fragment de l'URL :
+ * - `allowsContentScaling=0` INTERDIT le pincement qui agrandit l'objet — sans lui, la
+ *   règle de l'échelle réelle 1:1 ne tient pas sur iPhone ;
+ * - le bandeau rappelle ce que l'on regarde et ses dimensions.
+ */
+export function quickLookFragment(banner?: QuickLookBanner): string {
+  const options = new URLSearchParams({ allowsContentScaling: '0' });
+  if (banner) {
+    options.set('checkoutTitle', banner.title);
+    options.set('checkoutSubtitle', banner.subtitle);
+    options.set('callToAction', 'Retour à SpaceFit');
+  }
+  // `URLSearchParams` encode les espaces en « + », que Quick Look afficherait tels quels.
+  return options.toString().replace(/\+/g, '%20');
+}
+
 /**
  * Ouvre AR Quick Look (iPhone / iPad) : Safari reconnaît un lien `rel="ar"` contenant une
  * image et lance la visionneuse native, qui ancre l'objet au sol à l'échelle réelle.
  */
-export async function openQuickLook(doc: SceneDocument): Promise<void> {
+export async function openQuickLook(doc: SceneDocument, banner?: QuickLookBanner): Promise<void> {
   const url = URL.createObjectURL(await exportModel(doc, 'usdz'));
   const link = document.createElement('a');
   link.rel = 'ar';
-  link.href = url;
+  link.href = `${url}#${quickLookFragment(banner)}`;
   link.download = `${slug(doc.name)}.usdz`;
   link.append(document.createElement('img'));
   link.click();

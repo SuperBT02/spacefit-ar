@@ -9,7 +9,13 @@ import { countPrimitives, createDocumentId, type SceneDocument } from '@/core/sc
 import { formatDimensions } from '@/core/units';
 import { findFinish, findProduct } from '@/features/catalog/data/products';
 import { cn } from '@/lib/cn';
-import { getCreation, getLastOpenedCreationId, rememberLastOpenedCreation, saveCreation } from '@/lib/persistence/creations';
+import {
+  getCreation,
+  getLastOpenedCreationId,
+  rememberLastOpenedCreation,
+  requestPersistentStorage,
+  saveCreation,
+} from '@/lib/persistence/creations';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { BlueprintView } from './components/BlueprintView';
@@ -146,6 +152,8 @@ export function StudioPage() {
           updatedAt: Date.now(),
         });
         rememberLastOpenedCreation(current.id);
+        // Première sauvegarde : on demande au navigateur de ne pas effacer ces données.
+        void requestPersistentStorage();
         setSaveState('saved');
       } catch (error) {
         console.error('Sauvegarde impossible :', error);

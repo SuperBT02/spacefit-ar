@@ -12,13 +12,15 @@
   --color-line-strong: #cfc9bd;
   --color-ink: #1b1d1c;
   --color-ink-soft: #4a4e4b;
-  --color-muted: #747873;
+  /* Texte secondaire : 5,6:1 sur le fond crème, 5,2:1 sur les zones enfoncées (seuil AA 4,5). */
+  --color-muted: #5f635e;
 
   /* Marque : vert sapin profond + accent terre cuite. */
   --color-brand: #1d4a3e;
   --color-brand-strong: #143529;
   --color-brand-soft: #e2ece7;
-  --color-accent: #c8683f;
+  /* Terre cuite foncée : du texte blanc y atteint 4,9:1. */
+  --color-accent: #b4552d;
   --color-accent-soft: #f8e9e1;
 
   --radius-card: 1.25rem;

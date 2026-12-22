@@ -1,5 +1,5 @@
 import { createStore, del, entries, get, set } from 'idb-keyval';
-import type { SceneDocument } from '@/core/scene';
+import { countPrimitives, createDocumentId, isSceneDocument, type SceneDocument } from '@/core/scene';
 import type { Dimensions } from '@/core/units';
 
 /** Une création enregistrée sur l'appareil (IndexedDB). */
@@ -50,4 +50,74 @@ export function getLastOpenedCreationId(): string | null {
   } catch {
     return null;
   }
+}
+
+/* ── Fichier de création : sauvegarde hors du navigateur et transfert entre appareils ──── */
+
+const FILE_FORMAT = 'spacefit-creation';
+
+/** Contenu d'un fichier `.spacefit.json` : le document, tel quel. */
+export function exportCreationFile(doc: SceneDocument): Blob {
+  return new Blob([JSON.stringify({ format: FILE_FORMAT, version: 1, doc }, null, 2)], { type: 'application/json' });
+}
+
+export class InvalidCreationFileError extends Error {
+  constructor() {
+    super('Ce fichier n’est pas une création SpaceFit valide.');
+    this.name = 'InvalidCreationFileError';
+  }
+}
+
+/**
+ * Importe une création depuis un fichier. Le document est validé avant d'être enregistré ;
+ * s'il existe déjà une création du même identifiant, la copie importée en reçoit un neuf.
+ */
+export async function importCreationFile(file: Blob): Promise<StoredCreation> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    throw new InvalidCreationFileError();
+  }
+  const candidate = typeof parsed === 'object' && parsed !== null && 'doc' in parsed ? (parsed as { doc: unknown }).doc : parsed;
+  if (!isSceneDocument(candidate)) throw new InvalidCreationFileError();
+
+  const now = Date.now();
+  const exists = (await getCreation(candidate.id)) !== undefined;
+  const doc: SceneDocument = {
+    ...candidate,
+    id: exists ? createDocumentId() : candidate.id,
+    name: exists ? `${candidate.name} (importée)` : candidate.name,
+    meta: { ...candidate.meta, source: 'studio', updatedAt: now },
+  };
+  // Le moteur 3D n'est chargé qu'ici, à l'import : la page « Créations » reste légère.
+  const [{ computeExactBounds }, { renderDocumentImage }] = await Promise.all([import('@/core/csg'), import('@/three/thumbnails')]);
+  const creation: StoredCreation = {
+    doc,
+    size: computeExactBounds(doc).size,
+    pieceCount: countPrimitives(doc),
+    thumbnail: await renderDocumentImage(doc).catch(() => null),
+    updatedAt: now,
+  };
+  await saveCreation(creation);
+  return creation;
+}
+
+/* ── Stockage persistant ──────────────────────────────────────────────────────────────── */
+
+export type PersistenceStatus = 'persistent' | 'best-effort' | 'unknown';
+
+/** Le navigateur a-t-il promis de ne pas effacer nos données quand la place manque ? */
+export async function getPersistenceStatus(): Promise<PersistenceStatus> {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persisted) return 'unknown';
+  return (await navigator.storage.persisted().catch(() => false)) ? 'persistent' : 'best-effort';
+}
+
+/**
+ * Demande un stockage persistant (sans effet s'il est déjà accordé). Sans lui, le
+ * navigateur peut supprimer les créations d'un site peu visité pour libérer de la place.
+ */
+export async function requestPersistentStorage(): Promise<PersistenceStatus> {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persist) return 'unknown';
+  return (await navigator.storage.persist().catch(() => false)) ? 'persistent' : 'best-effort';
 }

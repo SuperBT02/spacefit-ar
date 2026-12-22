@@ -48,7 +48,7 @@ export function CatalogPage() {
             onChange={(event) => setFilter('query', event.target.value)}
             placeholder="Canapé, chêne, Nordhem…"
             aria-label="Rechercher dans le catalogue"
-            className="h-12 w-full rounded-full border border-line bg-surface pr-4 pl-11 text-base placeholder:text-muted/70 focus:border-brand focus:outline-none"
+            className="h-12 w-full rounded-full border border-line bg-surface pr-4 pl-11 text-base placeholder:text-muted focus:border-brand focus:outline-none"
           />
         </div>
       </header>

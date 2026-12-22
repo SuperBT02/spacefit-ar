@@ -4,9 +4,11 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { envelopeVolume, formatValue, type DisplayUnit } from '@/core/units';
 import { cn } from '@/lib/cn';
 import { formatPrice } from '@/lib/format';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { ButtonLink, IconButton } from '@/ui';
 import { FinishSwatch } from './components/FinishSwatch';
+import { PhoneHandoff } from './components/PhoneHandoff';
 import { ProductViewer } from './components/ProductViewer';
 import { CATEGORY_LABELS, MANUFACTURERS } from './data/manufacturers';
 import { findFinish, findProduct } from './data/products';
@@ -30,6 +32,8 @@ function ProductSheet({ product }: { product: Product }) {
   const [showDimensions, setShowDimensions] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+  // Souris + grand écran = ordinateur : on y propose de basculer l'essai sur le téléphone.
+  const desktop = useMediaQuery('(pointer: fine) and (min-width: 1024px)');
 
   const doc = useMemo(() => product.build(finish.materials), [product, finish]);
   const manufacturer = MANUFACTURERS[product.manufacturerId];
@@ -145,6 +149,8 @@ function ProductSheet({ product }: { product: Product }) {
               Fabrication à la commande · livraison sous {product.leadTimeWeeks} semaines
             </p>
           </div>
+
+          {desktop && <PhoneHandoff arPath={arLink} productName={product.name} />}
 
           <section className="border-t border-line pt-6">
             <h2 className="mb-2 text-sm font-bold">Description</h2>

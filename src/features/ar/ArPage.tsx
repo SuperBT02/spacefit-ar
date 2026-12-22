@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { QualitySettings } from '@/app/layout/QualitySettings';
 import { cn } from '@/lib/cn';
+import { formatDimensions } from '@/core/units';
 import { canvasToBlob, composePhoto } from '@/features/capture/compose';
 import { buildSheet } from '@/features/capture/sheet';
 import { savePhoto } from '@/lib/persistence/gallery';
@@ -15,7 +16,7 @@ import { useVideoLight } from './camera/useVideoLight';
 import { detectArCapabilities, preferredMode, type ArCapabilities, type ArMode } from './capabilities';
 import { ArHud, type CaptureActions } from './components/ArHud';
 import { openQuickLook } from './exportModel';
-import { listSubjectChoices, resolveSubject, type SubjectChoice } from './subject';
+import { CreationNotFoundError, listSubjectChoices, resolveSubject, type SubjectChoice } from './subject';
 import { XrView, xrStore } from './webxr/XrView';
 
 /** Étapes de l'essai : choix du mode, puis l'un des trois modes. */
@@ -35,6 +36,7 @@ export function ArPage() {
   const [stage, setStage] = useState<Stage>('intro');
   const [xrError, setXrError] = useState<string | null>(null);
   const [quickLookBusy, setQuickLookBusy] = useState(false);
+  const [missingCreation, setMissingCreation] = useState(false);
   const [qualityOpen, setQualityOpen] = useState(false);
   const camera = useCameraStream();
   const bridge = useRef<SceneBridge | null>(null);
@@ -43,9 +45,14 @@ export function ArPage() {
   const request = `${params.get('produit') ?? ''}|${params.get('finition') ?? ''}|${params.get('creation') ?? ''}`;
   useEffect(() => {
     let cancelled = false;
+    setMissingCreation(false);
     resolveSubject(params).then(
       (resolved) => !cancelled && useArStore.getState().setSubject(resolved),
-      (error: unknown) => console.error('Objet à essayer introuvable :', error),
+      (error: unknown) => {
+        if (cancelled) return;
+        if (error instanceof CreationNotFoundError) setMissingCreation(true);
+        else console.error('Objet à essayer introuvable :', error);
+      },
     );
     return () => {
       cancelled = true;
@@ -111,7 +118,10 @@ export function ArPage() {
     if (!current) return;
     setQuickLookBusy(true);
     try {
-      await openQuickLook(current.doc);
+      await openQuickLook(current.doc, {
+        title: current.name,
+        subtitle: formatDimensions(current.size, usePrefsStore.getState().unit),
+      });
     } catch (error) {
       console.error('AR Quick Look impossible :', error);
       setXrError('Le fichier AR n’a pas pu être préparé. Réessayez.');
@@ -182,6 +192,31 @@ export function ArPage() {
 
   // La caméra n'a pas pu démarrer : on bascule sur l'aperçu, avec l'explication.
   const cameraFailed = stage === 'camera' && (camera.status === 'denied' || camera.status === 'unavailable' || camera.status === 'error');
+
+  if (missingCreation) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-canvas p-6 text-ink">
+        <div className="max-w-sm text-center" role="alert">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
+            <VideoOff size={26} aria-hidden />
+          </span>
+          <h1 className="mt-5 text-2xl font-extrabold tracking-tight">Création introuvable sur cet appareil</h1>
+          <p className="mt-2 text-sm text-ink-soft text-pretty">
+            Les créations sont enregistrées dans le navigateur où elles ont été dessinées. Ouvrez ce lien sur le même
+            appareil, ou exportez la création en fichier depuis « Créations » pour l’importer ici.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <button type="button" onClick={() => navigate('/creations')} className="min-h-12 rounded-full bg-brand px-5 text-sm font-bold text-white">
+              Ouvrir mes créations
+            </button>
+            <button type="button" onClick={() => navigate('/')} className="min-h-12 rounded-full border border-line-strong bg-surface px-5 text-sm font-bold">
+              Essayer un meuble du catalogue
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!subject || !capabilities) {
     return (
