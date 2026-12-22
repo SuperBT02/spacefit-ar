@@ -121,7 +121,8 @@ function XrScene() {
       useArStore.getState().setSurfaceFound(found);
     },
     'viewer',
-    'plane',
+    // Plans détectés, et points caractéristiques en attendant : le sol est trouvé plus vite.
+    ['plane', 'point'],
   );
 
   // « Placer ici » : l'objet est posé sur le réticule, face tournée vers l'utilisateur.

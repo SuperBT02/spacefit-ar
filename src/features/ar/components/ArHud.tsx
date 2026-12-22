@@ -131,9 +131,15 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
             {status}
           </p>
         </div>
-        <RoundButton label="Qualité graphique" onClick={onOpenQuality} dark>
-          <Settings2 size={19} aria-hidden />
-        </RoundButton>
+        {xr ? (
+          // En session AR, seule cette surcouche est visible : la fenêtre de réglages ne
+          // pourrait pas s'afficher. On garde la place pour centrer la barre d'état.
+          <span className="size-12 shrink-0" aria-hidden />
+        ) : (
+          <RoundButton label="Qualité graphique" onClick={onOpenQuality} dark>
+            <Settings2 size={19} aria-hidden />
+          </RoundButton>
+        )}
       </div>
 
       {aiming && (
