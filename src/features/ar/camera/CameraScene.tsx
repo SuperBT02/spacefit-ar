@@ -17,7 +17,8 @@ import {
 import { getStudioEnvironment } from '@/three/stage/environment';
 import { useQuality } from '@/three/stage/useQuality';
 import { useArStore } from '../arStore';
-import { footprintRadius, PlacedObject } from '../PlacedObject';
+import { collidingItems } from '../overlap';
+import { FootprintMarker, footprintRadius, PlacedObject } from '../PlacedObject';
 
 /** Format A4 (m) : référence au sol pour vérifier l'échelle. */
 const A4 = { width: 0.21, height: 0.297 };
@@ -30,6 +31,7 @@ const A4 = { width: 0.21, height: 0.297 };
 export function CameraScene() {
   const subject = useArStore((state) => state.subject);
   const placement = useArStore((state) => state.placement);
+  const others = useArStore((state) => state.others);
   const calibration = useArStore((state) => state.calibration);
   const showDimensions = useArStore((state) => state.showDimensions);
   const showGrid = useArStore((state) => state.showGrid);
@@ -63,6 +65,16 @@ export function CameraScene() {
   }, [camera, calibration, invalidate]);
 
   const radius = subject ? Math.max(footprintRadius(subject.doc), 0.4) : 1;
+  // Portée des ombres : le meuble manipulé et tous ceux posés autour de lui.
+  const sceneReach = useMemo(() => {
+    let reach = radius;
+    for (const item of others) {
+      const distance = Math.hypot(item.placement.x - placement.x, item.placement.z - placement.z);
+      reach = Math.max(reach, distance + Math.hypot(item.subject.size.width, item.subject.size.depth) / 2);
+    }
+    return reach;
+  }, [others, placement.x, placement.z, radius]);
+  const colliding = useMemo(() => collidingItems(subject, placement, others).length > 0, [subject, placement, others]);
 
   /* ── Lumière : une clé zénithale, un ciel teinté par la pièce, des reflets d'environnement ── */
   const lights = useMemo(() => {
@@ -97,15 +109,15 @@ export function CameraScene() {
     const tint = new Color(light.color);
     key.color.copy(tint);
     key.intensity = 1.7 * light.intensity;
-    key.position.set(placement.x + radius * 1.2, radius * 4 + 1, placement.z + radius * 1.6);
+    key.position.set(placement.x + sceneReach * 1.2, sceneReach * 4 + 1, placement.z + sceneReach * 1.6);
     key.target.position.set(placement.x, 0, placement.z);
     key.target.updateMatrixWorld();
-    const reach = radius * 2.4;
+    const reach = sceneReach * 2.4;
     const shadowCamera = key.shadow.camera;
     shadowCamera.left = shadowCamera.bottom = -reach;
     shadowCamera.right = shadowCamera.top = reach;
     shadowCamera.near = 0.1;
-    shadowCamera.far = radius * 10 + 4;
+    shadowCamera.far = sceneReach * 10 + 4;
     shadowCamera.updateProjectionMatrix();
     sky.color.copy(tint);
     sky.intensity = 0.6 * light.intensity;
@@ -115,7 +127,7 @@ export function CameraScene() {
     scene.environment = getStudioEnvironment(gl);
     scene.environmentIntensity = 0.55 * light.intensity;
     invalidate();
-  }, [lights, light, placement.x, placement.z, radius, scene, gl, invalidate]);
+  }, [lights, light, placement.x, placement.z, sceneReach, scene, gl, invalidate]);
 
   useEffect(
     () => () => {
@@ -152,7 +164,7 @@ export function CameraScene() {
     [grid, reference],
   );
 
-  useEffect(() => invalidate(), [placement, showDimensions, showGrid, showReference, subject, invalidate]);
+  useEffect(() => invalidate(), [placement, others, showDimensions, showGrid, showReference, subject, invalidate]);
 
   if (!subject) return null;
   return (
@@ -166,8 +178,15 @@ export function CameraScene() {
         // Posée devant l'objet, côté caméra : on y superpose une vraie feuille A4.
         <primitive object={reference} position={[placement.x, 0.004, placement.z + radius + 0.35]} />
       )}
+      {/* Les autres meubles de la scène : posés, sans cotes. Un toucher leur rend la main. */}
+      {others.map((item) => (
+        <group key={item.id} position={[item.placement.x, 0, item.placement.z]} rotation={[0, item.placement.rotation, 0]}>
+          <PlacedObject doc={item.subject.doc} showDimensions={false} cameraFov={calibration.fov} />
+        </group>
+      ))}
       <group ref={objectRef} position={[placement.x, 0, placement.z]} rotation={[0, placement.rotation, 0]}>
         <PlacedObject doc={subject.doc} showDimensions={showDimensions} cameraFov={calibration.fov} />
+        {colliding && <FootprintMarker width={subject.size.width} depth={subject.size.depth} />}
       </group>
     </>
   );

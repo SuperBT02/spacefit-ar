@@ -26,6 +26,19 @@
   --radius-card: 1.25rem;
   --shadow-card: 0 1px 2px rgb(27 29 28 / 0.04), 0 8px 24px -12px rgb(27 29 28 / 0.12);
   --shadow-float: 0 12px 40px -12px rgb(27 29 28 / 0.28);
+
+  /* Guidage du scan AR : le téléphone balaie le sol de gauche à droite. */
+  --animate-scan-sweep: scan-sweep 2.4s ease-in-out infinite;
+
+  @keyframes scan-sweep {
+    0%,
+    100% {
+      transform: translateX(-2.6rem) rotate(-14deg);
+    }
+    50% {
+      transform: translateX(2.6rem) rotate(14deg);
+    }
+  }
 }
 
 @layer base {
@@ -42,6 +55,28 @@
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  /* Réduction des animations demandée par le système : plus de mouvement décoratif, les
+     transitions deviennent instantanées. Les états (chargement, sélection) restent lisibles. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media print {
+    body {
+      background: #ffffff;
+    }
+    @page {
+      margin: 12mm;
+    }
   }
 
   /* Champs numériques sans flèches : la saisie en cm reste lisible. */

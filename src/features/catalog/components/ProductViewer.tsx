@@ -9,6 +9,7 @@ import { DimensionLines } from '@/three/dimensions/DimensionLines';
 import { SceneObject } from '@/three/SceneObject';
 import { boundsRadius, frameBounds, VIEW_ANGLES } from '@/three/stage/framing';
 import { QualityCanvas } from '@/three/stage/QualityCanvas';
+import { RoomContext, roomContextBounds } from '@/three/stage/RoomContext';
 import { StudioStage } from '@/three/stage/StudioStage';
 
 interface ProductViewerProps {
@@ -18,12 +19,16 @@ interface ProductViewerProps {
   unit: DisplayUnit;
   /** Incrémenter pour recadrer la caméra (bouton « Recentrer »). */
   resetSignal: number;
+  /** Mise en situation : mur, sol et silhouette humaine pour lire l'échelle. */
+  context?: boolean;
 }
 
 /** Visionneuse 3D interactive d'un produit : orbite, zoom, cotes réelles, ombres. */
-export function ProductViewer({ doc, showDimensions, autoRotate, unit, resetSignal }: ProductViewerProps) {
+export function ProductViewer({ doc, showDimensions, autoRotate, unit, resetSignal, context = false }: ProductViewerProps) {
   const bounds = useMemo(() => computeBounds(doc), [doc]);
-  const radius = boundsRadius(bounds);
+  // Avec la mise en situation, la caméra cadre aussi la silhouette posée à côté du meuble.
+  const framed = useMemo(() => (context ? roomContextBounds(bounds) : bounds), [bounds, context]);
+  const radius = boundsRadius(framed);
 
   return (
     <QualityCanvas
@@ -35,8 +40,9 @@ export function ProductViewer({ doc, showDimensions, autoRotate, unit, resetSign
       <StudioStage radius={radius}>
         <SceneObject doc={doc} />
         {showDimensions && <DimensionLines bounds={bounds} unit={unit} />}
+        {context && <RoomContext bounds={bounds} unit={unit} />}
       </StudioStage>
-      <CameraRig bounds={bounds} autoRotate={autoRotate} resetSignal={resetSignal} />
+      <CameraRig bounds={framed} autoRotate={autoRotate} resetSignal={resetSignal} />
     </QualityCanvas>
   );
 }
@@ -57,10 +63,27 @@ function CameraRig({ bounds, autoRotate, resetSignal }: CameraRigProps) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const radius = boundsRadius(bounds);
 
+  const framedOnce = useRef(false);
+  const lastReset = useRef(resetSignal);
+
   // Recadre quand l'objet, le ratio de la vue ou le signal de réinitialisation change.
   useEffect(() => {
     camera.aspect = aspect;
-    const target = frameBounds(camera, bounds, VIEW_ANGLES.threeQuarterRight, 18, FRAMING_MARGIN);
+    let azimuth: number = VIEW_ANGLES.threeQuarterRight;
+    let elevation = 18;
+    // L'objet a seulement changé (finition, cote réglée au curseur) : on garde l'angle de vue
+    // choisi par l'utilisateur, seule la distance s'adapte. « Recentrer » revient à la vue type.
+    if (framedOnce.current && lastReset.current === resetSignal && controls.current) {
+      const offset = camera.position.clone().sub(controls.current.target);
+      const length = offset.length();
+      if (length > 1e-6) {
+        azimuth = (Math.atan2(offset.x, offset.z) * 180) / Math.PI;
+        elevation = (Math.asin(Math.min(1, Math.max(-1, offset.y / length))) * 180) / Math.PI;
+      }
+    }
+    framedOnce.current = true;
+    lastReset.current = resetSignal;
+    const target = frameBounds(camera, bounds, azimuth, elevation, FRAMING_MARGIN);
     if (controls.current) {
       controls.current.target.copy(target);
       controls.current.update();

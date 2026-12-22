@@ -48,15 +48,31 @@ export function buildPrimitiveGeometry(shape: PrimitiveShape): BufferGeometry {
 }
 
 const geometryCache = new Map<string, BufferGeometry>();
+/**
+ * Taille maximale du cache. Un curseur de dimension (modèle réglable, Studio) crée une
+ * géométrie par valeur traversée : sans plafond, la mémoire grimperait sans fin.
+ */
+const GEOMETRY_CACHE_LIMIT = 800;
 
 /** Version mise en cache : deux pièces identiques partagent la même géométrie GPU. */
 export function getPrimitiveGeometry(shape: PrimitiveShape): BufferGeometry {
   const key = shapeKey(shape);
   let geometry = geometryCache.get(key);
-  if (!geometry) {
+  if (geometry) {
+    // Réinsérée en fin de file : les géométries utilisées récemment sont les dernières évincées.
+    geometryCache.delete(key);
+  } else {
     geometry = buildPrimitiveGeometry(shape);
-    geometryCache.set(key, geometry);
+    if (geometryCache.size >= GEOMETRY_CACHE_LIMIT) {
+      const oldest = geometryCache.entries().next().value;
+      if (oldest) {
+        // Three.js renvoie d'elle-même au GPU une géométrie libérée encore affichée.
+        oldest[1].dispose();
+        geometryCache.delete(oldest[0]);
+      }
+    }
   }
+  geometryCache.set(key, geometry);
   return geometry;
 }
 

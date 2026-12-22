@@ -1,5 +1,6 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui';
 import { CatalogFilters } from './components/CatalogFilters';
@@ -52,6 +53,22 @@ export function CatalogPage() {
           />
         </div>
       </header>
+
+      <Link
+        to="/sur-mesure"
+        className="group mb-6 flex items-center gap-4 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card transition hover:border-line-strong lg:mb-8"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-white">
+          <SlidersHorizontal size={20} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-extrabold">Modèles réglables : Trame, Rive et Banquet à vos cotes exactes</span>
+          <span className="block text-xs text-ink-soft text-pretty">
+            Largeur, hauteur, travées, tablettes : la 3D suit chaque réglage, avec le verdict « ça rentre » et la fiche de débit.
+          </span>
+        </span>
+        <ArrowRight size={18} className="shrink-0 text-ink-soft transition group-hover:translate-x-0.5" aria-hidden />
+      </Link>
 
       <div className="lg:grid lg:grid-cols-[17.5rem_1fr] lg:gap-10">
         <aside

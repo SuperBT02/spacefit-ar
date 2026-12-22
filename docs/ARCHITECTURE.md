@@ -348,6 +348,20 @@ MODE C : Studio 3D « pièce virtuelle » + message d'aide (HTTPS, permissions)
 | iOS Safari ne supporte pas WebXR `immersive-ar` | Quick Look USDZ + Caméra Live (prévu dès la conception) |
 | Caméra bloquée hors HTTPS sur mobile | `vite --host` + `@vitejs/plugin-basic-ssl` ; doc README |
 | CSG lent sur mobile | cache par sous-arbre, recalcul au relâchement, Worker possible |
-| Capture composite impossible en WebXR sans `camera-access` | détection + repli explicite |
+| Capture composite impossible en WebXR sans `camera-access` | fonction demandée en option ; le déclencheur n'apparaît que si la session l'accorde |
+| Occlusion et photo AR non testables sur ordinateur | code isolé (`webxr/depthOccluder`, `webxr/xrPhoto`), erreurs interceptées, occlusion désactivée par défaut |
 | Textures procédurales coûteuses | génération unique par matériau, mise en cache, 512 px sur mobile |
 | Poids du bundle (three + xr + csg) | lazy-loading par route (`React.lazy`) : AR et Studio chargés à la demande |
+
+## 9. Lots 2 et 3 (décembre 2026)
+
+| Besoin | Où | Principe |
+|---|---|---|
+| Verdict « Ça rentre » | `core/fit` | Comparaison des hors-tout à l'emplacement ; quart de tour et six façons de présenter le meuble à une porte. |
+| Fiche de débit | `core/cutlist` | Parcours du document : primitives → pièces, `shell` sur bloc → panneaux, `boolean` → boîte englobante du résultat évalué. |
+| Plan de découpe | `core/cutlist/nesting` | First-fit decreasing height sur plaques 250 × 122 cm, trait de scie 4 mm. |
+| Modèles réglables | `features/configurator` | Paramètres → `FurnitureBuilder` → `SceneDocument` ; bornes croisées ; état dans l'adresse. |
+| Partage par lien | `core/scene/share` | JSON compact (défauts retirés, identifiants courts) + deflate + base64url ; validation à la lecture. |
+| Plusieurs meubles en AR | `features/ar/arStore`, `core/geometry/footprint` | Un meuble manipulé + les autres ; chevauchement par axes séparateurs. |
+| Occlusion | `features/ar/webxr/depthOccluder` | Carte de profondeur écrite dans le tampon de profondeur avant la scène (aucune matière modifiée). |
+| Photo AR native | `features/ar/webxr/xrPhoto` | Image caméra de la session + rendu des meubles dans le tampon du canvas, puis copie. |

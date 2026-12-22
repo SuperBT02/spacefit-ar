@@ -1,7 +1,9 @@
-import { ArrowLeft, Check, PencilRuler, RotateCw, Ruler, ScanLine, Scan, Truck } from 'lucide-react';
+import { ArrowLeft, Check, PencilRuler, PersonStanding, RotateCw, Ruler, ScanLine, Scan, SlidersHorizontal, Truck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { envelopeVolume, formatValue, type DisplayUnit } from '@/core/units';
+import { findModelForProduct } from '@/features/configurator/models';
+import { FitVerdictCard } from '@/features/fit/FitVerdictCard';
 import { cn } from '@/lib/cn';
 import { formatPrice } from '@/lib/format';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -31,6 +33,7 @@ function ProductSheet({ product }: { product: Product }) {
   const setUnit = usePrefsStore((state) => state.setUnit);
   const [showDimensions, setShowDimensions] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
+  const [context, setContext] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   // Souris + grand écran = ordinateur : on y propose de basculer l'essai sur le téléphone.
   const desktop = useMediaQuery('(pointer: fine) and (min-width: 1024px)');
@@ -38,6 +41,7 @@ function ProductSheet({ product }: { product: Product }) {
   const doc = useMemo(() => product.build(finish.materials), [product, finish]);
   const manufacturer = MANUFACTURERS[product.manufacturerId];
   const arLink = `/ar?produit=${product.id}&finition=${finish.id}`;
+  const adjustable = findModelForProduct(product.id);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-10 sm:px-6 lg:px-8 lg:pt-8">
@@ -60,6 +64,7 @@ function ProductSheet({ product }: { product: Product }) {
               autoRotate={autoRotate}
               unit={unit}
               resetSignal={resetSignal}
+              context={context}
             />
 
             <div className="absolute top-3 right-3 flex flex-col gap-2">
@@ -69,6 +74,13 @@ function ProductSheet({ product }: { product: Product }) {
                 onClick={() => setShowDimensions((value) => !value)}
               >
                 <Ruler size={18} aria-hidden />
+              </IconButton>
+              <IconButton
+                label={context ? 'Retirer la silhouette et le décor' : 'Voir l’échelle : silhouette de 1,75 m et décor'}
+                active={context}
+                onClick={() => setContext((value) => !value)}
+              >
+                <PersonStanding size={19} aria-hidden />
               </IconButton>
               <IconButton
                 label={autoRotate ? 'Arrêter la rotation' : 'Rotation automatique'}
@@ -103,6 +115,8 @@ function ProductSheet({ product }: { product: Product }) {
           </header>
 
           <DimensionsCard product={product} unit={unit} onUnitChange={setUnit} />
+
+          <FitVerdictCard size={product.dimensions} name={product.name} />
 
           <section aria-labelledby="finishes-title">
             <h2 id="finishes-title" className="mb-3 flex items-baseline justify-between text-sm font-bold">
@@ -144,6 +158,12 @@ function ProductSheet({ product }: { product: Product }) {
               <PencilRuler size={18} aria-hidden />
               Personnaliser dans le Studio
             </ButtonLink>
+            {adjustable && (
+              <ButtonLink to={`/sur-mesure/${adjustable.id}?finition=${finish.id}`} variant="secondary" size="lg" block>
+                <SlidersHorizontal size={18} aria-hidden />
+                Régler ce modèle à mes mesures
+              </ButtonLink>
+            )}
             <p className="flex items-center justify-center gap-2 pt-1 text-xs text-muted">
               <Truck size={14} aria-hidden />
               Fabrication à la commande · livraison sous {product.leadTimeWeeks} semaines

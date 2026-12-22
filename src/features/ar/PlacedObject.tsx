@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CanvasTexture, LinearFilter } from 'three';
 import { computeExactBounds } from '@/core/csg';
 import type { Bounds } from '@/core/geometry';
 import type { SceneDocument } from '@/core/scene';
@@ -47,4 +48,51 @@ export function PlacedObject({ doc, showDimensions, cameraFov }: PlacedObjectPro
 export function footprintRadius(doc: SceneDocument): number {
   const { width, depth } = computeExactBounds(doc).size;
   return Math.hypot(width, depth) / 2;
+}
+
+/** Emprise au sol en surbrillance : signale le meuble qui en chevauche un autre. */
+export function FootprintMarker({ width, depth }: { width: number; depth: number }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} raycast={() => null}>
+      <planeGeometry args={[width + 0.04, depth + 0.04]} />
+      <meshBasicMaterial color="#d2552a" transparent opacity={0.42} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
+let contactTexture: CanvasTexture | null = null;
+
+/** Dégradé radial partagé (jamais libéré : il sert à tous les meubles posés). */
+function getContactTexture(): CanvasTexture {
+  if (!contactTexture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const context = canvas.getContext('2d');
+    if (context) {
+      const gradient = context.createRadialGradient(64, 64, 8, 64, 64, 64);
+      gradient.addColorStop(0, 'rgb(0 0 0 / 0.55)');
+      gradient.addColorStop(0.6, 'rgb(0 0 0 / 0.28)');
+      gradient.addColorStop(1, 'rgb(0 0 0 / 0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 128, 128);
+    }
+    contactTexture = new CanvasTexture(canvas);
+    contactTexture.minFilter = LinearFilter;
+    contactTexture.generateMipmaps = false;
+  }
+  return contactTexture;
+}
+
+/**
+ * Ombre de contact peinte au sol : ancre un meuble sans dépendre de la carte d'ombres, qui
+ * ne couvre que le meuble manipulé. Utilisée pour les autres meubles en AR native.
+ */
+export function ContactShadow({ width, depth }: { width: number; depth: number }) {
+  const texture = useMemo(getContactTexture, []);
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} scale={[width * 1.35, depth * 1.5, 1]} raycast={() => null}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
 }

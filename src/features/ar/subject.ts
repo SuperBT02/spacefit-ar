@@ -1,9 +1,11 @@
 import { computeExactBounds } from '@/core/csg';
-import type { SceneDocument } from '@/core/scene';
+import { unpackDocument, type SceneDocument } from '@/core/scene';
 import type { Dimensions } from '@/core/units';
 import { MANUFACTURERS } from '@/features/catalog/data/manufacturers';
 import { findFinish, findProduct, PRODUCTS } from '@/features/catalog/data/products';
 import type { Finish, Product } from '@/features/catalog/data/types';
+import { findModel, readConfiguration } from '@/features/configurator/models';
+import type { ParametricModel, ParamValues } from '@/features/configurator/types';
 import { getCreation, listCreations } from '@/lib/persistence/creations';
 
 /** L'objet essayé en situation : un meuble du catalogue (avec finition) ou une création. */
@@ -17,6 +19,10 @@ export interface ArSubject {
   size: Dimensions;
   product?: Product;
   finish?: Finish;
+  /** Finitions proposées sans quitter l'essai (catalogue et modèles réglables). */
+  finishes?: readonly Finish[];
+  /** Le même objet dans une autre finition. */
+  withFinish?: (finishId: string) => ArSubject;
 }
 
 export function productSubject(product: Product, finishId?: string | null): ArSubject {
@@ -29,14 +35,30 @@ export function productSubject(product: Product, finishId?: string | null): ArSu
     size: product.dimensions,
     product,
     finish,
+    finishes: product.finishes,
+    withFinish: (id) => productSubject(product, id),
   };
 }
 
-export function creationSubject(doc: SceneDocument): ArSubject {
+/** Un modèle réglable, dans la configuration donnée. */
+export function modelSubject(model: ParametricModel, values: ParamValues, finish: Finish): ArSubject {
+  return {
+    key: `modele:${model.id}`,
+    name: `${model.name} sur-mesure`,
+    caption: `${model.maker} · ${model.kind}`,
+    doc: model.build(values, finish.materials),
+    size: model.dimensions(values),
+    finish,
+    finishes: model.finishes,
+    withFinish: (id) => modelSubject(model, values, model.finishes.find((item) => item.id === id) ?? finish),
+  };
+}
+
+export function creationSubject(doc: SceneDocument, caption = 'Création sur-mesure'): ArSubject {
   return {
     key: `creation:${doc.id}`,
     name: doc.name,
-    caption: 'Création sur-mesure',
+    caption,
     doc,
     size: computeExactBounds(doc).size,
   };
@@ -50,8 +72,22 @@ export class CreationNotFoundError extends Error {
   }
 }
 
-/** Objet demandé par l'URL (`?produit=…&finition=…` ou `?creation=…`), sinon le premier du catalogue. */
+/**
+ * Objet demandé par l'URL, sinon le premier du catalogue :
+ * - `?doc=…` : création encodée dans le lien (partage sans serveur) ;
+ * - `?creation=…` : création enregistrée sur cet appareil ;
+ * - `?modele=…&l=…` : modèle réglable et ses cotes ;
+ * - `?produit=…&finition=…` : meuble du catalogue.
+ * @throws InvalidShareLinkError | CreationNotFoundError
+ */
 export async function resolveSubject(params: URLSearchParams): Promise<ArSubject> {
+  const shared = params.get('doc');
+  if (shared) return creationSubject(unpackDocument(shared), 'Création partagée');
+  const model = findModel(params.get('modele'));
+  if (model) {
+    const { values, finish } = readConfiguration(model, params);
+    return modelSubject(model, values, finish);
+  }
   const creationId = params.get('creation');
   if (creationId) {
     const stored = await getCreation(creationId).catch(() => undefined);

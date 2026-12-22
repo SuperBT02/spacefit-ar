@@ -21,7 +21,7 @@ modification structurelle (modèle de scène, historique, AR).
 
 React 19 · Vite 8 · TypeScript 6.0 strict · Tailwind CSS v4 · lucide-react · three ·
 @react-three/fiber · @react-three/drei · three-bvh-csg · @react-three/xr · zustand + immer ·
-idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate. Pas d'autre dépendance sans la justifier.
+idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate · qrcode-generator. Pas d'autre dépendance sans la justifier.
 
 Versions épinglées volontairement (stabilité) :
 - `three` et `@types/three` à la **même** version exacte (0.187.0) — les monter ensemble.
@@ -47,9 +47,9 @@ auto-signé. La caméra et WebXR exigent HTTPS.
 
 ```
 src/app        shell, routes, layout, providers
-src/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, export
+src/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist
 src/three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
-src/features   catalog | studio | ar | capture | gallery (chaque feature autonome)
+src/features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
 src/stores     stores zustand transverses (creations, gallery, prefs)
 src/lib        persistance IndexedDB, utilitaires navigateur
 src/ui         design system (Button, Sheet, NumberInputCm…)
@@ -99,6 +99,32 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Persistance : `lib/persistence/creations.ts` (IndexedDB, sauvegarde automatique du Studio).
 - `tools/render-harness/` : banc de rendu de développement (visuels de maquette / README),
   hors build.
+
+## Lots 2 et 3 — points d'attention
+
+- **Verdict « Ça rentre »** : `core/fit` (pur, en mètres) ; l'emplacement saisi vit dans
+  `stores/fitStore` (cm, persistant) ; les textes français sont dans `features/fit/fitMessages`.
+- **Fiche de débit** : `core/cutlist` dérive les pièces du document (jamais stockées). Un
+  `shell` sur un bloc devient ses panneaux ; un `boolean` de soustraction est listé à la boîte
+  englobante du résultat, avec une remarque si la matière ne la remplit pas. `nesting.ts`
+  place les panneaux sur des plaques (algorithme par étagères). Page : `/debit`.
+- **Modèles réglables** : `features/configurator/models.ts`. Chaque modèle déclare ses
+  réglages (cm), ses bornes croisées (`range`) et sa construction ; `normalizeValues` ramène
+  toute valeur dans le domaine. Les réglages vivent dans l'adresse (`?l=160&h=200…`) : un test
+  vérifie que la boîte englobante égale les cotes demandées. Pages : `/sur-mesure[/:id]`.
+- **Partage par lien** : `core/scene/share.ts` (`packDocument` / `unpackDocument`, fflate).
+  Tout document décodé est validé par `isSceneDocument` et reçoit un identifiant neuf.
+  `?doc=` est compris par l'AR, le Studio et la fiche de débit (`features/ar/subject.ts`).
+- **Mise en situation** : `three/stage/RoomContext` (mur, sol, silhouette de 1,75 m dessinée
+  au canvas). La visionneuse garde l'angle de vue quand l'objet change.
+- **Plusieurs meubles en AR** : `arStore` garde le meuble manipulé (`subject`, `placement`)
+  et les autres (`others`). Chevauchement : `core/geometry/footprint` (axes séparateurs).
+- **AR native, fonctions optionnelles** : `webxr/depthOccluder.ts` (occlusion, profondeur
+  lue côté processeur) et `webxr/xrPhoto.ts` (photo via `camera-access`). Écrites d'après la
+  spécification, NON vérifiables sur ordinateur : toute modification se teste sur Android.
+- **Accessibilité** : `prefers-reduced-motion` neutralise animations et transitions
+  (`styles/index.css`) ; le guidage du scan est annoncé (`aria-live`) et peut être dit à voix
+  haute (`useVoice`, préférence `voiceGuidance`).
 
 ## AR (Phase 3) — points d'attention
 

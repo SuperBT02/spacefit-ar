@@ -1,4 +1,5 @@
 import { Camera, LoaderCircle, ScanLine, ShieldAlert, VideoOff } from 'lucide-react';
+import { InvalidShareLinkError } from '@/core/scene';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { QualitySettings } from '@/app/layout/QualitySettings';
@@ -17,7 +18,7 @@ import { detectArCapabilities, preferredMode, type ArCapabilities, type ArMode }
 import { ArHud, type CaptureActions } from './components/ArHud';
 import { openQuickLook } from './exportModel';
 import { CreationNotFoundError, listSubjectChoices, resolveSubject, type SubjectChoice } from './subject';
-import { XrView, xrStore } from './webxr/XrView';
+import { requestXrPhoto, XrView, xrStore } from './webxr/XrView';
 
 /** Étapes de l'essai : choix du mode, puis l'un des trois modes. */
 type Stage = 'intro' | ArMode;
@@ -36,28 +37,28 @@ export function ArPage() {
   const [stage, setStage] = useState<Stage>('intro');
   const [xrError, setXrError] = useState<string | null>(null);
   const [quickLookBusy, setQuickLookBusy] = useState(false);
-  const [missingCreation, setMissingCreation] = useState(false);
+  const [problem, setProblem] = useState<'creation' | 'link' | null>(null);
   const [qualityOpen, setQualityOpen] = useState(false);
   const camera = useCameraStream();
   const bridge = useRef<SceneBridge | null>(null);
 
   /* ── Chargement de l'objet et des capacités ─────────────────────────────────────── */
-  const request = `${params.get('produit') ?? ''}|${params.get('finition') ?? ''}|${params.get('creation') ?? ''}`;
+  const request = params.toString();
   useEffect(() => {
     let cancelled = false;
-    setMissingCreation(false);
-    resolveSubject(params).then(
+    setProblem(null);
+    resolveSubject(new URLSearchParams(request)).then(
       (resolved) => !cancelled && useArStore.getState().setSubject(resolved),
       (error: unknown) => {
         if (cancelled) return;
-        if (error instanceof CreationNotFoundError) setMissingCreation(true);
+        if (error instanceof CreationNotFoundError) setProblem('creation');
+        else if (error instanceof InvalidShareLinkError) setProblem('link');
         else console.error('Objet à essayer introuvable :', error);
       },
     );
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
 
   useEffect(() => {
@@ -68,6 +69,8 @@ export function ArPage() {
     useArStore.getState().setCalibration(DEFAULT_CALIBRATION);
     return () => {
       cancelled = true;
+      // La scène (meubles posés) ne survit pas à la page : la prochaine visite repart de l'URL.
+      useArStore.getState().resetScene();
     };
   }, []);
 
@@ -143,9 +146,23 @@ export function ArPage() {
   /* ── Capture photo ──────────────────────────────────────────────────────────────── */
   const [photoCount, setPhotoCount] = useState(0);
   const isLive = stage === 'camera' && camera.status === 'live';
+  const savePhotoOf = async (photo: HTMLCanvasElement, label: string) => {
+    const current = useArStore.getState().subject;
+    if (!current) return;
+    await savePhoto({
+      blob: await canvasToBlob(photo, 'image/jpeg', 0.92),
+      width: photo.width,
+      height: photo.height,
+      subjectName: current.name,
+      subjectSize: current.size,
+      label,
+    });
+    setPhotoCount((count) => count + 1);
+  };
   const capture: CaptureActions = {
     count: photoCount,
     live: isLive,
+    guided: true,
     openGallery: () => {
       camera.stop();
       navigate('/galerie');
@@ -154,16 +171,7 @@ export function ArPage() {
       const current = useArStore.getState().subject;
       if (!bridge.current || !current) return;
       bridge.current.render();
-      const photo = composePhoto({ scene: bridge.current.canvas, video: isLive ? camera.videoRef.current : null });
-      await savePhoto({
-        blob: await canvasToBlob(photo, 'image/jpeg', 0.92),
-        width: photo.width,
-        height: photo.height,
-        subjectName: current.name,
-        subjectSize: current.size,
-        label,
-      });
-      setPhotoCount((count) => count + 1);
+      await savePhotoOf(composePhoto({ scene: bridge.current.canvas, video: isLive ? camera.videoRef.current : null }), label);
     },
     sheet: async (withRoom) => {
       const current = useArStore.getState().subject;
@@ -190,20 +198,35 @@ export function ArPage() {
     },
   };
 
+  // AR native : la photo composite passe par l'image caméra prêtée par la session.
+  const xrCapture: CaptureActions = {
+    ...capture,
+    live: false,
+    guided: false,
+    openGallery: () => {
+      xrStore.getState().session?.end().catch(() => undefined);
+      navigate('/galerie');
+    },
+    shoot: async () => savePhotoOf(await requestXrPhoto(), 'AR · dans ma pièce'),
+  };
+
   // La caméra n'a pas pu démarrer : on bascule sur l'aperçu, avec l'explication.
   const cameraFailed = stage === 'camera' && (camera.status === 'denied' || camera.status === 'unavailable' || camera.status === 'error');
 
-  if (missingCreation) {
+  if (problem) {
     return (
       <div className="fixed inset-0 z-50 grid place-items-center bg-canvas p-6 text-ink">
         <div className="max-w-sm text-center" role="alert">
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
             <VideoOff size={26} aria-hidden />
           </span>
-          <h1 className="mt-5 text-2xl font-extrabold tracking-tight">Création introuvable sur cet appareil</h1>
+          <h1 className="mt-5 text-2xl font-extrabold tracking-tight">
+            {problem === 'creation' ? 'Création introuvable sur cet appareil' : 'Lien de partage illisible'}
+          </h1>
           <p className="mt-2 text-sm text-ink-soft text-pretty">
-            Les créations sont enregistrées dans le navigateur où elles ont été dessinées. Ouvrez ce lien sur le même
-            appareil, ou exportez la création en fichier depuis « Créations » pour l’importer ici.
+            {problem === 'creation'
+              ? 'Les créations sont enregistrées dans le navigateur où elles ont été dessinées. Depuis « Créations », partagez-la par lien ou QR code : la création voyage alors dans le lien.'
+              : 'Le lien est incomplet : il a sans doute été coupé en le copiant. Demandez à nouveau le lien ou le QR code de la création.'}
           </p>
           <div className="mt-6 flex flex-col gap-2.5">
             <button type="button" onClick={() => navigate('/creations')} className="min-h-12 rounded-full bg-brand px-5 text-sm font-bold text-white">
@@ -234,7 +257,7 @@ export function ArPage() {
       choices={choices}
       onClose={close}
       onOpenQuality={() => setQualityOpen(true)}
-      {...(mode !== 'webxr' && { capture })}
+      capture={mode === 'webxr' ? xrCapture : capture}
       {...(mode !== 'webxr' && { gyro: { supported: orientation.supported && capabilities.camera, active: orientation.active, toggle: toggleGyro } })}
     />
   );
@@ -347,6 +370,7 @@ function IntroCard({ name, capabilities, xrError, quickLookBusy, onQuickLook, on
           </button>
         </div>
 
+        <TrialOptions webxr={capabilities.webxr} />
         <Diagnostic capabilities={capabilities} />
       </section>
     </div>
@@ -406,6 +430,43 @@ function Diagnostic({ capabilities }: { capabilities: ArCapabilities }) {
         ))}
       </ul>
     </details>
+  );
+}
+
+/** Options de l'essai, mémorisées : annonces vocales et occlusion (AR native). */
+function TrialOptions({ webxr }: { webxr: boolean }) {
+  const voice = usePrefsStore((state) => state.voiceGuidance);
+  const occlusion = usePrefsStore((state) => state.arOcclusion);
+  const { setVoiceGuidance, setArOcclusion } = usePrefsStore.getState();
+  const speech = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  if (!webxr) return null;
+  const options = [
+    ...(speech ? [{ id: 'voice', label: 'Annonces vocales', hint: 'Les étapes du scan sont dites à voix haute.', value: voice, set: setVoiceGuidance }] : []),
+    { id: 'occlusion', label: 'Occlusion (bêta)', hint: 'Un objet réel placé devant le meuble le masque. Selon le téléphone.', value: occlusion, set: setArOcclusion },
+  ];
+  return (
+    <ul className="mt-4 flex flex-col gap-2.5 border-t border-line pt-3.5">
+      {options.map((option) => (
+        <li key={option.id} className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p id={`ar-option-${option.id}`} className="text-sm font-bold">
+              {option.label}
+            </p>
+            <p className="text-xs text-muted">{option.hint}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={option.value}
+            aria-labelledby={`ar-option-${option.id}`}
+            onClick={() => option.set(!option.value)}
+            className={cn('flex h-8 w-14 shrink-0 items-center rounded-full p-0.5 transition-colors', option.value ? 'justify-end bg-brand' : 'justify-start bg-line-strong')}
+          >
+            <span className="size-7 rounded-full bg-white shadow-sm" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

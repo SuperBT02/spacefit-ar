@@ -9,12 +9,12 @@ import { QualitySettings } from './QualitySettings';
 export function AppShell() {
   const { pathname } = useLocation();
   // Une fiche produit appartient au catalogue : l'onglet reste allumé.
-  const inCatalog = pathname === '/' || pathname.startsWith('/produit/');
+  const inCatalog = pathname === '/' || pathname.startsWith('/produit/') || pathname.startsWith('/sur-mesure');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line/80 bg-canvas/85 backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5" aria-label="SpaceFit AR — accueil">
             <Logo />
@@ -60,7 +60,7 @@ export function AppShell() {
       </header>
       <QualitySettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
-      <main className="flex-1 pb-20 md:pb-0">
+      <main className="flex-1 pb-20 md:pb-0 print:pb-0">
         <Suspense fallback={<PageFallback />}>
           <Outlet />
         </Suspense>
@@ -68,7 +68,7 @@ export function AppShell() {
 
       <nav
         aria-label="Navigation principale"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md md:hidden print:hidden"
       >
         <ul className="grid grid-cols-5">
           {NAV_ITEMS.map((item) => (

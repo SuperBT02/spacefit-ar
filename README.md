@@ -19,8 +19,12 @@ l'échelle 1:1, et photos multi-angles exportables.
 |---|---|
 | **Catalogue** | 10 meubles de 5 fabricants fictifs, modélisés de façon procédurale à leurs dimensions exactes. Filtres par catégorie, fabricant et **dimensions maximales de l'emplacement**, recherche, finitions, visionneuse 3D avec cotes. |
 | **Studio sur-mesure** | Double vue synchronisée 3D + plan coté (dessus / face / profil). Primitives, **Couper**, **Vider** (épaisseur de paroi en cm), **Attacher** (fusion ou groupe, alignement bord à bord), rotation par pas de 15°, 10 matières PBR, annuler / rétablir, sauvegarde automatique. |
-| **Essai en situation** | AR native WebXR sur Android (détection du sol, ancrage 1:1), caméra en direct calibrable ailleurs, export **AR Quick Look** (.usdz) pour iPhone. L'éclairage de l'objet suit la lumière de la pièce. |
+| **Modèles réglables** | Bibliothèque, buffet et table à vos cotes : largeur, hauteur, travées, tablettes, portes. Le modèle applique seul ses règles de fabrication (portée maximale d'une tablette, écart minimal entre niveaux). L'adresse contient les réglages : elle se partage et s'ouvre en AR. |
+| **Verdict « Ça rentre »** | On saisit la place disponible et la porte à franchir : réponse immédiate, marges restantes, quart de tour ou basculement nécessaire. Sans caméra, donc sur tout appareil. |
+| **Fiche de débit** | Liste des pièces à faire couper (un caisson évidé est débité en panneaux, une pièce recoupée est à sa cote finale), plan de découpe sur plaques 250 × 122 cm, export CSV, impression / PDF. |
+| **Essai en situation** | AR native WebXR sur Android (détection du sol, ancrage 1:1, guidage du scan selon ce qui bloque), caméra en direct calibrable ailleurs, export **AR Quick Look** (.usdz) pour iPhone. Plusieurs meubles dans la même scène, avec alerte de chevauchement. L'éclairage de l'objet suit la lumière de la pièce. |
 | **Capture & galerie** | Photo composite caméra + 3D, guide en 4 points de vue, planche automatique de 4 rendus cotés, comparaison, filigrane, export à l'unité ou en pack ZIP. |
+| **Partage sans serveur** | Une création est encodée dans son lien (JSON compact, compressé) : QR code ou lien, elle s'ouvre à l'identique sur un autre appareil, sans compte. |
 
 ![Étagère créée dans le Studio : caisson évidé, cotes et poignées de déplacement](docs/images/studio-etagere.png)
 
@@ -129,7 +133,11 @@ par fusion de `dev`). Commits au format Conventional Commits.
 - Les modèles sont procéduraux : volumes francs et arêtes adoucies, sans plis ni coutures.
 - En mode caméra (sans WebXR), l'objet n'est pas ancré dans l'espace : il suit la rotation du
   téléphone (gyroscope) mais pas ses déplacements. L'ancrage réel passe par WebXR ou Quick Look.
-- En AR native, la photo composite n'est pas encore branchée (Chrome Android expose l'image
-  caméra via `camera-access`, non intégré ici) : elle n'est disponible qu'en mode caméra ; en
-  WebXR, utiliser la capture d'écran du téléphone.
+- En AR native, la photo composite (`camera-access`) et l'occlusion par les objets réels
+  (`depth-sensing`) dépendent de ce que le navigateur accorde à la session ; elles sont
+  écrites d'après la spécification WebXR et restent à valider sur un téléphone compatible.
+  L'occlusion est une option « bêta », désactivée par défaut.
+- Le verdict « Ça rentre » ne modélise pas les virages de couloir ni les escaliers.
+- Le plan de découpe est un calepinage simple par étagères, sans optimisation poussée, et
+  garde le fil du bois dans la longueur de la plaque.
 - Les créations et les photos sont stockées sur l'appareil (IndexedDB), sans synchronisation.

@@ -407,6 +407,10 @@ export const SHOTS: ShotSpec[] = [
   { ...WIDE, name: 'sheet-right.jpg', items: sofa(), azimuth: 35, dimensions: true },
   { ...WIDE, name: 'sheet-profile.jpg', items: sofa(), azimuth: 78, dimensions: true },
   { ...WIDE, name: 'gallery-slate.jpg', items: [{ doc: product('canape-aalto', 'lin-ardoise') }], azimuth: 12 },
+  // Visuels des maquettes du lot 2 (verdict d'encombrement, fiche de débit, modèles réglables).
+  { name: 'lot2-sofa.png', width: 1100, height: 760, mode: 'studio', items: sofa(), azimuth: 28, elevation: 16, zoom: 1.12, dimensions: true },
+  { name: 'lot2-shelf.png', width: 900, height: 900, mode: 'studio', items: [{ doc: shelf() }], azimuth: 32, elevation: 18, zoom: 1.2, dimensions: true },
+  { name: 'lot2-bookcase.png', width: 1000, height: 1100, mode: 'studio', items: [{ doc: product('bibliotheque-trame') }], azimuth: 26, elevation: 12, zoom: 1.12, dimensions: true },
   { ...WIDE, name: 'gallery-table.jpg', items: [{ doc: product('table-basse-galet'), z: 0.5 }], azimuth: 25, zoom: 2.4 },
 ];
 

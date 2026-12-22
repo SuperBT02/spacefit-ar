@@ -20,6 +20,11 @@ const GalleryPage = lazy(() =>
   import('@/features/gallery/GalleryPage').then((module) => ({ default: module.GalleryPage })),
 );
 
+const ConfiguratorPage = lazy(() =>
+  import('@/features/configurator/ConfiguratorPage').then((module) => ({ default: module.ConfiguratorPage })),
+);
+const CutListPage = lazy(() => import('@/features/cutlist/CutListPage').then((module) => ({ default: module.CutListPage })));
+
 // L'essai en situation (caméra, WebXR) s'affiche en plein écran, hors de la coquille.
 const ArPage = lazy(() => import('@/features/ar/ArPage').then((module) => ({ default: module.ArPage })));
 
@@ -43,6 +48,9 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<CatalogPage />} />
             <Route path="produit/:productId" element={<ProductPage />} />
+            <Route path="sur-mesure" element={<ConfiguratorPage />} />
+            <Route path="sur-mesure/:modelId" element={<ConfiguratorPage />} />
+            <Route path="debit" element={<CutListPage />} />
             <Route path="studio" element={<StudioPage />} />
             <Route path="creations" element={<CreationsPage />} />
             <Route path="galerie" element={<GalleryPage />} />

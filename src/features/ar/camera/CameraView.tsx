@@ -4,6 +4,7 @@ import { MathUtils, Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera }
 import { cn } from '@/lib/cn';
 import { QualityCanvas } from '@/three/stage/QualityCanvas';
 import { useArStore } from '../arStore';
+import { itemAt } from '../overlap';
 import { CameraScene } from './CameraScene';
 import type { Orientation } from './useDeviceOrientation';
 
@@ -36,6 +37,8 @@ export function CameraView({ videoRef, live, bridgeRef }: CameraViewProps) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ offsetX: number; offsetZ: number } | { angle: number } | null>(null);
   const raycaster = useRef(new Raycaster());
+  /** Toucher bref sur un autre meuble de la scène : il devient le meuble manipulé. */
+  const tap = useRef<{ id: string; x: number; y: number } | null>(null);
 
   /** Point du sol (y = 0) sous un point de l'écran, ou `null` si on vise au-dessus de l'horizon. */
   const groundPoint = (event: { clientX: number; clientY: number; currentTarget: Element }): Vector3 | null => {
@@ -60,10 +63,15 @@ export function CameraView({ videoRef, live, bridgeRef }: CameraViewProps) {
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.current.size === 1) {
       const point = groundPoint(event);
-      const { placement } = useArStore.getState();
-      // On mémorise l'écart doigt → objet : l'objet ne « saute » pas sous le doigt.
-      gesture.current = point ? { offsetX: placement.x - point.x, offsetZ: placement.z - point.z } : null;
+      const { placement, subject, others } = useArStore.getState();
+      const onActive = point && subject ? itemAt([{ id: 'actif', subject, placement }], point.x, point.z) !== null : false;
+      const other = point && !onActive ? itemAt(others, point.x, point.z) : null;
+      tap.current = other ? { id: other.id, x: event.clientX, y: event.clientY } : null;
+      // On mémorise l'écart doigt → objet : l'objet ne « saute » pas sous le doigt. Un geste
+      // commencé sur un autre meuble ne déplace rien : c'est une sélection.
+      gesture.current = point && !other ? { offsetX: placement.x - point.x, offsetZ: placement.z - point.z } : null;
     } else {
+      tap.current = null;
       const angle = twistAngle();
       gesture.current = angle === null ? null : { angle };
     }
@@ -90,6 +98,11 @@ export function CameraView({ videoRef, live, bridgeRef }: CameraViewProps) {
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
     gesture.current = null;
+    const candidate = tap.current;
+    tap.current = null;
+    if (candidate && event.type === 'pointerup' && Math.hypot(event.clientX - candidate.x, event.clientY - candidate.y) < 12) {
+      useArStore.getState().selectItem(candidate.id);
+    }
   };
 
   // Molette (ordinateur) : pivoter l'objet. Écouteur non passif pour bloquer le défilement.

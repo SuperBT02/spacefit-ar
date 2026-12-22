@@ -1,5 +1,6 @@
 import { Check, Copy, Smartphone } from 'lucide-react';
 import { useState } from 'react';
+import { appUrl, isLocalOnlyOrigin } from '@/lib/download';
 import { QrCode } from '@/ui';
 
 interface PhoneHandoffProps {
@@ -8,20 +9,13 @@ interface PhoneHandoffProps {
   productName: string;
 }
 
-/** Adresse complète de l'essai, valable sur GitHub Pages (`base` + routage par hash). */
-function buildArUrl(arPath: string): string {
-  return `${window.location.origin}${import.meta.env.BASE_URL}#${arPath}`;
-}
-
-const isLocalOnly = (): boolean => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-
 /**
  * « Continuer sur mon téléphone » : sur ordinateur, un QR code ouvre l'essai AR du meuble
  * affiché, dans la finition choisie, directement sur le smartphone — là où la caméra et
  * l'AR existent.
  */
 export function PhoneHandoff({ arPath, productName }: PhoneHandoffProps) {
-  const url = buildArUrl(arPath);
+  const url = appUrl(arPath);
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -45,7 +39,7 @@ export function PhoneHandoff({ arPath, productName }: PhoneHandoffProps) {
         <p className="mt-1 text-xs text-ink-soft text-pretty">
           Scannez ce code avec l’appareil photo du téléphone : l’essai s’ouvre sur ce meuble, dans la finition choisie.
         </p>
-        {isLocalOnly() && (
+        {isLocalOnlyOrigin() && (
           <p className="mt-1.5 text-xs font-semibold text-accent">
             Cette adresse (localhost) n’est joignable que depuis cet ordinateur. Lancez <code>npm run dev:host</code> et
             ouvrez l’adresse réseau, ou utilisez le site en ligne.

@@ -1,11 +1,11 @@
-import { Boxes, Check, Layers, LoaderCircle, Plus, ScanLine, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Boxes, Check, Layers, LoaderCircle, Plus, ScanLine, Scissors, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
 import { produce } from 'immer';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { centerGroupPivots } from '@/core/commands';
 import { computeExactBounds } from '@/core/csg';
 import type { BlueprintView as View } from '@/core/geometry';
-import { countPrimitives, createDocumentId, type SceneDocument } from '@/core/scene';
+import { countPrimitives, createDocumentId, InvalidShareLinkError, packDocument, unpackDocument, type SceneDocument } from '@/core/scene';
 import { formatDimensions } from '@/core/units';
 import { findFinish, findProduct } from '@/features/catalog/data/products';
 import { cn } from '@/lib/cn';
@@ -20,6 +20,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { BlueprintView } from './components/BlueprintView';
 import { AddPanel } from './components/panels/AddPanel';
+import { ShareDialog } from './components/ShareDialog';
 import { InspectorPanel } from './components/panels/InspectorPanel';
 import { LayersPanel } from './components/panels/LayersPanel';
 import { ToolsPanel } from './components/panels/ToolsPanel';
@@ -46,6 +47,15 @@ const SPLIT_VIEWS: ReadonlyArray<{ id: View; label: string }> = [
 
 /** Charge le document demandé par l'URL : création existante, meuble du catalogue, ou vide. */
 async function resolveDocument(params: URLSearchParams): Promise<SceneDocument> {
+  const shared = params.get('doc');
+  if (shared) {
+    // Création reçue par lien : elle devient une création de cet appareil, enregistrée
+    // aussitôt (un rechargement de la page la retrouve par son identifiant).
+    const doc = unpackDocument(shared);
+    const thumbnail = await import('@/three/thumbnails').then(({ renderDocumentImage }) => renderDocumentImage(doc)).catch(() => null);
+    await saveCreation({ doc, size: computeExactBounds(doc).size, pieceCount: countPrimitives(doc), thumbnail, updatedAt: Date.now() }).catch(() => undefined);
+    return doc;
+  }
   const id = params.get('id');
   if (id) {
     const stored = await getCreation(id);
@@ -74,6 +84,9 @@ async function resolveDocument(params: URLSearchParams): Promise<SceneDocument> 
 
 export function StudioPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [sharing, setSharing] = useState(false);
+  const [linkError, setLinkError] = useState(false);
   const doc = useStudioStore((state) => state.doc);
   const revision = useStudioStore((state) => state.revision);
   const view = useStudioStore((state) => state.view);
@@ -91,7 +104,7 @@ export function StudioPage() {
 
   /* ── Chargement ─────────────────────────────────────────────────────────────────── */
 
-  const requested = `${params.get('id') ?? ''}|${params.get('base') ?? ''}|${params.get('finition') ?? ''}|${params.has('nouveau')}`;
+  const requested = `${params.get('id') ?? ''}|${params.get('base') ?? ''}|${params.get('finition') ?? ''}|${params.has('nouveau')}|${params.get('doc') ?? ''}`;
   const hasLoaded = useRef(false);
   /** Vrai pendant un chargement : l'URL ne doit pas être réécrite avant qu'il aboutisse. */
   const busy = useRef(false);
@@ -100,7 +113,7 @@ export function StudioPage() {
       // L'URL désigne déjà le document ouvert (après un chargement ou le choix d'un modèle),
       // ou ne demande rien de précis (clic sur l'onglet Studio) : on garde l'atelier en l'état.
       const openId = useStudioStore.getState().doc.id;
-      const explicit = params.get('id') || params.get('base') || params.has('nouveau');
+      const explicit = params.get('id') || params.get('base') || params.has('nouveau') || params.has('doc');
       if (params.get('id') === openId || !explicit) return;
     }
     let cancelled = false;
@@ -109,6 +122,7 @@ export function StudioPage() {
     resolveDocument(params)
       .catch((error: unknown) => {
         console.error('Chargement de la création impossible :', error);
+        if (error instanceof InvalidShareLinkError && !cancelled) setLinkError(true);
         return createEmptyDocument();
       })
       .then((loaded) => {
@@ -222,11 +236,34 @@ export function StudioPage() {
       </div>
       <Link
         to="/creations"
-        className="hidden min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-sunken/60 sm:inline-flex"
+        className="hidden min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-sunken/60 xl:inline-flex"
       >
         <Boxes size={16} aria-hidden />
         Mes créations
       </Link>
+      <button
+        type="button"
+        disabled={!hasContent}
+        // Le document courant voyage dans le lien : la fiche reflète l'état exact de l'atelier.
+        onClick={() => navigate(`/debit?doc=${packDocument(doc)}`)}
+        aria-label="Fiche de débit"
+        title="Fiche de débit : pièces à faire couper"
+        className="inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface text-sm font-semibold hover:bg-sunken/60 disabled:opacity-40 md:w-auto md:px-4"
+      >
+        <Scissors size={16} aria-hidden />
+        <span className="max-md:hidden">Fiche de débit</span>
+      </button>
+      <button
+        type="button"
+        disabled={!hasContent}
+        onClick={() => setSharing(true)}
+        aria-label="Partager la création"
+        title="Partager par lien ou QR code"
+        className="inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface text-sm font-semibold hover:bg-sunken/60 disabled:opacity-40 md:w-auto md:px-4"
+      >
+        <Share2 size={16} aria-hidden />
+        <span className="max-md:hidden">Partager</span>
+      </button>
       <Link
         to={`/ar?creation=${doc.id}`}
         aria-disabled={!hasContent}
@@ -242,10 +279,25 @@ export function StudioPage() {
     </div>
   );
 
+  const extras = (
+    <>
+      <ShareDialog doc={sharing ? doc : null} onClose={() => setSharing(false)} />
+      {linkError && (
+        <p className="flex items-center gap-3 rounded-card bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent" role="alert">
+          <span className="flex-1">Ce lien de partage est incomplet ou illisible : une création vide a été ouverte à la place.</span>
+          <button type="button" onClick={() => setLinkError(false)} className="min-h-9 rounded-full px-3 text-xs font-bold underline">
+            Fermer
+          </button>
+        </p>
+      )}
+    </>
+  );
+
   if (wide) {
     return (
       <div className="flex h-[calc(100dvh-4rem)] flex-col gap-3 px-4 py-3">
         {header}
+        {extras}
         <Toolbar />
         <div className="grid min-h-0 flex-1 grid-cols-[16.5rem_minmax(0,1fr)_20rem] gap-3">
           <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto rounded-card border border-line bg-surface p-4">
@@ -288,6 +340,7 @@ export function StudioPage() {
   return (
     <div className="flex flex-col gap-3 px-3 pt-3">
       {header}
+      {extras}
       <Toolbar />
       <div className="h-[46dvh] min-h-72">{views}</div>
       <div className="-mx-3 rounded-t-3xl border-t border-line bg-surface px-3 pt-3 pb-6">

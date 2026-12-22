@@ -1,4 +1,7 @@
-import type { Placement } from '@/features/ar/arStore';
+import type { Placement as FullPlacement } from '@/features/ar/arStore';
+
+/** Seules la position au sol et l'orientation comptent pour le point de vue. */
+type Placement = Pick<FullPlacement, 'x' | 'z' | 'rotation'>;
 
 /** Les quatre points de vue du guide de capture, en azimut autour de l'objet (degrés). */
 export const CAPTURE_ANGLES = [

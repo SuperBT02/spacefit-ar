@@ -1,6 +1,8 @@
-import { Boxes, Download, PencilRuler, Plus, ScanLine, ShieldCheck, Trash2, TriangleAlert, Upload } from 'lucide-react';
+import { Boxes, Download, PencilRuler, Plus, ScanLine, Scissors, Share2, ShieldCheck, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { SceneDocument } from '@/core/scene';
 import { formatDimensions } from '@/core/units';
+import { downloadBlob, slugify } from '@/lib/download';
 import {
   deleteCreation,
   exportCreationFile,
@@ -14,6 +16,7 @@ import {
 } from '@/lib/persistence/creations';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { ButtonLink } from '@/ui';
+import { ShareDialog } from './components/ShareDialog';
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
@@ -24,6 +27,7 @@ export function CreationsPage() {
   const [persistence, setPersistence] = useState<PersistenceStatus>('unknown');
   const [importMessage, setImportMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [shared, setShared] = useState<SceneDocument | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,15 +163,18 @@ export function CreationsPage() {
       {creations && creations.length > 0 && (
         <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {creations.map((creation) => (
-            <CreationCard key={creation.doc.id} creation={creation} onDelete={() => remove(creation.doc.id)} />
+            <CreationCard key={creation.doc.id} creation={creation} onDelete={() => remove(creation.doc.id)} onShare={() => setShared(creation.doc)} />
           ))}
         </ul>
       )}
+      <ShareDialog doc={shared} onClose={() => setShared(null)} />
     </div>
   );
 }
 
-function CreationCard({ creation, onDelete }: { creation: StoredCreation; onDelete: () => void }) {
+const ICON_ACTION = 'grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink-soft hover:border-line-strong hover:text-ink';
+
+function CreationCard({ creation, onDelete, onShare }: { creation: StoredCreation; onDelete: () => void; onShare: () => void }) {
   const unit = usePrefsStore((state) => state.unit);
   const [confirming, setConfirming] = useState(false);
   const [thumbnail, setThumbnail] = useState<string | null>(null);
@@ -213,19 +220,22 @@ function CreationCard({ creation, onDelete }: { creation: StoredCreation; onDele
               Tester en AR
             </ButtonLink>
           )}
+          {pieceCount > 0 && (
+            <>
+              <ButtonLink to={`/debit?creation=${doc.id}`} variant="secondary" aria-label={`Fiche de débit de ${doc.name}`} title="Fiche de débit" className="size-11 !min-h-11 !px-0">
+                <Scissors size={17} aria-hidden />
+              </ButtonLink>
+              <button type="button" aria-label={`Partager ${doc.name}`} title="Partager par lien ou QR code" onClick={onShare} className={ICON_ACTION}>
+                <Share2 size={17} aria-hidden />
+              </button>
+            </>
+          )}
           <button
             type="button"
             aria-label={`Exporter ${doc.name} en fichier`}
             title="Exporter en fichier"
-            onClick={() => {
-              const url = URL.createObjectURL(exportCreationFile(doc));
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = `${doc.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase() || 'creation'}.spacefit.json`;
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(url), 60_000);
-            }}
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink-soft hover:border-line-strong hover:text-ink"
+            onClick={() => downloadBlob(exportCreationFile(doc), `${slugify(doc.name, 'creation')}.spacefit.json`)}
+            className={ICON_ACTION}
           >
             <Download size={17} aria-hidden />
           </button>

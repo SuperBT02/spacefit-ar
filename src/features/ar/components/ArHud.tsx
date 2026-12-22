@@ -5,10 +5,12 @@ import {
   Images,
   LayoutGrid,
   Download,
+  Layers2,
   Grid3x3,
   LocateFixed,
   Move,
   Palette,
+  Plus,
   RotateCcw,
   RotateCw,
   Ruler,
@@ -17,6 +19,8 @@ import {
   Smartphone,
   Sofa,
   StickyNote,
+  Trash2,
+  TriangleAlert,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -26,10 +30,13 @@ import { angleError, ANGLE_TOLERANCE, CAPTURE_ANGLES, rotationForAzimuth, viewAz
 import { FinishSwatch } from '@/features/catalog/components/FinishSwatch';
 import { cn } from '@/lib/cn';
 import { usePrefsStore } from '@/stores/prefsStore';
-import { useArStore } from '../arStore';
+import { MAX_ITEMS, useArStore } from '../arStore';
 import type { ArCapabilities, ArMode } from '../capabilities';
 import { downloadModel, openQuickLook } from '../exportModel';
-import { productSubject, type SubjectChoice } from '../subject';
+import { collidingItems } from '../overlap';
+import type { SubjectChoice } from '../subject';
+import { useVoice } from '../useVoice';
+import { scanAdvice, ScanGuide } from './ScanGuide';
 
 type SheetTab = 'article' | 'material' | 'photo' | 'settings' | 'export';
 
@@ -44,6 +51,8 @@ export interface CaptureActions {
   count: number;
   /** Le flux caméra est-il affiché ? */
   live: boolean;
+  /** Le guide 4 points de vue est-il proposé (non en AR native, où l'on tourne autour de l'objet) ? */
+  guided: boolean;
 }
 
 interface ArHudProps {
@@ -54,7 +63,7 @@ interface ArHudProps {
   onOpenQuality: () => void;
   /** Gyroscope (mode Caméra Live) : disponible, actif, bascule. */
   gyro?: { supported: boolean; active: boolean; toggle: () => void };
-  /** Capture photo (absente en AR native : la caméra n'y est pas accessible au navigateur). */
+  /** Capture photo. En AR native, elle n'est proposée que si la session prête l'image caméra. */
   capture?: CaptureActions;
 }
 
@@ -70,7 +79,8 @@ const MODE_LABELS: Record<ArMode, string> = {
  * N'utilise ni le routeur ni le contexte React de la page : elle peut être rendue dans
  * la surcouche DOM d'une session WebXR.
  */
-export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyro, capture }: ArHudProps) {
+export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyro, capture: captureProp }: ArHudProps) {
+  let capture = captureProp;
   const subject = useArStore((state) => state.subject);
   const showDimensions = useArStore((state) => state.showDimensions);
   const placed = useArStore((state) => state.placed);
@@ -81,8 +91,32 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
   const [shooting, setShooting] = useState(false);
   const placement = useArStore((state) => state.placement);
   const guide = useArStore((state) => state.guide);
+  const others = useArStore((state) => state.others);
+  const activeId = useArStore((state) => state.activeId);
+  const scanHint = useArStore((state) => state.scanHint);
+  const xrSupport = useArStore((state) => state.xr);
+  const voice = usePrefsStore((state) => state.voiceGuidance);
+  const occlusion = usePrefsStore((state) => state.arOcclusion);
+  const [adding, setAdding] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
   const store = useArStore.getState();
+  const xrMode = mode === 'webxr';
+  const aimingNow = xrMode && !placed;
+  const collisions = subject && !aimingNow ? collidingItems(subject, placement, others) : [];
+  const advice = aimingNow ? scanAdvice(surface, scanHint) : null;
+  // À voix haute : la consigne de scan, puis les événements de la scène.
+  const spoken = !xrMode
+    ? null
+    : advice
+      ? `${advice.title}. ${advice.detail}`
+      : collisions.length > 0
+        ? `Attention : ce meuble en chevauche un autre.`
+        : 'Objet posé au sol.';
+  useVoice(spoken, voice);
   if (!subject) return null;
+  // En AR native, la photo n'existe que si la session a obtenu l'image de la caméra.
+  if (xrMode && !xrSupport.photo) capture = undefined;
+  const itemCount = others.length + 1;
 
   const xr = mode === 'webxr';
   const aiming = xr && !placed;
@@ -90,7 +124,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
 
   const tabs: ReadonlyArray<{ id: SheetTab; label: string; icon: LucideIcon; show: boolean }> = [
     { id: 'article', label: 'Article', icon: Sofa, show: true },
-    { id: 'material', label: 'Matière', icon: Palette, show: !!subject.product },
+    { id: 'material', label: 'Matière', icon: Palette, show: !!subject.finishes },
     { id: 'photo', label: 'Photo', icon: Camera, show: !!capture },
     { id: 'settings', label: 'Réglages', icon: SlidersHorizontal, show: !xr },
     { id: 'export', label: 'Exporter', icon: Download, show: !xr },
@@ -110,9 +144,13 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
       return;
     }
     setShooting(true);
+    setPhotoError(false);
     try {
       await capture.shoot(target?.label ?? 'Vue libre');
       if (target) store.markAngleDone(target.id);
+    } catch (cause) {
+      console.error('Photo impossible :', cause);
+      setPhotoError(true);
     } finally {
       setShooting(false);
     }
@@ -143,15 +181,18 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
         )}
       </div>
 
-      {aiming && (
-        <p className="mx-auto mt-2 max-w-[17rem] rounded-2xl bg-black/75 px-4 py-2.5 text-center text-sm font-semibold">
-          {surface === 'floor'
-            ? 'Visez l’endroit voulu, puis touchez « Placer ici ».'
-            : surface === 'raised'
-              ? 'Cette surface est au-dessus du sol (table, lit…). Visez le sol, ou placez ici si c’est voulu.'
-              : surface === 'wall'
-                ? 'Cette surface est verticale : un meuble se pose au sol. Visez plus bas.'
-                : 'Déplacez lentement le téléphone en visant le sol.'}
+      {aiming && <ScanGuide surface={surface} hint={scanHint} />}
+      {collisions.length > 0 && (
+        <p className="mx-auto mt-2 flex max-w-[19rem] items-center gap-2 rounded-2xl bg-accent px-4 py-2.5 text-sm font-bold text-white" role="status" aria-live="polite">
+          <TriangleAlert size={17} className="shrink-0" aria-hidden />
+          <span>
+            Chevauche {collisions.map((item) => `« ${item.subject.name} »`).join(' et ')} : écartez l’un des deux meubles.
+          </span>
+        </p>
+      )}
+      {photoError && (
+        <p className="mx-auto mt-2 max-w-[18rem] rounded-2xl bg-black/75 px-4 py-2.5 text-center text-xs font-semibold" role="alert">
+          La photo n’a pas pu être prise : le navigateur n’a pas fourni l’image de la caméra.
         </p>
       )}
       {guide.active && (
@@ -189,6 +230,15 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
             </RoundButton>
           </>
         )}
+        {xr && xrSupport.occlusion && (
+          <RoundButton
+            label={occlusion ? 'Désactiver l’occlusion par les objets réels' : 'Occlusion (bêta) : les objets réels passent devant le meuble'}
+            active={occlusion}
+            onClick={() => usePrefsStore.getState().setArOcclusion(!occlusion)}
+          >
+            <Layers2 size={19} aria-hidden />
+          </RoundButton>
+        )}
         {xr
           ? placed && (
               <RoundButton label="Repositionner l’objet" onClick={() => store.setPlaced(false)}>
@@ -220,12 +270,44 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
         )}
       </div>
 
+      {/* ── Meubles de la scène ──────────────────────────────────────────────────── */}
+      {itemCount > 1 && (
+        <div className="pointer-events-auto mx-3 mb-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none" role="group" aria-label="Meubles posés dans la scène">
+          {[...others, { id: activeId, subject, placement }].map((item) => {
+            const active = item.id === activeId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => !active && store.selectItem(item.id)}
+                className={cn(
+                  'min-h-11 max-w-36 shrink-0 truncate rounded-full px-4 text-xs font-bold shadow-float',
+                  active ? 'bg-brand text-white' : 'bg-white/95 text-ink',
+                )}
+              >
+                {item.subject.name}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-label={`Retirer « ${subject.name} » de la scène`}
+            title="Retirer ce meuble"
+            onClick={store.removeActive}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-black/65 text-white shadow-float"
+          >
+            <Trash2 size={17} aria-hidden />
+          </button>
+        </div>
+      )}
+
       {/* ── Panneau bas ──────────────────────────────────────────────────────────── */}
       <div className="pointer-events-auto rounded-t-3xl bg-surface px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink shadow-float">
         <span className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-line-strong" aria-hidden />
         <div className="flex items-center gap-3">
           <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sunken text-brand">
-            {subject.product ? <Sofa size={22} aria-hidden /> : <Box size={22} aria-hidden />}
+            {subject.finishes ? <Sofa size={22} aria-hidden /> : <Box size={22} aria-hidden />}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[0.6875rem] text-muted">{subject.caption}</p>
@@ -269,15 +351,47 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
         {tab !== null && (
           <div className="-mr-2 max-h-[38dvh] overflow-y-auto pt-3.5 pr-2" role="tabpanel">
             {tab === 'article' && (
+              <div className="mb-3 flex items-center gap-3">
+                <div className="grid flex-1 grid-cols-2 gap-1 rounded-full bg-sunken p-1" role="radiogroup" aria-label="Effet du choix d’un article">
+                  {([false, true] as const).map((value) => (
+                    <button
+                      key={String(value)}
+                      type="button"
+                      role="radio"
+                      aria-checked={adding === value}
+                      disabled={value && itemCount >= MAX_ITEMS}
+                      onClick={() => setAdding(value)}
+                      className={cn(
+                        'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full text-xs font-bold disabled:opacity-40',
+                        adding === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft',
+                      )}
+                    >
+                      {value && <Plus size={14} aria-hidden />}
+                      {value ? 'Ajouter à la scène' : 'Remplacer l’objet'}
+                    </button>
+                  ))}
+                </div>
+                <span className="shrink-0 text-[0.6875rem] font-semibold text-muted">
+                  {itemCount} / {MAX_ITEMS}
+                </span>
+              </div>
+            )}
+            {tab === 'article' && (
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {choices.map((choice) => {
-                  const selected = choice.key === subject.key;
+                  const selected = !adding && choice.key === subject.key;
                   return (
                     <li key={choice.key}>
                       <button
                         type="button"
                         aria-pressed={selected}
-                        onClick={() => store.setSubject(choice.load())}
+                        onClick={() => {
+                          if (!adding) return store.setSubject(choice.load());
+                          store.addItem(choice.load());
+                          // Le meuble ajouté est à placer : on rend la vue, et le prochain choix remplace.
+                          setAdding(false);
+                          setTab(null);
+                        }}
                         className={cn(
                           'flex h-[4.5rem] w-full flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 text-center',
                           selected ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-surface',
@@ -292,18 +406,17 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
               </ul>
             )}
 
-            {tab === 'material' && subject.product && (
+            {tab === 'material' && subject.finishes && (
               <ul className="flex flex-col gap-2" role="radiogroup" aria-label="Finition">
-                {subject.product.finishes.map((finish) => {
+                {subject.finishes.map((finish) => {
                   const selected = finish.id === subject.finish?.id;
-                  const product = subject.product;
                   return (
                     <li key={finish.id}>
                       <button
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        onClick={() => product && store.setSubject(productSubject(product, finish.id))}
+                        onClick={() => subject.withFinish && store.setSubject(subject.withFinish(finish.id))}
                         className={cn(
                           'flex min-h-12 w-full items-center gap-3 rounded-2xl border px-3.5 text-left text-sm font-semibold',
                           selected ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line',
@@ -351,7 +464,13 @@ function PhotoPanel({ capture }: { capture: CaptureActions }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section>
+      {!capture.guided && (
+        <p className="text-xs text-ink-soft">
+          Le déclencheur enregistre ce que vous voyez : votre pièce et les meubles posés, à l’échelle. Tournez autour de l’objet pour varier les
+          points de vue.
+        </p>
+      )}
+      <section className={cn(!capture.guided && 'hidden')}>
         <div className="mb-2 flex items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-extrabold">Guide 4 points de vue</h3>
