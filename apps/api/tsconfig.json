@@ -5,5 +5,5 @@
     "types": [],
     "paths": { "@spacefit/core/*": ["../../packages/core/src/*"] }
   },
-  "include": ["src"]
+  "include": ["src", "integration"]
 }

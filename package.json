@@ -19,7 +19,9 @@
     "db:start": "supabase db start --workdir infra/db",
     "db:stop": "supabase stop --workdir infra/db",
     "db:reset": "supabase db reset --workdir infra/db",
-    "db:test": "supabase test db --workdir infra/db"
+    "db:test": "supabase test db --workdir infra/db",
+    "db:start:full": "supabase start --workdir infra/db -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,realtime,postgres-meta,supavisor",
+    "test:integration": "node scripts/test-integration.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
