@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules'] },
+  { ignores: ['**/dist', '**/node_modules', '**/.wrangler'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -20,8 +20,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['react', 'react-dom', '@react-three/*', '@/features/*', '@/app/*', '@/ui/*'],
-              message: 'src/core doit rester du TypeScript pur (voir CLAUDE.md).',
+              group: ['react', 'react-dom', '@react-three/*', '@/*'],
+              message: 'packages/core doit rester du TypeScript pur (voir CLAUDE.md).',
             },
           ],
         },
@@ -29,7 +29,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/!(core)/**/*.{ts,tsx}', 'src/*.{ts,tsx}', 'tools/**/*.ts'],
+    files: ['apps/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': 'off' },
   },
 );
