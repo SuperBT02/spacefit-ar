@@ -365,3 +365,484 @@ MODE C : Studio 3D « pièce virtuelle » + message d'aide (HTTPS, permissions)
 | Plusieurs meubles en AR | `features/ar/arStore`, `core/geometry/footprint` | Un meuble manipulé + les autres ; chevauchement par axes séparateurs. |
 | Occlusion | `features/ar/webxr/depthOccluder` | Carte de profondeur écrite dans le tampon de profondeur avant la scène (aucune matière modifiée). |
 | Photo AR native | `features/ar/webxr/xrPhoto` | Image caméra de la session + rendu des meubles dans le tampon du canvas, puis copie. |
+
+## 10. Cible SaaS
+
+> Section ajoutée le 24/12/2026. Elle décrit la cible, pas l'existant : les sections 1 à 9
+> restent la référence du code en place. Rien ici n'est encore implémenté.
+
+### 10.1 Décisions
+
+| Sujet | Décision | Statut |
+|---|---|---|
+| Premier client visé | Artisans fabricants | Validé |
+| AR sur iPhone | Quick Look et saisie manuelle des cotes ; application native plus tard si besoin | Validé |
+| Cotes modifiées par IA | Meubles paramétriques seulement ; matières seules sur fichier importé | Validé |
+| Région des données | UE, avec `dataRegion` par organisation | Validé |
+| Pilote | Tunisie, vrais clients après formalités INPDP | Formalités à confirmer par un juriste |
+| Démo portfolio | Conservée sur GitHub Pages, séparée | Proposé |
+| Paiement | Paddle | Proposé, éligibilité à confirmer |
+| Formats au lancement | GLB, STEP, OBJ, STL, FBX ; DWG exclu, DXF en calque 2D | Proposé |
+| Tolérance de conversion | 0,5 mm | Proposé, à mesurer en phase 0 |
+| Accès du client final | Code par e-mail, limité au projet | Proposé |
+
+### 10.2 Vue système
+
+```mermaid
+flowchart TB
+  subgraph Client["Navigateur"]
+    WEB["Web app React 19 et R3F<br/>Studio, projets, admin"]
+    AR["Session AR<br/>WebXR, Quick Look, caméra"]
+  end
+  subgraph Edge["Cloudflare"]
+    HOST["Front statique et résolution du tenant<br/>par nom de domaine"]
+    API["API Hono sur Workers<br/>droits, quotas, URLs signées, jobs"]
+    GW["Module passerelle IA<br/>budget, validation de schéma, journal"]
+    R2[("R2, juridiction UE<br/>originaux, GLB, USDZ, rendus")]
+  end
+  subgraph Supa["Supabase, région UE"]
+    AUTH["Auth"]
+    PG[("Postgres et RLS<br/>données et table jobs")]
+    RT["Realtime<br/>statut des jobs"]
+  end
+  subgraph Work["Workers Modal"]
+    CONV["Conversion CAD, CPU<br/>bac à sable sans réseau<br/>OpenCASCADE puis Blender"]
+    REND["Rendu, GPU<br/>Blender Cycles"]
+  end
+  LLM["API LLM<br/>Claude"]
+  PAY["Paiement<br/>Paddle ou Stripe"]
+
+  WEB --> HOST
+  AR --> HOST
+  WEB --> API
+  WEB --> AUTH
+  WEB <-->|"upload et lecture par URL signée"| R2
+  AR -->|"GLB ou USDZ"| R2
+  API --> PG
+  API --> GW
+  GW --> LLM
+  API -->|"lance un job"| CONV
+  API -->|"lance un job"| REND
+  CONV <--> R2
+  REND <--> R2
+  CONV -->|"rappel signé"| API
+  REND -->|"rappel signé"| API
+  PG --> RT
+  RT --> WEB
+  PAY -->|"webhook"| API
+```
+
+Isolation en quatre barrières : RLS Postgres, contrôle dans l'API, clés et URL signées R2,
+workers sans accès à la base. L'API ne fait aucun calcul 3D lourd.
+
+### 10.3 Stack
+
+L'application actuelle est conservée en entier. Chaque ajout n’entre dans le dépôt qu’à la phase indiquée. Versions relevées sur npm et PyPI le 24/12/2026, à figer en phase 1.
+
+**Déjà en place, conservé**
+
+| Couche | Outils | Pourquoi les garder |
+| --- | --- | --- |
+| Interface | React 19, TypeScript strict, Vite 8, Tailwind CSS 4, lucide-react | Rapide, typé, thème par variables CSS prêt pour le white-label |
+| 3D | three 0.187, React Three Fiber 9, drei 10 | Tout le rendu existant en dépend |
+| Géométrie | three-bvh-csg, three-mesh-bvh | Découpes non destructives, exécutables hors React |
+| AR | @react-three/xr 6, Quick Look (USDZ) | Android et iPhone sans application |
+| État | zustand, immer | Historique et transactions déjà testés |
+| Stockage local | idb-keyval | Démo et brouillons hors connexion |
+| Routage | react-router 8 | Passe de `HashRouter` à `BrowserRouter` pour le SaaS |
+
+**Front, à ajouter**
+
+| Besoin | Choix | Pourquoi | Phase |
+| --- | --- | --- | --- |
+| Données serveur | TanStack Query 5 | Cache, relances et chargement gérés ; zustand garde l’état local | 1 |
+| Validation | Zod 4 | Un seul schéma pour l’API, les formulaires et l’IA | 1 |
+| Formulaires | React Hook Form 7 | Léger, compatible Zod | 1 |
+| Langues | i18next, react-i18next | Français d’abord, autres langues sans réécriture | 1 |
+| Session et temps réel | supabase-js 2 | Connexion et suivi des jobs | 1 |
+| Envoi de gros fichiers | Uppy avec son module S3 | Envoi en parties et reprise, direct vers R2 | 3 |
+
+**Backend et données**
+
+| Besoin | Choix | Pourquoi | Phase |
+| --- | --- | --- | --- |
+| API | Hono 5 sur Cloudflare Workers | Léger, TypeScript partagé avec `core` | 1 |
+| Base de données | Postgres (Supabase, UE) | Relationnel, isolation RLS | 1 |
+| Migrations et types | Supabase CLI, SQL versionné | Politiques RLS relues comme du code ; pas d’ORM qui risquerait de les contourner | 1 |
+| Connexion | Supabase Auth, code par e-mail | Fonctionne sur les domaines des artisans | 1 |
+| Anti-robots | Cloudflare Turnstile | Protège l’inscription et l’envoi de codes | 1 |
+| Fichiers | Cloudflare R2, aws4fetch pour signer les URL | Sortie gratuite, bibliothèque minuscule adaptée aux Workers | 1 |
+| File de jobs | Table Postgres, tâche planifiée Workers | Pas de service en plus | 3 |
+| E-mails | Resend | API simple, envoi depuis le domaine de l’artisan | 2 |
+| Domaines clients | Cloudflare for SaaS | Certificats automatiques | 4 |
+| Paiement | Paddle, sous réserve d’éligibilité | Gère la TVA ; Stripe ne liste pas la Tunisie | 4 |
+
+**Pipeline 3D (Python, sur Modal)**
+
+| Besoin | Choix | Pourquoi | Phase |
+| --- | --- | --- | --- |
+| STEP et IGES | OpenCASCADE via `cadquery-ocp` | Lit les solides exacts et leurs unités | 3 |
+| Maillages et nettoyage | Blender 5.2 LTS sans interface | Version à support long, importe FBX, OBJ, STL et GLB | 3 |
+| Contrôle des cotes | trimesh | Remesure chaque sortie face à l’original | 3 |
+| Optimisation | glTF Transform, meshoptimizer | LOD, compression Meshopt, textures | 3 |
+| USDZ | Export USD de Blender, `usd-core` | Fichier Quick Look généré côté serveur | 3 |
+| DXF | ezdxf | Lit les plans 2D pour le calque | 5 |
+| Rendu | Blender Cycles sur GPU L4 | Photoréaliste, repli possible sur CPU | 5 |
+| Schémas Python | Pydantic 2 | Valide `RenderRecipe` et les rapports | 3 |
+
+**IA**
+
+| Besoin | Choix | Pourquoi | Phase |
+| --- | --- | --- | --- |
+| Plan d’édition et ambiance | Claude Opus 5.6 | Point de départ pour la qualité | 5 |
+| Version moins chère | Claude Sonnet 5.6 | Deux fois moins cher, si le jeu de test est réussi | 5 |
+| Appels | SDK Anthropic, depuis l’API seulement | Clé jamais exposée | 5 |
+| Évaluation | Jeu de prompts versionné, lancé en CI à la demande | Détecte une régression avant la mise en ligne | 5 |
+
+**Qualité, sécurité et exploitation**
+
+| Besoin | Choix | Pourquoi | Phase |
+| --- | --- | --- | --- |
+| Tests unitaires | Vitest | Déjà en place | 1 |
+| Tests de parcours | Playwright | Inscription, partage, approbation | 1 |
+| Tests d’isolation | pgTAP sur Supabase local | Prouve qu’un tenant ne lit pas l’autre | 1 |
+| CI et déploiement | GitHub Actions, Wrangler | Prolonge l’existant, avec une préproduction | 1 |
+| Erreurs | Sentry | Front, API et workers au même endroit | 1 |
+| Secrets | Secrets Cloudflare, Modal et GitHub | Aucun secret dans le dépôt | 1 |
+| Monorepo | npm workspaces | Déjà fourni par npm, Turborepo seulement si la CI ralentit | 1 |
+
+**Volontairement absents** : Next.js (rien à y gagner pour une application 3D), Kubernetes, Redis et microservices (trop lourds en solo), GraphQL (un seul client à servir), ORM (voir RLS), base vectorielle (aucune recherche sémantique prévue).
+
+### 10.4 Modèle de données
+
+```mermaid
+classDiagram
+  direction TB
+  class Organization {
+    +uuid id
+    +string name
+    +string slug
+    +string customDomain
+    +Branding branding
+  }
+  class User {
+    +uuid id
+    +string email
+    +bool isSuperAdmin
+  }
+  class Membership {
+    +uuid orgId
+    +uuid userId
+    +OrgRole role
+  }
+  class Subscription {
+    +uuid orgId
+    +string planId
+    +SubStatus status
+    +date periodEnd
+  }
+  class UsageEntry {
+    +uuid orgId
+    +UsageKind kind
+    +decimal quantity
+    +UsageState state
+  }
+  class Project {
+    +uuid id
+    +uuid orgId
+    +string title
+    +ProjectStatus status
+  }
+  class ProjectGuest {
+    +uuid projectId
+    +uuid userId
+    +date expiresAt
+  }
+  class RoomModel {
+    +uuid projectId
+    +json walls
+    +json obstacles
+    +MeasureSource source
+    +float uncertaintyM
+  }
+  class Variant {
+    +uuid id
+    +uuid projectId
+    +string label
+  }
+  class DocumentVersion {
+    +uuid id
+    +uuid variantId
+    +int number
+    +SceneDocument document
+    +string sha256
+    +Origin origin
+  }
+  class SceneDocument {
+    +int schemaVersion
+    +NodeId[] rootIds
+    +Record nodes
+    +Record materials
+  }
+  class Asset3D {
+    +uuid id
+    +uuid orgId
+    +SourceFormat format
+    +Editability editability
+    +string originalKey
+    +float sourceToMeters
+    +vec3 dimensionsM
+    +AssetStatus status
+  }
+  class AssetDerivative {
+    +uuid assetId
+    +DerivativeKind kind
+    +string key
+    +int triangles
+    +float maxDeviationM
+  }
+  class Job {
+    +uuid id
+    +uuid orgId
+    +JobStatus status
+    +int attempts
+    +string idempotencyKey
+    +decimal costUsd
+  }
+  class ConversionJob {
+    +uuid assetId
+    +json report
+  }
+  class RenderJob {
+    +uuid versionId
+    +RenderRecipe recipe
+    +string outputKey
+  }
+  class AIPromptTask {
+    +uuid versionId
+    +uuid userId
+    +string prompt
+    +EditPlan plan
+    +TaskStatus status
+    +uuid resultVersionId
+  }
+  class Approval {
+    +uuid versionId
+    +uuid userId
+    +Decision decision
+    +string comment
+    +date decidedAt
+  }
+
+  Organization "1" *-- "1..*" Membership
+  User "1" -- "0..*" Membership
+  Organization "1" *-- "1" Subscription
+  Organization "1" *-- "0..*" UsageEntry
+  Organization "1" *-- "0..*" Project
+  Organization "1" *-- "0..*" Asset3D
+  Project "1" *-- "0..*" ProjectGuest
+  User "1" -- "0..*" ProjectGuest
+  Project "1" *-- "0..*" RoomModel
+  Project "1" *-- "1..*" Variant
+  Variant "1" *-- "1..*" DocumentVersion
+  DocumentVersion "1" *-- "1" SceneDocument
+  SceneDocument "0..*" ..> "0..*" Asset3D : référence
+  Asset3D "1" *-- "0..*" AssetDerivative
+  DocumentVersion "1" -- "0..*" Approval
+  Job <|-- ConversionJob
+  Job <|-- RenderJob
+  Asset3D "1" -- "0..*" ConversionJob
+  DocumentVersion "1" -- "0..*" RenderJob
+  DocumentVersion "1" -- "0..*" AIPromptTask
+```
+
+`DocumentVersion` est immuable et l'approbation vise une version. `UsageEntry` réserve le quota
+au lancement, puis le confirme ou le rend.
+
+Un fichier importé a un niveau d'édition (`Editability`) :
+
+| Niveau | Source | Matière par pièce | Changer une cote | Découpe et fiche de débit |
+| --- | --- | --- | --- | --- |
+| A, paramétrique | Studio, catalogue, configurateur | Oui | Oui, exact | Oui |
+| B, solide | STEP, IGES exporté en solides | Oui | Limité : pièces simples reconnues | Découpe oui, débit après reconnaissance |
+| C, maillage | GLB, FBX, OBJ, STL, IGES en surfaces | Oui si les pièces sont séparées | Pas au début ; approché plus tard, par étirement de zone | Seulement si le maillage est fermé |
+| D, plan 2D | DXF 2D | Non | Non | Sert de calque pour reconstruire en niveau A |
+
+### 10.5 Flux principaux
+
+**Import CAD vers AR 1:1**
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor A as Artisan
+  participant W as Web app
+  participant P as API
+  participant D as Postgres
+  participant S as R2
+  participant C as Worker CAD
+  actor K as Client
+
+  A->>W: Dépose table.step
+  W->>P: Demande d'upload (nom, taille)
+  P->>D: Vérifie droits et réserve le quota
+  P-->>W: URL signée d'écriture
+  W->>S: Envoi direct en plusieurs parties
+  W->>P: Upload terminé
+  P->>D: Asset en analyse, job créé
+  P->>C: Lance l'analyse (URLs signées)
+  C->>S: Lit l'original
+  C->>C: Vérifie le type réel, lit unité, axes et pièces
+  C-->>P: Dimensions mesurées et niveau de confiance
+  P-->>W: Statut via Realtime
+  W->>A: Votre table mesure 180 x 90 x 75 cm ?
+  alt Unité ou cote fausse
+    A->>W: Corrige l'unité ou saisit une cote connue
+  else Dimensions justes
+    A->>W: Confirme
+  end
+  W->>P: Échelle validée
+  P->>C: Lance la conversion
+  alt STEP ou IGES
+    C->>C: OpenCASCADE, tessellation à tolérance fixée
+  else FBX, OBJ, STL, GLB
+    C->>C: Blender, import et nettoyage
+  end
+  C->>C: Mètres, Y vers le haut, min.y à 0
+  C->>C: LOD, textures, compression, USDZ
+  C->>C: Remesure chaque sortie face à l'original
+  alt Écart supérieur à la tolérance
+    C-->>P: Échec avec rapport
+    P->>D: Quota rendu
+    P-->>W: Explication et solution proposée
+  else Conforme
+    C->>S: Écrit GLB, USDZ et vignette
+    C-->>P: Rapport de fidélité
+    P->>D: Asset prêt, version créée
+    P-->>W: Aperçu 3D et écart maximal affiché
+  end
+  A->>W: Partage la version
+  K->>W: Ouvre le lien sur son téléphone
+  W->>P: Droits du client sur ce projet
+  P-->>W: URL signée du GLB ou de l'USDZ
+  W->>K: Meuble en AR, échelle 1:1 verrouillée
+```
+
+**Prompt vers modification et rendu**
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor A as Architecte
+  participant W as Studio
+  participant P as API
+  participant G as Passerelle IA
+  participant L as LLM
+  participant K as core côté serveur
+  participant B as Worker Blender
+  participant S as R2
+
+  A->>W: Écrit sa demande
+  W->>P: Prompt et identifiant de version
+  P->>P: Vérifie droits et réserve le quota IA
+  P->>G: Contexte réduit (pièces, cotes, matières, niveau d'édition)
+  G->>L: Demande un EditPlan au format imposé
+  L-->>G: Plan JSON avec unités explicites
+  G->>G: Valide schéma, identifiants et bornes
+  alt Demande ambiguë
+    G-->>W: Question, plateau seul ou table entière ?
+    A->>W: Précise
+  end
+  G->>K: Exécute le plan sur une copie
+  K->>K: Commandes pures, puis mesure avant et après
+  alt Résultat incohérent
+    K-->>G: Erreur précise
+    G->>L: Une seule nouvelle tentative
+  end
+  K-->>W: Aperçu et différences
+  W->>A: Profondeur 90 vers 80 cm, plateau verre vers chêne
+  alt Refuse
+    A->>W: Annule, le document reste intact
+  else Accepte
+    A->>W: Applique
+    W->>P: Nouvelle version, une seule entrée d'historique
+    opt Rendu demandé
+      P->>B: RenderRecipe validée et GLB
+      B->>B: Nos scripts bpy, rendu Cycles
+      B->>S: Image
+      B-->>P: Terminé et coût réel
+      P-->>W: Rendu prêt via Realtime
+    end
+  end
+```
+
+**Cycle de vie d'une version**
+
+```mermaid
+stateDiagram-v2
+  [*] --> Brouillon
+  Brouillon --> Partagee : l'artisan partage
+  Partagee --> Modification : le client demande un changement
+  Modification --> Brouillon : nouvelle version
+  Partagee --> Approuvee : le client approuve
+  Approuvee --> ReleveConfirme : l'artisan mesure sur place
+  ReleveConfirme --> EnFabrication : version verrouillée
+  ReleveConfirme --> Modification : la cote réelle diffère
+  EnFabrication --> [*]
+```
+
+### 10.6 Phases SaaS
+
+| Phase | Contenu | Terminé quand | Taille |
+| --- | --- | --- | --- |
+| 0. Preuves | Essais ci-dessous, puis mise à jour de `ARCHITECTURE.md` et `CLAUDE.md` | Les critères sont chiffrés et tranchés | S |
+| 1. Fondations | Déplacement en monorepo, API, Auth, organisations, RLS, synchronisation des créations | Deux tenants de test totalement étanches ; la démo GitHub Pages fonctionne à l’identique | L |
+| 2. Métier | Projets, variantes, versions immuables, lien client, commentaires, approbation | Un vrai client approuve un meuble depuis son téléphone | M |
+| 3. Import CAD | GLB, STEP, OBJ, STL, FBX ; confirmation d’échelle ; LOD ; USDZ ; nœud `asset` (document v2) | Le jeu de fichiers réels passe sous la tolérance fixée | L |
+| 4. Commercialisation | Marque, sous-domaine, domaine client, paiement, quotas, console admin | Un premier abonnement payé sans intervention manuelle | M |
+| 5. Rendu et IA | Rendu Cycles, `RenderRecipe`, `EditPlan`, IGES et DXF en calque | Le jeu de prompts atteint le taux fixé ; coût par tâche connu | L |
+| 6. AR avancée | Mesure en direct, murs, distances et collisions sur Android ; application iOS si les pilotes la demandent | Erreur mesurée et affichée sur les appareils cibles | L |
+
+Essais de la phase 0, à réussir avant tout code produit :
+
+| Essai de phase 0 | Question tranchée | Critère proposé |
+| --- | --- | --- |
+| 10 fichiers CAD réels d’artisans | La fidélité tient-elle ? | 8 sur 10 convertis, écart sous 0,5 mm |
+| 3 téléphones réels, dont un iPhone et un Android moyen | Murs et mesures sont-ils exploitables ? | Erreur sous la marge affichée dans 9 mesures sur 10 |
+| 20 demandes d’architecte en français | L’`EditPlan` est-il fiable ? | 17 sur 20 correctes, aucune cote fausse acceptée |
+| Domaine client et connexion de bout en bout | Le white-label fonctionne-t-il sur mobile ? | Connexion et caméra opérationnelles sur Safari et Chrome |
+| 5 entretiens d’artisans | Paieraient-ils, et pour quoi ? | Au moins 2 pilotes engagés |
+
+État au 2026-12-24 : l'essai CAD est passé sur des fichiers publics (13 STEP sur 13, écart de cotes 0,13 mm et
+écart de surface 0,20 mm au pire). Il reste à refaire sur des fichiers réels d'artisans. Les règles qui en
+sortent sont en 10.8.
+
+### 10.7 Limites assumées
+
+- iPhone : ni mesure en direct ni murs détectés dans Safari. Verdict par cotes saisies.
+- Android : détection de murs à vérifier sur appareils réels ; toujours une saisie manuelle en repli.
+- Une mesure AR sert à décider. La fabrication exige un relevé confirmé par l'artisan.
+- Un maillage n'a pas de paramètres : pas de cote exacte modifiable sans reconstruction.
+- Blender est sous GPL : les scripts `bpy` restent dans un worker séparé, non distribués.
+
+### 10.8 Règles d'import issues de la phase 0
+
+Ces règles viennent de l'essai 1 de la phase 0, mené sur 67 fichiers publics (STEP, STL, IGES, FBX, OBJ, GLB)
+et 34 USDZ générés. Elles s'appliquent au worker `workers/cad` et au parcours d'import de 10.5.
+Compte rendu et mesures : https://claude.ai/artifact/FaiXtMHdSjnrZtxeEHPDhm
+
+| # | Règle | Constat qui la motive |
+| --- | --- | --- |
+| 1 | Les cotes affichées viennent de la géométrie exacte quand elle existe (STEP, IGES), jamais du maillage ni du nom du fichier. | Deux noms de fichier sur 13 contredisent la géométrie. |
+| 2 | L'échelle se décide dans cet ordre : unité déclarée dans le fichier, alerte de vraisemblance (plus grande cote entre 0,25 m et 3,5 m), cote connue saisie par l'artisan. L'artisan confirme toujours. | STL sans unité ; FBX qui déclare le mètre pour une chaise de 4,70 m ; chaise OBJ de 47 cm, plausible mais fausse. |
+| 3 | L'artisan choisit la face avant à l'import. Le pipeline l'aligne sur `+Z`. | Le haut est fiable, la façade non, même entre deux formats du même meuble. |
+| 4 | Tout fichier importé est recentré en X et Z et posé à `min.y = 0`. | Jusqu'à 11,6 cm de décalage sur des GLB publics, origine dans un coin sur des FBX. |
+| 5 | Les échelles et rotations propres à chaque pièce sont appliquées avant toute mesure. | Pièces étirées à 0,5 et 0,85 dans un FBX. |
+| 6 | Pas d'allègement de maillage sous 150 000 triangles. Au-delà, allègement borné par l'erreur, bords verrouillés, puis remesure et rejet hors tolérance. | Allègement naïf à 50 % : jusqu'à 900 mm d'écart. Allègement borné à 0,5 mm : jusqu'à 1,38 mm mesuré. |
+| 7 | Compression Meshopt avec positions sur 16 bits. | 0,18 mm d'écart de cotes en 14 bits, 0,03 mm en 16 bits, pour le même poids. |
+| 8 | Un IGES sans solide est de niveau C (maillage). Il n'est de niveau B que s'il contient des solides. | Après couture des surfaces, 5 assemblages sur 13 perdent des pièces et du volume. |
+| 9 | Avant l'export USDZ, les textures sont converties en JPEG ou PNG. Chaque USDZ passe la validation OpenUSD avant d'être servi. | Blender recopie les textures WebP dans l'USDZ ; la validation le détecte. |
+| 10 | Un fichier vide ou sans géométrie est refusé avant tout calcul, avec un message clair. | IGES public de 648 octets sans aucune face. |
+
+Non couvert par cet essai : fichiers de production d'artisans, DXF et DWG, affichage des USDZ dans Quick Look
+sur un iPhone réel, compression des textures, rendu Blender.

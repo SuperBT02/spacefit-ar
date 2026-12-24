@@ -1,11 +1,16 @@
 # CLAUDE.md — SpaceFit AR
 
 Application web de fit mobilier 3D & AR (catalogue fabricants, studio CAO sur-mesure,
-test caméra à l'échelle 1:1, capture photo multi-angles). Projet portfolio PropTech :
-le code doit être propre, modulaire, typé strictement, et de qualité « SaaS en production ».
+test caméra à l'échelle 1:1, capture photo multi-angles). Le projet évolue d'un portfolio
+local vers un **SaaS pour artisans** (premier client visé) et leurs clients finaux. Le code
+doit être propre, modulaire, typé strictement, et de qualité « SaaS en production ».
+
+Deux cibles issues du même code :
+- **démo** : portfolio public, sans compte, données locales, GitHub Pages ;
+- **saas** : comptes, organisations, données en région UE, Cloudflare.
 
 Architecture détaillée : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — à relire avant toute
-modification structurelle (modèle de scène, historique, AR).
+modification structurelle (modèle de scène, historique, AR, données, jobs). Cible SaaS : §10.
 
 ## Règle d'échelle (non négociable)
 
@@ -15,13 +20,20 @@ modification structurelle (modèle de scène, historique, AR).
 - Axes : **Y vers le haut**, sol à `y = 0`, face avant vers `+Z`.
   Dimensions produit : **L = X (largeur), P = Z (profondeur), H = Y (hauteur)**.
 - Un objet posé a `boundingBox.min.y === 0`. Aucune mise à l'échelle n'est appliquée en AR.
+- La règle vaut aussi pour **tout fichier importé** : le pipeline convertit en mètres, `Y` vers
+  le haut, `min.y = 0`, puis remesure chaque sortie. Un format sans unité (OBJ, STL) exige une
+  confirmation des cotes par l'utilisateur.
+- Une mesure AR est affichée avec sa marge et ne déclenche jamais seule une fabrication.
 - Rotations stockées en radians, affichées en degrés (snap 15° par défaut).
 
 ## Stack
 
 React 19 · Vite 8 · TypeScript 6.0 strict · Tailwind CSS v4 · lucide-react · three ·
 @react-three/fiber · @react-three/drei · three-bvh-csg · @react-three/xr · zustand + immer ·
-idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate · qrcode-generator. Pas d'autre dépendance sans la justifier.
+idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate · qrcode-generator. Pas d'autre dépendance (ni service cloud) sans la justifier : taille, maintenance, licence, coût.
+
+Stack SaaS retenue et phase d'arrivée de chaque outil : `docs/ARCHITECTURE.md` §10.3. Ne pas
+installer un outil avant sa phase.
 
 Versions épinglées volontairement (stabilité) :
 - `three` et `@types/three` à la **même** version exacte (0.187.0) — les monter ensemble.
@@ -58,6 +70,21 @@ src/ui         design system (Button, Sheet, NumberInputCm…)
 Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` utilisable partout.
 **`src/core` n'importe jamais React, R3F ni un fichier de `features`.**
 
+### Cible monorepo (à partir de la phase SaaS 1)
+
+```
+apps/web            l'actuel src/ (app, features, three, stores, lib, ui)
+apps/api            Hono sur Cloudflare Workers
+packages/core       l'actuel src/core, mêmes règles
+packages/contracts  schémas Zod partagés : API, jobs, EditPlan, RenderRecipe
+workers/cad         Python : OpenCASCADE, contrôle dimensionnel
+workers/blender     Python : scripts bpy versionnés
+infra/db            migrations SQL, politiques RLS, tests d'isolation
+```
+
+Le passage au monorepo est un déplacement pur : aucun changement de comportement, mêmes tests
+verts avant et après. Tant qu'il n'est pas fait, l'arborescence `src/` ci-dessus fait foi.
+
 ## Modèle de scène, CSG et historique
 
 - Tout objet (catalogue ou création) est un `SceneDocument` : JSON pur, normalisé
@@ -77,6 +104,9 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Les interactions continues (gizmo, slider) sont regroupées en **transaction**
   (`beginTransaction` / `commitTransaction`) = une seule entrée d'historique.
 - Sélection, caméra, outil actif : état UI, non historisé.
+- **À venir, document v2** (phase SaaS 3) : nœud `asset` (référence et empreinte d'un fichier
+  importé, jamais son contenu) et matières par pièce. Migration v1 → v2 pure et testée ; la v1
+  reste lisible (créations locales, liens partagés).
 
 ## Studio (Phase 2) — points d'attention
 
@@ -152,6 +182,32 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Exports : `exportModel.ts` (USDZ pour AR Quick Look iOS, GLB). Les maillages multi-matières
   issus du CSG sont éclatés par matière avant export.
 
+## SaaS : données et sécurité
+
+- Chaque table porte `org_id` et une politique RLS, refus par défaut. **Toute migration ajoute
+  ou met à jour son test d'isolation entre deux organisations.**
+- L'API déduit l'`org_id` de l'adhésion en base, jamais de la requête.
+- Rôles à trois niveaux : plateforme (`super_admin`), organisation (`owner`, `member`), projet
+  (`client`). Un client final n'est jamais membre d'une organisation.
+- Fichiers : bucket privé, clés `org/{orgId}/…`, URL signées de courte durée.
+- Aucun secret dans le dépôt ni dans le bundle web. Aucun appel LLM depuis le navigateur.
+- Une `DocumentVersion` est immuable ; une approbation vise une version précise.
+- Pas de données de vrais clients avant les formalités INPDP (Tunisie), ni de clients UE avant
+  la conformité RGPD. En développement : données fictives uniquement.
+
+## SaaS : IA et workers
+
+- L'IA produit un `EditPlan` JSON validé, exécuté par les commandes de `core/commands`. Elle ne
+  modifie jamais le document ni la géométrie directement.
+- Changement de cotes par IA : **meubles paramétriques seulement**. Sur un fichier importé, l'IA
+  ne change que les matières.
+- Les longueurs venant de l'IA portent leur unité (`{ value, unit }`) ; `core/units` convertit.
+  Les cotes affichées sont mesurées sur le résultat, jamais reprises de la réponse.
+- Rendu : l'IA produit une `RenderRecipe`, lue par nos scripts `bpy`. **Aucun code généré n'est
+  exécuté**, sauf future voie expérimentale en microVM jetable, sans réseau ni secret.
+- Un fichier client est non fiable : conversion en bac à sable, scripts intégrés désactivés.
+- Tout job a une clé d'idempotence, une durée maximale et un quota réservé puis confirmé ou rendu.
+
 ## Conventions TypeScript
 
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`.
@@ -164,8 +220,10 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 
 ## Conventions 3D / R3F
 
-- Aucun asset externe (modèles, HDRI, textures distantes) : géométries et textures PBR
-  **procédurales** (canvas), générées une fois et mises en cache.
+- **Aucun asset non maîtrisé** (modèle, HDRI, texture ou police venant d'un CDN tiers).
+  Interface, catalogue et démo restent **procéduraux** (géométries et textures PBR canvas,
+  générées une fois et mises en cache). Un modèle client n'entre que par le pipeline d'import
+  et n'est lu que par URL signée.
 - Libérer géométries, matériaux et textures créés manuellement (`dispose`) au démontage.
 - Ne jamais créer d'objets Three dans le corps d'un rendu sans `useMemo`.
 - Pas de `setState` React dans `useFrame` : muter les refs.
@@ -182,12 +240,17 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Mobile-first pour l'AR et le catalogue, ergonomie desktop pour le Studio.
 - Langue de l'interface : **français**. Code, noms de variables et commits : anglais.
 - Tailwind v4, tokens dans `@theme` (`src/styles/index.css`) ; pas de couleurs en dur.
+- White-label : la marque d'une organisation surcharge les variables CSS à l'exécution, avec
+  contraste AA vérifié. Aucun CSS libre.
 - Accessibilité : boutons icône avec `aria-label`, focus visible, cibles tactiles ≥ 44 px.
 - Toujours gérer : permission caméra refusée, HTTPS absent, WebXR non supporté.
 
-## Hébergement : GitHub Pages
+## Hébergement de la démo : GitHub Pages
 
-L'application est un site 100 % statique publié sur GitHub Pages (HTTPS natif, requis pour
+Cette section ne concerne que la **démo**. GitHub Pages n'autorise pas un SaaS commercial : la
+cible `saas` est servie par Cloudflare, avec `BrowserRouter` et une préproduction.
+
+La démo est un site 100 % statique publié sur GitHub Pages (HTTPS natif, requis pour
 la caméra et WebXR sur smartphone).
 
 - **`base` Vite** : `/` en dev ; en build de production, `/<nom-du-dépôt>/`, déduit de
@@ -195,7 +258,7 @@ la caméra et WebXR sur smartphone).
   permet de le forcer. Voir `resolveBase` dans `vite.config.ts`.
 - **Aucun chemin absolu** vers un asset dans le code (`/image.png` casserait sous
   `/<dépôt>/`) : importer l'asset ou utiliser `import.meta.env.BASE_URL`.
-- **Routage** : `HashRouter` uniquement (`/#/studio`). Jamais de `BrowserRouter` ni de route
+- **Routage (démo)** : `HashRouter` uniquement (`/#/studio`). Jamais de `BrowserRouter` ni de route
   qui dépende d'une réécriture serveur : un rafraîchissement donnerait un 404 sur Pages.
 - **Déploiement** : `.github/workflows/deploy.yml` (lint + tests + build puis
   `actions/deploy-pages`) se déclenche **uniquement sur un push vers `prod`**.
@@ -223,7 +286,7 @@ Règles de commit et de push :
 
 ## Workflow
 
-- Travail par phases (0 → 4). **À la fin de chaque phase : `npm run build` sans erreur
+- Phases 0 → 4 du portfolio, puis phases SaaS 0 → 6 (`docs/ARCHITECTURE.md` §10.6). **À la fin de chaque phase : `npm run build` sans erreur
   TypeScript, puis attendre la validation de Rayen avant la phase suivante.**
 - Toute logique du core est couverte par des tests Vitest (`*.test.ts` à côté du fichier).
 - Commits : Conventional Commits en anglais (`feat(studio): add hollow tool`).
