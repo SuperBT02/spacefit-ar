@@ -70,6 +70,11 @@ npm run db:start     # Postgres Supabase local (Docker requis), migrations appli
 npm run db:test      # tests d'isolation pgTAP entre deux organisations
 npm run db:reset     # rejoue toutes les migrations sur une base vide
 npm run db:stop
+npm run db:start:full    # base + connexion + REST, pour l'API et les parcours
+npm run env:local        # écrit les réglages locaux (ignorés par git)
+npm run test:integration # API sur Supabase local, deux ateliers
+npm run test:e2e         # parcours Playwright de la cible saas
+npm run dev:saas -w @spacefit/web   # front avec comptes ; API : npm run dev -w @spacefit/api
 ```
 
 Sur smartphone : même réseau Wi-Fi, ouvrir `https://<ip-du-pc>:5173`, accepter le certificat

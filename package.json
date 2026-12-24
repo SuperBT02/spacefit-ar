@@ -21,10 +21,13 @@
     "db:reset": "supabase db reset --workdir infra/db",
     "db:test": "supabase test db --workdir infra/db",
     "db:start:full": "supabase start --workdir infra/db -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,realtime,postgres-meta,supavisor",
-    "test:integration": "node scripts/test-integration.mjs"
+    "test:integration": "node scripts/test-integration.mjs",
+    "env:local": "node scripts/write-local-env.mjs",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@playwright/test": "^1.66.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "latest",
     "globals": "latest",

@@ -1,0 +1,62 @@
+# Vérifications à chaque push hors `prod` et à chaque pull request.
+# La mise en ligne de la démo reste dans deploy.yml (push sur `prod` uniquement).
+name: Vérifications
+
+on:
+  push:
+    branches-ignore: [prod]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    name: Lint, types, tests, builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - name: Build de la démo
+        run: npm run build
+      - name: La démo n'embarque aucun code de compte
+        run: |
+          if grep -rlE "supabase|acct-glass" apps/web/dist; then
+            echo "Du code de la cible saas est entré dans le build de la démo." >&2
+            exit 1
+          fi
+      - name: Build de la cible saas
+        run: npm run build:saas -w @spacefit/web
+
+  isolation:
+    name: Isolation entre ateliers et parcours
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Supabase local
+        run: npm run db:start:full
+      - name: Tests d'isolation de la base (pgTAP)
+        run: npm run db:test
+      - name: Isolation de bout en bout par l'API
+        run: npm run test:integration
+      - name: Parcours dans le navigateur
+        run: |
+          npx playwright install --with-deps chromium
+          npm run env:local
+          npm run test:e2e

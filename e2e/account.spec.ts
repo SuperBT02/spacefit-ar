@@ -1,0 +1,92 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const MAILBOX = 'http://127.0.0.1:54324';
+const API = 'http://127.0.0.1:8787';
+const run = Date.now().toString(36);
+
+/** Lit dans la boîte de test locale le code à 6 chiffres envoyé à cette adresse. */
+async function readCode(page: Page, email: string): Promise<string> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const list = await page.request.get(`${MAILBOX}/api/v1/search`, { params: { query: `to:"${email}"` } });
+    const [latest] = ((await list.json()) as { messages: Array<{ ID: string }> }).messages;
+    if (latest) {
+      const message = (await (await page.request.get(`${MAILBOX}/api/v1/message/${latest.ID}`)).json()) as { Text: string; HTML: string };
+      const code = /\b\d{6}\b/.exec(message.Text || message.HTML)?.[0];
+      if (code) return code;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`Aucun code reçu pour ${email}`);
+}
+
+async function signUp(page: Page, label: string, workshop: string): Promise<void> {
+  const email = `${label}-${run}@spacefit.test`;
+  await page.goto('/#/connexion');
+  await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(email);
+  await page.getByRole('button', { name: 'Recevoir mon code' }).click();
+  await expect(page.getByRole('heading', { name: /Saisissez/ })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Code à 6 chiffres' }).fill(await readCode(page, email));
+  await page.getByRole('button', { name: 'Continuer' }).click();
+
+  await expect(page.getByRole('heading', { name: /Créez/ })).toBeVisible();
+  await page.getByLabel('Nom de l’atelier').fill(workshop);
+  await expect(page.getByLabel('Adresse de votre espace')).not.toHaveValue('');
+  await page.getByRole('button', { name: 'Créer mon atelier' }).click();
+  await expect(page.getByRole('heading', { name: /Mes créations/ })).toBeVisible();
+}
+
+/** Dépose une création dans l'atelier de l'utilisateur connecté, comme le ferait un autre appareil. */
+async function addRemoteCreation(page: Page, name: string): Promise<number> {
+  return page.evaluate(
+    async ({ api, creationName }) => {
+      const key = Object.keys(localStorage).find((entry) => entry.startsWith('sb-') && entry.endsWith('-auth-token'));
+      const token = (JSON.parse(localStorage.getItem(key ?? '') ?? '{}') as { access_token?: string }).access_token;
+      // Les modules de l'application sont servis tels quels par le serveur de développement.
+      const products = (await import(/* @vite-ignore */ `${location.origin}/src/features/catalog/data/products.ts`)) as {
+        PRODUCTS: Array<{ build: (materials: unknown) => Record<string, unknown>; finishes: Array<{ materials: unknown }> }>;
+      };
+      const product = products.PRODUCTS[0];
+      if (!product) throw new Error('catalogue vide');
+      const id = `c_e2e${Math.random().toString(16).slice(2, 12)}`;
+      const document = { ...product.build(product.finishes[0]?.materials), id, name: creationName };
+      const response = await fetch(`${api}/v1/creations/${id}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ baseRevision: 0, document }),
+      });
+      return response.status;
+    },
+    { api: API, creationName: name },
+  );
+}
+
+test('an artisan signs up with an e-mail code and creates a workshop', async ({ page }) => {
+  await signUp(page, 'karim', `Menuiserie Test ${run}`);
+  await expect(page.getByText('Aucune création pour l’instant')).toBeVisible();
+});
+
+test('rejects a wrong code without signing in', async ({ page }) => {
+  const email = `faux-${run}@spacefit.test`;
+  await page.goto('/#/connexion');
+  await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(email);
+  await page.getByRole('button', { name: 'Recevoir mon code' }).click();
+  const real = await readCode(page, email);
+  await page.getByRole('textbox', { name: 'Code à 6 chiffres' }).fill(real === '000000' ? '111111' : '000000');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'incorrect ou a expiré' })).toBeVisible();
+  await expect(page).toHaveURL(/connexion/);
+});
+
+test('a creation reaches the other devices of a workshop and never another workshop (EF-40)', async ({ browser }) => {
+  const alice = await (await browser.newContext()).newPage();
+  await signUp(alice, 'alice', `Atelier A ${run}`);
+  expect(await addRemoteCreation(alice, 'Table secrète de A')).toBe(201);
+  await alice.reload();
+  await expect(alice.getByText('Table secrète de A')).toBeVisible();
+  await expect(alice.getByText('À jour').last()).toBeVisible();
+
+  const bob = await (await browser.newContext()).newPage();
+  await signUp(bob, 'bob', `Atelier B ${run}`);
+  await expect(bob.getByText('Aucune création pour l’instant')).toBeVisible();
+  await expect(bob.getByText('Table secrète de A')).toHaveCount(0);
+});

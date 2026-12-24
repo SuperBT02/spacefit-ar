@@ -840,9 +840,99 @@ Compte rendu et mesures : https://claude.ai/artifact/FaiXtMHdSjnrZtxeEHPDhm
 | 5 | Les échelles et rotations propres à chaque pièce sont appliquées avant toute mesure. | Pièces étirées à 0,5 et 0,85 dans un FBX. |
 | 6 | Pas d'allègement de maillage sous 150 000 triangles. Au-delà, allègement borné par l'erreur, bords verrouillés, puis remesure et rejet hors tolérance. | Allègement naïf à 50 % : jusqu'à 900 mm d'écart. Allègement borné à 0,5 mm : jusqu'à 1,38 mm mesuré. |
 | 7 | Compression Meshopt avec positions sur 16 bits. | 0,18 mm d'écart de cotes en 14 bits, 0,03 mm en 16 bits, pour le même poids. |
-| 8 | Un IGES sans solide est de niveau C (maillage). Il n'est de niveau B que s'il contient des solides. | Après couture des surfaces, 5 assemblages sur 13 perdent des pièces et du volume. |
+| 8 | Révisée plus bas : un IGES en surfaces passe par un regroupement des faces. Sans lui, il serait de niveau C. | Après couture des surfaces, 5 assemblages sur 13 perdent des pièces et du volume. |
 | 9 | Avant l'export USDZ, les textures sont converties en JPEG ou PNG. Chaque USDZ passe la validation OpenUSD avant d'être servi. | Blender recopie les textures WebP dans l'USDZ ; la validation le détecte. |
 | 10 | Un fichier vide ou sans géométrie est refusé avant tout calcul, avec un message clair. | IGES public de 648 octets sans aucune face. |
 
 Non couvert par cet essai : fichiers de production d'artisans, DXF et DWG, affichage des USDZ dans Quick Look
 sur un iPhone réel, compression des textures, rendu Blender.
+
+**Solutions testées** (même essai, mesures dans le compte rendu). Elles précisent les règles ci-dessus et
+remplacent la règle 8.
+
+| Limite | Solution retenue pour `workers/cad` | Résultat mesuré | Ce qui reste à l'artisan |
+| --- | --- | --- | --- |
+| Échelle absente ou fausse | Unité déclarée, puis taille plausible, puis gabarit du type de meuble, puis cote connue « accrochée » à l'unité standard si elle colle à 2 % près | 62 verdicts justes sur 64 ; unité exacte retrouvée 33 fois sur 33 depuis une cote arrondie au centimètre | Choisir le type de meuble, saisir une cote si une alerte s'affiche |
+| Façade mal orientée | Plan de symétrie gauche-droite pour la largeur, puis côté du dossier pour l'avant | 20 meubles sur 27 orientés sans question ; 7 demandent un choix | Valider la vue de face proposée, toujours montrée |
+| Allègement, source CAO | Remailler la géométrie exacte à chaque niveau de détail, jamais alléger un maillage | Écart toujours sous la flèche demandée (13 meubles, 4 niveaux) | Rien |
+| Allègement, maillage | Essais à erreur décroissante (0,5, 0,25, 0,1, 0,05 mm), remesure, première version sous 0,5 mm, sinon l'original | 10 modèles sur 11 allégés de 5 à 95 %, 0,48 mm au pire | Rien |
+| IGES en surfaces | Regrouper les faces par leurs bords communs sans se fier au fichier, coudre chaque groupe, refermer par leurs contacts les pièces qui se touchent | 260 pièces sur 260 dans 35 fichiers, aucune pièce fausse | Fournir un STEP pour les faces restées à part |
+| Textures en USDZ | Conversion en JPEG ou PNG avant l'export | 4 fichiers sur 4 valides, 1,7 à 7 fois plus légers | Rien |
+
+Règle 8 révisée : tout IGES en surfaces passe par ce regroupement. Si toutes ses faces finissent dans des
+solides valides, il est de niveau B et le nombre de pièces trouvées est affiché. Sinon les pièces refermées
+sont gardées, le reste est montré comme surface (niveau C) et un STEP est demandé. Ce qui n'est pas refermé
+est signalé, jamais inventé.
+
+Deux contraintes pour le pipeline : les cotes affichées restent celles de la géométrie exacte (un bord courbe
+maillé grossièrement rentre de 2,7 mm), et **chaque fichier est converti dans son propre processus** (les
+lecteurs d'OpenCASCADE gardent leurs réglages d'un fichier au suivant).
+
+Réserve : ces réglages ont été ajustés sur les fichiers de l'essai. Les taux sont optimistes et sont à
+revérifier sur des fichiers d'artisans jamais vus, en particulier des IGES écrits par SolidWorks, CATIA ou TopSolid.
+
+À porter en phase 5 : l'exécuteur d'`EditPlan` ne peut pas arrêter une cote possible mais fausse. Chaque
+cote modifiée par l'IA passe donc par un écran de confirmation avant/après, cote par cote.
+
+### 10.9 Phase 1 : ce qui est en place
+
+État au 2026-12-24, sur la branche `claude/project-thread-l0rubc`. Tout tourne en local ; aucun compte
+ni service n'a été créé.
+
+**Dépôt.** Monorepo npm workspaces : `apps/web`, `apps/api`, `packages/core`, `packages/contracts`,
+`infra/db`. La section 2 décrit l'ancienne arborescence `src/` : son contenu est inchangé, déplacé sous
+`apps/web/src` et `packages/core/src`.
+
+**Cible de build.** `VITE_TARGET=saas` (mode Vite `saas`) ajoute les routes de compte. La condition porte
+sur la variable de build dans `App.tsx` : la démo n'embarque ni ces écrans ni supabase-js, ce que la CI vérifie.
+
+**Base** (`infra/db/supabase`). Tables `organizations`, `memberships`, `platform_admins`, `creations`.
+RLS partout, refus par défaut, aucun droit pour `anon`, aucune suppression directe. Une organisation ne naît
+que par `create_organization`, avec son propriétaire, dans la même transaction. `creations` a pour clé
+`(org_id, id)` : le même identifiant de document peut exister dans deux organisations sans qu'elles se voient.
+
+**API** (`apps/api`, Hono). L'API n'a aucun droit propre : chaque requête part vers Postgres avec le jeton
+de l'utilisateur, donc sous RLS. L'organisation active est choisie parmi les adhésions lues en base ;
+l'en-tête `x-spacefit-org` ne fait que désigner l'une d'elles. Les routes ne connaissent que des ports
+(`ports.ts`) : Supabase en production, une base en mémoire dans les tests.
+
+| Route | Rôle |
+| --- | --- |
+| `GET /v1/me` | Utilisateur et ses organisations |
+| `POST /v1/organizations` | Crée une organisation, l'appelant en devient propriétaire |
+| `GET /v1/creations` | Index des créations de l'organisation (sans les documents) |
+| `GET /v1/creations/:id` | Une création et son document |
+| `PUT /v1/creations/:id` | Écrit depuis `baseRevision` ; 409 avec l'état du serveur si elle est dépassée |
+
+**Synchronisation des créations.** L'appareil reste la copie de travail (hors connexion d'abord).
+
+- Le serveur compte les révisions ; une écriture n'est acceptée que depuis la révision courante (contrôle
+  fait dans la base par la clause `where revision = …` et un déclencheur).
+- `lib/sync/plan.ts` décide (pur), `lib/sync/run.ts` exécute à travers des ports, `lib/sync/syncStorage.ts`
+  garde la mémoire de synchronisation **par organisation** (IndexedDB, base séparée).
+- Double modification : la version locale devient une création « (copie en conflit) », celle du serveur est
+  reprise. Rien n'est perdu.
+- Une modification l'emporte sur une suppression. La suppression est douce (`deleted_at`).
+- Une création déjà rattachée à une organisation n'est jamais envoyée à une autre depuis le même appareil.
+- Les vignettes ne sont pas synchronisées : elles sont recalculées à la réception.
+
+**Écrans de compte** (`features/account`, style propre : fond flou animé, verre, Host Grotesk) : connexion
+par code e-mail, création de l'atelier, reprise des créations de l'appareil, créations avec leur état.
+Textes regroupés dans `messages.ts`.
+
+**Preuves d'étanchéité (EF-40).**
+
+| Niveau | Outil | Commande |
+| --- | --- | --- |
+| Base seule | pgTAP, 34 assertions | `npm run db:test` |
+| API avec base simulée | Vitest, 21 tests | `npm run test` |
+| API sur Supabase local, y compris en contournant l'API | Vitest, 7 tests | `npm run test:integration` |
+| Navigateur, deux comptes | Playwright, 3 parcours | `npm run test:e2e` |
+
+**Écarts avec le tableau 10.3**, assumés pour l'instant : TanStack Query, React Hook Form, i18next,
+Turnstile, R2 et Sentry ne sont pas installés. Les écrans actuels n'en ont pas besoin ; chacun entrera avec
+la première fonction qui le demande (Turnstile et Sentry avant toute mise en ligne).
+
+**Reste avant un environnement de test en ligne** : synchronisation déclenchée depuis le Studio, envoi après
+coup d'une création gardée sur l'appareil, essai sur téléphones réels (fluidité du flou), invitations
+d'équipe, création des comptes Supabase et Cloudflare par Rayen.
