@@ -186,7 +186,7 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://127.0.0.1:3000",
+    "site_url": "http://localhost:5173",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
@@ -269,7 +269,7 @@
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      "otp_expiry": 600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -282,13 +282,17 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Connexion par code à 6 chiffres : le même message sert à la première connexion et aux suivantes.
+      "template": {
+        "magic_link": {
+          "subject": "Votre code SpaceFit",
+          "content_path": "./supabase/templates/code.html"
+        },
+        "confirmation": {
+          "subject": "Votre code SpaceFit",
+          "content_path": "./supabase/templates/code.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

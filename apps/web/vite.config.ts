@@ -11,8 +11,9 @@ import { defineConfig } from 'vitest/config';
  *  - sinon le nom du dépôt, lu dans `GITHUB_REPOSITORY` (CI) ou `git remote` (build local) ;
  *  - `/` en développement, ou si aucun dépôt n'est encore lié.
  */
-function resolveBase(command: 'build' | 'serve'): string {
-  if (command !== 'build') return '/';
+function resolveBase(command: 'build' | 'serve', mode: string): string {
+  // La cible saas est servie à la racine de son domaine, jamais sous /<dépôt>/.
+  if (command !== 'build' || mode === 'saas') return '/';
   if (process.env.VITE_BASE) return process.env.VITE_BASE;
   let repository = process.env.GITHUB_REPOSITORY?.split('/')[1];
   if (!repository) {
@@ -30,7 +31,7 @@ function resolveBase(command: 'build' | 'serve'): string {
 // `npm run dev:host` lance Vite en mode "https" : certificat auto-signé + exposition LAN,
 // indispensable pour la caméra (getUserMedia) et WebXR sur smartphone.
 export default defineConfig(({ mode, command }) => ({
-  base: resolveBase(command),
+  base: resolveBase(command, mode),
   plugins: [react(), tailwindcss(), ...(mode === 'https' ? [basicSsl()] : [])],
   resolve: {
     alias: {

@@ -10,14 +10,19 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:saas": "vite --mode saas",
+    "build:saas": "tsc -b && vite build --mode saas --outDir dist-saas"
   },
   "dependencies": {
+    "@fontsource-variable/host-grotesk": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/xr": "^6.6.32",
+    "@spacefit/contracts": "*",
     "@spacefit/core": "*",
+    "@supabase/supabase-js": "^2.121.0",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "immer": "^11.2.15",

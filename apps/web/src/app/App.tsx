@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
 import { HashRouter, Route, Routes } from 'react-router';
 import { CatalogPage } from '@/features/catalog/CatalogPage';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -29,6 +29,29 @@ const CutListPage = lazy(() => import('@/features/cutlist/CutListPage').then((mo
 const ArPage = lazy(() => import('@/features/ar/ArPage').then((module) => ({ default: module.ArPage })));
 
 /**
+ * Comptes et ateliers : uniquement dans la cible saas. La condition est écrite ici, sur la
+ * variable de build elle-même, pour que la démo n'embarque aucun de ces écrans ni leurs dépendances.
+ */
+function accountRoutes(): ReactElement {
+  const AccountGate = lazy(() => import('@/features/account/AccountGate').then((module) => ({ default: module.AccountGate })));
+  const SignInPage = lazy(() => import('@/features/account/SignInPage').then((module) => ({ default: module.SignInPage })));
+  const WorkshopPage = lazy(() => import('@/features/account/WorkshopPage').then((module) => ({ default: module.WorkshopPage })));
+  return (
+    <Route
+      element={
+        <Suspense fallback={<div className="fixed inset-0 bg-canvas" role="status" aria-label="Chargement" />}>
+          <AccountGate />
+        </Suspense>
+      }
+    >
+      <Route path="connexion" element={<SignInPage />} />
+      <Route path="atelier" element={<WorkshopPage />} />
+    </Route>
+  );
+}
+const ACCOUNT_ROUTES = import.meta.env.VITE_TARGET === 'saas' ? accountRoutes() : null;
+
+/**
  * Routage par hash (`/#/produit/…`) : l'application reste déployable sur n'importe quel
  * hébergement statique (GitHub Pages, Netlify…) sans règle de réécriture côté serveur.
  */
@@ -45,6 +68,7 @@ export function App() {
               </Suspense>
             }
           />
+          {ACCOUNT_ROUTES}
           <Route element={<AppShell />}>
             <Route index element={<CatalogPage />} />
             <Route path="produit/:productId" element={<ProductPage />} />

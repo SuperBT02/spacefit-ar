@@ -1,0 +1,122 @@
+/*
+ * Style des écrans de compte (cible saas) : fond flou animé, surfaces en verre, titres serrés.
+ * Chargé seulement avec ces écrans : le catalogue et le Studio gardent leur style.
+ * Les couleurs sont des variables locales, surchargeables par la marque d'une organisation.
+ */
+@import '@fontsource-variable/host-grotesk';
+
+.acct {
+  --acct-ink: #0e0e0e;
+  --acct-soft: #3a3c3f;
+  --acct-muted: #5b5e62;
+  --acct-ground: #e4e6e9;
+  --acct-signal: #c7420f;
+  --acct-on-ink: #ffffff;
+  --acct-halo-1: #ffffff;
+  --acct-halo-2: #b9c6d8;
+  --acct-halo-3: #f3c7a6;
+  --acct-halo-4: #d7dccf;
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100dvh;
+  background: var(--acct-ground);
+  color: var(--acct-ink);
+  font-family: 'Host Grotesk Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.acct :focus-visible {
+  outline: 2px solid var(--acct-ink);
+  outline-offset: 3px;
+}
+
+/* ── Fond : quatre halos flous qui dérivent. Seul `transform` est animé (peu coûteux). ── */
+.acct-halo {
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+  filter: blur(72px);
+  will-change: transform;
+  pointer-events: none;
+}
+.acct-halo-1 { width: 300px; height: 300px; left: -90px; top: -60px; background: var(--acct-halo-1); animation: acct-drift-a 19s ease-in-out infinite alternate; }
+.acct-halo-2 { width: 280px; height: 280px; right: -120px; top: 210px; background: var(--acct-halo-2); animation: acct-drift-b 23s ease-in-out infinite alternate; }
+.acct-halo-3 { width: 230px; height: 230px; left: -70px; bottom: 60px; background: var(--acct-halo-3); animation: acct-drift-c 21s ease-in-out infinite alternate; }
+.acct-halo-4 { width: 260px; height: 260px; right: -60px; bottom: -90px; background: var(--acct-halo-4); animation: acct-drift-a 27s ease-in-out infinite alternate-reverse; }
+
+/* ── Verre ─────────────────────────────────────────────────────────────────────────── */
+.acct-glass {
+  background: rgb(255 255 255 / 0.34);
+  border: 1px solid rgb(255 255 255 / 0.62);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.22),
+    0 14px 32px -18px rgb(20 22 28 / 0.32);
+}
+.acct-glass-dark {
+  background: rgb(14 14 14 / 0.88);
+  color: var(--acct-on-ink);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 16px 30px -16px rgb(0 0 0 / 0.5);
+}
+/* Sans flou d'arrière-plan (anciens navigateurs) ou si l'utilisateur réduit la transparence :
+   surfaces presque opaques, le texte reste lisible. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .acct-glass { background: rgb(255 255 255 / 0.86); }
+  .acct-glass-dark { background: var(--acct-ink); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .acct-glass { background: rgb(255 255 255 / 0.92); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .acct-glass-dark { background: var(--acct-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Téléphones modestes : flou plus léger, halos moins étendus. */
+@media (max-resolution: 1.5dppx), (update: slow) {
+  .acct-glass, .acct-glass-dark { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .acct-halo { filter: blur(48px); }
+}
+
+/* ── Typographie ───────────────────────────────────────────────────────────────────── */
+.acct-wordmark { font-weight: 800; letter-spacing: -0.075em; line-height: 0.8; white-space: nowrap; font-size: clamp(4.5rem, 26.5vw, 6.5rem); }
+.acct-wordmark > span { display: inline-block; animation: acct-letter 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.acct-title { font-weight: 500; letter-spacing: -0.045em; line-height: 1.02; }
+.acct-title > span { display: block; animation: acct-line 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.acct-title > span:nth-child(2) { animation-delay: 0.12s; }
+
+/* ── Entrées ───────────────────────────────────────────────────────────────────────── */
+.acct-rise { animation: acct-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.acct-settle { animation: acct-settle 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+.acct-fade { animation: acct-fade 0.6s ease-out both; }
+.acct-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 26%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); animation: acct-sheen 1.6s ease-out 1.2s both; pointer-events: none; }
+.acct-ping { animation: acct-ping 2.2s ease-out 1.2s infinite; }
+.acct-caret { animation: acct-blink 1.1s steps(1) infinite; }
+
+@keyframes acct-rise { from { opacity: 0; transform: translateY(22px) scale(0.97); } }
+@keyframes acct-settle { from { opacity: 0; transform: translateY(-26px) scale(1.04); } }
+@keyframes acct-fade { from { opacity: 0; } }
+@keyframes acct-letter { from { opacity: 0; transform: translateY(60%); filter: blur(10px); } }
+@keyframes acct-line { from { opacity: 0; transform: translateY(18px); filter: blur(8px); } }
+@keyframes acct-sheen { from { transform: translateX(-140%) skewX(-18deg); } to { transform: translateX(520%) skewX(-18deg); } }
+@keyframes acct-ping { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes acct-blink { 50% { opacity: 0; } }
+@keyframes acct-drift-a { to { transform: translate(90px, 70px) scale(1.2); } }
+@keyframes acct-drift-b { to { transform: translate(-110px, -60px) scale(0.85); } }
+@keyframes acct-drift-c { to { transform: translate(120px, -90px) scale(1.25); } }
+
+/* Animations réduites : rien ne reste caché le temps d'un délai d'entrée. */
+@media (prefers-reduced-motion: reduce) {
+  .acct *,
+  .acct *::before {
+    animation-delay: 0s !important;
+  }
+  .acct-halo,
+  .acct-ping,
+  .acct-sheen {
+    animation: none;
+  }
+}
