@@ -15,13 +15,18 @@
     "preview": "npm run preview -w @spacefit/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "db:start": "supabase db start --workdir infra/db",
+    "db:stop": "supabase stop --workdir infra/db",
+    "db:reset": "supabase db reset --workdir infra/db",
+    "db:test": "supabase test db --workdir infra/db"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "latest",
     "globals": "latest",
+    "supabase": "^3.8.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
