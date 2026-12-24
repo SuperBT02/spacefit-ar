@@ -82,7 +82,8 @@ test('a creation reaches the other devices of a workshop and never another works
   await signUp(alice, 'alice', `Atelier A ${run}`);
   expect(await addRemoteCreation(alice, 'Table secrète de A')).toBe(201);
   await alice.reload();
-  await expect(alice.getByText('Table secrète de A')).toBeVisible();
+  // La réception charge le moteur 3D (cotes, vignette) : laisser le temps d'un premier chargement à froid.
+  await expect(alice.getByText('Table secrète de A')).toBeVisible({ timeout: 45_000 });
   await expect(alice.getByText('À jour').last()).toBeVisible();
 
   const bob = await (await browser.newContext()).newPage();
