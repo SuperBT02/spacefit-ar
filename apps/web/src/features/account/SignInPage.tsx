@@ -8,6 +8,7 @@ import { CodeField } from './components/CodeField';
 import { PrimaryAction } from './components/PrimaryAction';
 import { StepHeader } from './components/StepHeader';
 import { ACCOUNT_TEXT as T, accountError, type AccountErrorKey } from './messages';
+import { routeAfterSignIn } from './reprise';
 import { useSessionStore } from './sessionStore';
 import { getSupabase } from './supabase';
 
@@ -63,7 +64,7 @@ export function SignInPage() {
     }
     try {
       const organizations = await refresh();
-      navigate(organizations.length === 0 ? '/atelier' : '/creations', { replace: true });
+      navigate(await routeAfterSignIn(organizations), { replace: true });
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? cause.code : 'internal');
     } finally {

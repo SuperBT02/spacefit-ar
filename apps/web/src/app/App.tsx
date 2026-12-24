@@ -35,6 +35,10 @@ const ArPage = lazy(() => import('@/features/ar/ArPage').then((module) => ({ def
 function accountRoutes(): ReactElement {
   const AccountGate = lazy(() => import('@/features/account/AccountGate').then((module) => ({ default: module.AccountGate })));
   const SignInPage = lazy(() => import('@/features/account/SignInPage').then((module) => ({ default: module.SignInPage })));
+  const ImportLocalPage = lazy(() => import('@/features/account/ImportLocalPage').then((module) => ({ default: module.ImportLocalPage })));
+  const WorkshopCreationsPage = lazy(() =>
+    import('@/features/account/WorkshopCreationsPage').then((module) => ({ default: module.WorkshopCreationsPage })),
+  );
   const WorkshopPage = lazy(() => import('@/features/account/WorkshopPage').then((module) => ({ default: module.WorkshopPage })));
   return (
     <Route
@@ -46,6 +50,8 @@ function accountRoutes(): ReactElement {
     >
       <Route path="connexion" element={<SignInPage />} />
       <Route path="atelier" element={<WorkshopPage />} />
+      <Route path="reprise" element={<ImportLocalPage />} />
+      <Route path="atelier/creations" element={<WorkshopCreationsPage />} />
     </Route>
   );
 }

@@ -7,6 +7,7 @@ import { AccountScreen } from './components/AccountScreen';
 import { PrimaryAction } from './components/PrimaryAction';
 import { StepHeader } from './components/StepHeader';
 import { ACCOUNT_TEXT as T, accountError, type AccountErrorKey } from './messages';
+import { routeAfterSignIn } from './reprise';
 import { useSessionStore } from './sessionStore';
 import { toWorkshopSlug } from './slug';
 
@@ -37,8 +38,7 @@ export function WorkshopPage() {
     setError(null);
     try {
       await createOrganization(input.data);
-      await refresh();
-      navigate('/creations', { replace: true });
+      navigate(await routeAfterSignIn(await refresh()), { replace: true });
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? cause.code : 'internal');
     } finally {

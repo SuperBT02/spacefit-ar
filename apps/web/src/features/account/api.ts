@@ -1,10 +1,16 @@
 import {
   apiErrorSchema,
   createOrganizationRequestSchema,
+  creationConflictSchema,
+  creationSchema,
+  listCreationsResponseSchema,
   meResponseSchema,
+  ORG_HEADER,
   organizationSchema,
   type ApiErrorCode,
   type CreateOrganizationRequest,
+  type Creation,
+  type CreationSummary,
   type MeResponse,
   type Organization,
 } from '@spacefit/contracts';
@@ -20,7 +26,21 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(schema: z.ZodType<T>, path: string, init: { method: string; body?: unknown }): Promise<T> {
+interface RequestInit {
+  method: string;
+  body?: unknown;
+  /** Atelier actif : désigne l'une des adhésions de l'utilisateur, que l'API vérifie en base. */
+  orgId?: string;
+  /** Statuts d'erreur à rendre tels quels (corps compris) au lieu de lever une exception. */
+  passThrough?: readonly number[];
+}
+
+interface Raw {
+  status: number;
+  payload: unknown;
+}
+
+async function send(path: string, init: RequestInit): Promise<Raw> {
   const env = readAccountEnv();
   const session = (await getSupabase()?.auth.getSession())?.data.session;
   if (!env || !session) throw new ApiRequestError('unauthenticated');
@@ -32,6 +52,7 @@ async function request<T>(schema: z.ZodType<T>, path: string, init: { method: st
       headers: {
         authorization: `Bearer ${session.access_token}`,
         ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(init.orgId === undefined ? {} : { [ORG_HEADER]: init.orgId }),
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
     });
@@ -39,13 +60,21 @@ async function request<T>(schema: z.ZodType<T>, path: string, init: { method: st
     throw new ApiRequestError('network');
   }
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
+  if (!response.ok && !init.passThrough?.includes(response.status)) {
     const failure = apiErrorSchema.safeParse(payload);
     throw new ApiRequestError(failure.success ? failure.data.error.code : 'internal');
   }
+  return { status: response.status, payload };
+}
+
+function parse<T>(schema: z.ZodType<T>, payload: unknown): T {
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new ApiRequestError('internal');
   return parsed.data;
+}
+
+async function request<T>(schema: z.ZodType<T>, path: string, init: RequestInit): Promise<T> {
+  return parse(schema, (await send(path, init)).payload);
 }
 
 export function fetchMe(): Promise<MeResponse> {
@@ -54,4 +83,25 @@ export function fetchMe(): Promise<MeResponse> {
 
 export function createOrganization(input: CreateOrganizationRequest): Promise<Organization> {
   return request(organizationSchema, '/v1/organizations', { method: 'POST', body: createOrganizationRequestSchema.parse(input) });
+}
+
+/* ── Créations de l'atelier ──────────────────────────────────────────────────────────── */
+
+export async function listRemoteCreations(orgId: string): Promise<CreationSummary[]> {
+  return (await request(listCreationsResponseSchema, '/v1/creations', { method: 'GET', orgId })).creations;
+}
+
+export async function getRemoteCreation(orgId: string, id: string): Promise<Creation | null> {
+  const raw = await send(`/v1/creations/${encodeURIComponent(id)}`, { method: 'GET', orgId, passThrough: [404] });
+  return raw.status === 404 ? null : parse(creationSchema, raw.payload);
+}
+
+export type PutCreationResult = { ok: true; creation: Creation } | { ok: false; current: Creation | null };
+
+/** Envoie une création. Un refus pour révision dépassée n'est pas une erreur : il rend l'état du serveur. */
+export async function putRemoteCreation(orgId: string, id: string, body: { baseRevision: number; document: Record<string, unknown>; deleted: boolean }): Promise<PutCreationResult> {
+  const raw = await send(`/v1/creations/${encodeURIComponent(id)}`, { method: 'PUT', orgId, body, passThrough: [404, 409] });
+  if (raw.status === 409) return { ok: false, current: parse(creationConflictSchema, raw.payload).current };
+  if (raw.status === 404) return { ok: false, current: null };
+  return { ok: true, creation: parse(creationSchema, raw.payload) };
 }
