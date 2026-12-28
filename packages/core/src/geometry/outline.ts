@@ -152,6 +152,15 @@ export function computeOutlines(doc: SceneDocument, view: BlueprintView): Outlin
         }
         return;
       }
+      case 'asset': {
+        // Fichier importé : tracé de sa boîte englobante.
+        const points = shapePoints({ type: 'box', ...node.size }).map((point) => {
+          point.applyMatrix4(world);
+          return projectPoint(view, point.x, point.y, point.z);
+        });
+        outlines.push({ nodeId: id, rootId, role, points: convexHull(points) });
+        return;
+      }
       default:
         assertNever(node);
     }

@@ -9,6 +9,7 @@ import {
 import { computeExactBounds } from '@spacefit/core/csg';
 import type { SceneDocument } from '@spacefit/core/scene';
 import type { DisplayUnit } from '@spacefit/core/units';
+import { ensureAssetModels } from './assets/useAssetModels';
 import { buildSceneObject } from './buildSceneObject';
 import { buildDimensionLines } from './dimensions/buildDimensionLines';
 import type { AmbianceId } from './stage/ambiances';
@@ -100,7 +101,13 @@ export function getThumbnail(key: string, createDocument: () => SceneDocument): 
         new Promise<string>((resolve, reject) => {
           // Un rendu par tâche : la grille reste réactive pendant la génération. `setTimeout`
           // plutôt que `requestAnimationFrame`, qui est suspendu dans un onglet en arrière-plan.
-          setTimeout(() => renderDocumentImage(createDocument()).then((blob) => resolve(URL.createObjectURL(blob)), reject), 0);
+          setTimeout(() => {
+            const doc = createDocument();
+            // Un fichier importé est attendu avant le rendu ; s'il n'arrive pas, sa boîte le remplace.
+            ensureAssetModels(doc)
+              .then(() => renderDocumentImage(doc))
+              .then((blob) => resolve(URL.createObjectURL(blob)), reject);
+          }, 0);
         }),
     );
     queue = pending.catch(() => undefined);

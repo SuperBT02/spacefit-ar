@@ -1,4 +1,4 @@
-import { Box, Eye, EyeOff, Group, Layers, Lock, LockOpen, Scissors, SquareDashed, type LucideIcon } from 'lucide-react';
+import { Box, Eye, EyeOff, FileBox, Group, Layers, Lock, LockOpen, Scissors, SquareDashed, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { renameNode, setLocked, setVisible } from '@spacefit/core/commands';
 import { countPrimitives, getNode, type NodeId, type SceneDocument, type SceneNode } from '@spacefit/core/scene';
@@ -12,6 +12,7 @@ const KIND_ICONS: Record<SceneNode['kind'], LucideIcon> = {
   group: Group,
   boolean: Scissors,
   shell: SquareDashed,
+  asset: FileBox,
 };
 
 /** Résumé affiché à droite du nom : ce que fait le nœud. */
@@ -25,6 +26,8 @@ function describe(node: SceneNode, format: (meters: number) => string): string {
       return { union: 'Fusion', subtract: 'Découpe', intersect: 'Intersection' }[node.op];
     case 'shell':
       return `Vider ${format(node.wall)}`;
+    case 'asset':
+      return 'Fichier importé';
   }
 }
 

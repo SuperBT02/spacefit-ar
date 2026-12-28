@@ -45,6 +45,9 @@ function accountRoutes(): ReactElement {
   const NewProjectPage = lazy(() => import('@/features/projects/NewProjectPage').then((module) => ({ default: module.NewProjectPage })));
   const ProjectPage = lazy(() => import('@/features/projects/ProjectPage').then((module) => ({ default: module.ProjectPage })));
   const SurveyPage = lazy(() => import('@/features/projects/SurveyPage').then((module) => ({ default: module.SurveyPage })));
+  // Import de fichiers CAO (phase 3).
+  const ImportPage = lazy(() => import('@/features/assets/ImportPage').then((module) => ({ default: module.ImportPage })));
+  const AssetPage = lazy(() => import('@/features/assets/AssetPage').then((module) => ({ default: module.AssetPage })));
   const ClientProjectPage = lazy(() => import('@/features/client/ClientProjectPage').then((module) => ({ default: module.ClientProjectPage })));
   return (
     <Route
@@ -62,11 +65,15 @@ function accountRoutes(): ReactElement {
       <Route path="projets/nouveau" element={<NewProjectPage />} />
       <Route path="projets/:projectId" element={<ProjectPage />} />
       <Route path="projets/:projectId/releve" element={<SurveyPage />} />
+      <Route path="import" element={<ImportPage />} />
+      <Route path="import/:assetId" element={<AssetPage />} />
       <Route path="client/:projectId" element={<ClientProjectPage />} />
     </Route>
   );
 }
 const ACCOUNT_ROUTES = import.meta.env.VITE_TARGET === 'saas' ? accountRoutes() : null;
+// Fichiers importés : le moteur 3D apprend où lire leurs modèles. La démo n'en a pas.
+if (import.meta.env.VITE_TARGET === 'saas') void import('@/features/assets/assetSource').then((module) => module.connectAssetSource());
 
 /**
  * Routage par hash (`/#/produit/…`) : l'application reste déployable sur n'importe quel

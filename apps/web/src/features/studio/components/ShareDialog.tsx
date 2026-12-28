@@ -1,6 +1,6 @@
 import { Check, Copy, PencilRuler, ScanLine, Share2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { packDocument, type SceneDocument } from '@spacefit/core/scene';
+import { isShareable, packDocument, type SceneDocument } from '@spacefit/core/scene';
 import { cn } from '@/lib/cn';
 import { appUrl, isLocalOnlyOrigin } from '@/lib/download';
 import { QrCode } from '@/ui';
@@ -35,7 +35,9 @@ export function ShareDialog({ doc, onClose }: ShareDialogProps) {
     if (!open && element.open) element.close();
   }, [open]);
 
-  const url = useMemo(() => (doc ? appUrl(`/${target === 'ar' ? 'ar' : 'studio'}?doc=${packDocument(doc)}`) : ''), [doc, target]);
+  // Un meuble importé vit derrière un compte : aucun lien public ne peut le porter.
+  const shareable = doc !== null && isShareable(doc);
+  const url = useMemo(() => (doc && shareable ? appUrl(`/${target === 'ar' ? 'ar' : 'studio'}?doc=${packDocument(doc)}`) : ''), [doc, shareable, target]);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const copy = async () => {
@@ -64,7 +66,20 @@ export function ShareDialog({ doc, onClose }: ShareDialogProps) {
       aria-labelledby="share-title"
       className="m-auto w-[min(27rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-float backdrop:bg-ink/40"
     >
-      {doc && (
+      {doc && !shareable && (
+        <div className="flex flex-col gap-3 p-5">
+          <h2 id="share-title" className="text-lg leading-tight font-semibold tracking-tight">
+            Partager la création
+          </h2>
+          <p className="text-sm text-pretty text-ink-soft">
+            Cette création contient un fichier importé : elle ne se partage pas par lien public. Ajoutez-la à un projet client, votre client la verra depuis son accès.
+          </p>
+          <button type="button" onClick={onClose} className="min-h-11 self-end rounded-full bg-sunken px-5 text-sm font-semibold">
+            Fermer
+          </button>
+        </div>
+      )}
+      {doc && shareable && (
         <div className="flex flex-col gap-4 p-5">
           <header className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">

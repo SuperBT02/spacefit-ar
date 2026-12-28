@@ -1,5 +1,6 @@
 import type { Creation, CreationSummary, Organization, OrgRole } from '@spacefit/contracts';
-import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData } from '../ports';
+import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData, WorkerData } from '../ports';
+import { memoryAssets, memoryWorker, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
 
 interface StoredOrganization {
@@ -19,6 +20,10 @@ export class MemoryBackend implements Backend {
   readonly users = new Map<string, AuthUser>();
   readonly organizations = new Map<string, StoredOrganization>();
   readonly projects = new Map<string, MemoryProject>();
+  readonly assets = new Map<string, MemoryAsset>();
+  readonly jobs: AssetHost['jobs'] = new Map();
+  /** Conversions autorisées par organisation (50 dans la base). */
+  conversionQuota = 50;
   /** Nombre de requêtes arrivées jusqu'à la base pour une organisation interdite. */
   deniedByDatabase = 0;
   private clock = Date.parse('2026-12-24T12:00:00Z');
@@ -26,6 +31,15 @@ export class MemoryBackend implements Backend {
   /** Avance l'horloge de la base (pour faire expirer une invitation). */
   advance(milliseconds: number): void {
     this.clock += milliseconds;
+  }
+
+  private assetHost(memberOrg: (orgId: string) => unknown, now: () => string): AssetHost {
+    return { assets: this.assets, jobs: this.jobs, projects: this.projects, memberOrg, now, time: () => this.clock, quota: this.conversionQuota };
+  }
+
+  /** Résultat d'un job : aucune session, le secret du job fait foi. */
+  get worker(): WorkerData {
+    return memoryWorker(this.assetHost(() => null, () => new Date((this.clock += 1000)).toISOString()));
   }
 
   addUser(token: string, user: AuthUser): void {
@@ -49,6 +63,7 @@ export class MemoryBackend implements Backend {
 
     return {
       projects: memoryProjects({ projects: this.projects, memberOrg, now }, user),
+      assets: memoryAssets(this.assetHost(memberOrg, now), user),
 
       listOrganizations: async (): Promise<Organization[]> =>
         [...this.organizations.values()].flatMap((organization) => {

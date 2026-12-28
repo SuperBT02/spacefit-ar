@@ -4,18 +4,22 @@ import {
   createVariantRequestSchema,
   decisionRequestSchema,
   inviteGuestRequestSchema,
+  MAX_GUESTS_PER_PROJECT,
   shareVersionRequestSchema,
   surveyRequestSchema,
   updateProjectRequestSchema,
   type ApiErrorCode,
+  type InviteGuestResponse,
   type ProjectDetail,
 } from '@spacefit/contracts';
 import { computeExactBounds } from '@spacefit/core/csg';
 import { computeFitVerdict } from '@spacefit/core/fit';
+import { getAssetNodes } from '@spacefit/core/scene/queries';
 import { isSceneDocument } from '@spacefit/core/scene/validate';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { fail, readJson, type Env } from './http';
+import type { Mailer, MailOutcome } from './mailer';
 import type { Dimensions, ProjectFailure } from './ports';
 
 const uuid = z.uuid();
@@ -49,7 +53,7 @@ function measure(document: Parameters<typeof computeExactBounds>[0]): Dimensions
  * vérifiée et chaque route relit le projet DANS cette organisation avant d'agir. Côté client
  * final (`/v1/guest`), aucune organisation : la base vérifie l'invitation pour ce projet.
  */
-export function registerProjectRoutes(app: Hono<Env>): void {
+export function registerProjectRoutes(app: Hono<Env>, mail: { mailer: Mailer; webUrl: string | undefined }): void {
   /** Projet de l'organisation active, ou `null` (identifiant invalide compris). */
   async function load(c: Context<Env>): Promise<ProjectDetail | null> {
     const id = uuid.safeParse(c.req.param('projectId'));
@@ -119,6 +123,17 @@ export function registerProjectRoutes(app: Hono<Env>): void {
       const creation = await data.getCreation(c.get('org').id, variant.creationId);
       if (!creation || creation.deletedAt !== null) return refuse(c, 'creation_missing');
       if (!isSceneDocument(creation.document)) return fail(c, 409, 'invalid_document', 'Cette création n’est pas un document SpaceFit valide.');
+      // Un fichier importé est décrit dans le document par l'appareil : on le confronte à la base
+      // avant de figer quoi que ce soit (cotes mesurées par la conversion, empreinte du modèle).
+      for (const node of getAssetNodes(creation.document)) {
+        const stored = await data.assets.get(c.get('org').id, node.assetId);
+        const model = stored?.asset.derivatives.find((derivative) => derivative.kind === 'web');
+        const size = stored?.asset.dimensions;
+        const sameSize = size !== null && size !== undefined && (['width', 'depth', 'height'] as const).every((axis) => Math.abs(size[axis] - node.size[axis]) < 1e-4);
+        if (stored?.asset.status !== 'ready' || model?.sha256 !== node.sha256 || !sameSize) {
+          return fail(c, 409, 'invalid_document', 'Cette création contient un fichier importé qui n’est plus à jour. Rouvrez-la, puis partagez à nouveau.');
+        }
+      }
       const dimensions = measure(creation.document);
       if (!dimensions) return fail(c, 409, 'empty_document', 'Cette création est vide : rien à partager.');
       const result = await data.projects.shareVersion(variant.id, creation.revision, body.data.note, dimensions);
@@ -140,8 +155,26 @@ export function registerProjectRoutes(app: Hono<Env>): void {
     if (!project) return missing(c);
     const body = inviteGuestRequestSchema.safeParse(await readJson(c));
     if (!body.success) return fail(c, 400, 'invalid_request', 'Adresse e-mail invalide.');
+    const known = project.guests.some((guest) => guest.email === body.data.email);
+    if (!known && project.guests.length >= MAX_GUESTS_PER_PROJECT) return fail(c, 403, 'limit_reached', 'Nombre maximal d’invités atteint pour ce projet.');
     const result = await c.get('data').projects.inviteGuest(project.id, body.data.email, body.data.name);
-    return result.ok ? c.json(result.value, 201) : refuse(c, result.reason);
+    if (!result.ok) return refuse(c, result.reason);
+    const guest = result.value;
+
+    // L'invitation est enregistrée ; l'e-mail est un service en plus. S'il échoue, l'artisan le voit
+    // et garde le lien à transmettre lui-même. Le lien est construit ici, jamais reçu du navigateur.
+    let invitation: MailOutcome = 'skipped';
+    if (mail.webUrl) {
+      invitation = await mail.mailer.sendInvitation({
+        to: guest.email,
+        guestName: guest.name,
+        workshop: c.get('org').name,
+        projectTitle: project.title,
+        link: `${mail.webUrl.replace(/\/+$/, '')}/#/client/${project.id}?e=${encodeURIComponent(guest.email)}`,
+        idempotencyKey: `invitation/${guest.id}/${guest.expiresAt}`,
+      });
+    }
+    return c.json({ ...guest, invitation } satisfies InviteGuestResponse, 201);
   });
 
   app.delete('/v1/projects/:projectId/guests/:guestId', async (c) => {

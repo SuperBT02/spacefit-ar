@@ -48,6 +48,7 @@ export const ACCOUNT_TEXT = {
   repriseMore: (count: number) => `+ ${count}`,
   continue: 'Continuer',
   creationsTitle: ['Mes créations', 'd’atelier'],
+  importFile: 'Importer un fichier',
   filterAll: 'Toutes',
   filterSynced: 'À jour',
   filterPending: 'En attente',

@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { centerGroupPivots } from '@spacefit/core/commands';
 import { computeExactBounds } from '@spacefit/core/csg';
 import type { BlueprintView as View } from '@spacefit/core/geometry';
-import { countPrimitives, createDocumentId, InvalidShareLinkError, packDocument, unpackDocument, type SceneDocument } from '@spacefit/core/scene';
+import { countPrimitives, createDocumentId, InvalidShareLinkError, isShareable, packDocument, unpackDocument, type SceneDocument } from '@spacefit/core/scene';
 import { formatDimensions } from '@spacefit/core/units';
 import { findFinish, findProduct } from '@/features/catalog/data/products';
 import { cn } from '@/lib/cn';
@@ -238,7 +238,8 @@ export function StudioPage() {
     </div>
   );
 
-  const openCutList = () => navigate(`/debit?doc=${packDocument(doc)}`);
+  // Un document avec un fichier importé ne tient pas dans un lien : la fiche le lit sur l'appareil.
+  const openCutList = () => navigate(isShareable(doc) ? `/debit?doc=${packDocument(doc)}` : `/debit?creation=${doc.id}`);
   const arLink = (
     <Link
       to={`/ar?creation=${doc.id}`}

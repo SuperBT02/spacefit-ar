@@ -1,8 +1,8 @@
 import type { GuestProject } from '@spacefit/contracts';
 import { Ruler, ScanLine } from 'lucide-react';
 import { Link } from 'react-router';
-import { packDocument } from '@spacefit/core/scene';
 import { formatDimensions } from '@spacefit/core/units';
+import { arPath } from '@/features/ar/subject';
 import { ProductViewer } from '@/features/catalog/components/ProductViewer';
 import { CommentThread } from '@/features/projects/components/CommentThread';
 import { VerdictPill } from '@/features/projects/components/VerdictPill';
@@ -135,7 +135,7 @@ export function ClientFurniture({ project, variants, selected, onSelect, onAnswe
             </div>
 
             <div className="mt-auto flex flex-col gap-2 pt-2">
-              <Link to={`/ar?doc=${packDocument(selected.doc)}`} className="sf-glass inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full px-4 text-[0.9375rem] font-medium">
+              <Link to={arPath(selected.doc, project.organization.name)} className="sf-glass inline-flex min-h-13 items-center justify-center gap-2.5 rounded-full px-4 text-[0.9375rem] font-medium">
                 <ScanLine size={19} aria-hidden />
                 {T.seeAtHome}
               </Link>

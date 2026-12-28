@@ -112,8 +112,9 @@ export function computeBounds(doc: SceneDocument, from: readonly NodeId[] = doc.
     if (!node.visible) return;
     const world = transformToMatrix(node.transform).premultiply(parentMatrix);
 
-    if (node.kind === 'primitive') {
-      const size = shapeSize(node.shape);
+    if (node.kind === 'primitive' || node.kind === 'asset') {
+      // Un fichier importé compte pour sa boîte englobante, mesurée à la conversion.
+      const size = node.kind === 'primitive' ? shapeSize(node.shape) : node.size;
       const half: Vec3 = [size.width / 2, size.height / 2, size.depth / 2];
       builder.addBox([-half[0], -half[1], -half[2]], half, world);
       return;

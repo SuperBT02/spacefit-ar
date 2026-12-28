@@ -171,6 +171,15 @@ export const inviteGuestRequestSchema = z.object({
 });
 export type InviteGuestRequest = z.input<typeof inviteGuestRequestSchema>;
 
+/** L'invité, et ce qu'il est advenu de l'e-mail d'invitation : parti, non configuré, ou refusé par le service. */
+export const invitationOutcomeSchema = z.enum(['sent', 'skipped', 'failed']);
+export type InvitationOutcome = z.infer<typeof invitationOutcomeSchema>;
+export const inviteGuestResponseSchema = guestSchema.extend({ invitation: invitationOutcomeSchema });
+export type InviteGuestResponse = z.infer<typeof inviteGuestResponseSchema>;
+
+/** Nombre maximal d'invités par projet : l'invitation envoie un e-mail à une adresse saisie. */
+export const MAX_GUESTS_PER_PROJECT = 10;
+
 export const commentRequestSchema = z.object({
   body: z.string().trim().min(1).max(2000),
   versionId: z.uuid().nullable().default(null),

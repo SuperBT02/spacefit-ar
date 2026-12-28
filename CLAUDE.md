@@ -75,6 +75,9 @@ npm run env:local        # écrit les réglages locaux (ignorés par git)
 npm run test:integration # API sur Supabase local, deux ateliers
 npm run test:e2e         # parcours Playwright de la cible saas
 npm run dev:saas -w @spacefit/web   # front avec comptes ; API : npm run dev -w @spacefit/api
+npm run worker:cad:setup # installe le convertisseur CAO (Python 3.12, dans workers/cad/.venv)
+npm run worker:cad       # convertisseur local sur http://127.0.0.1:8790/jobs
+npm run worker:cad:test  # ses tests (pytest)
 ```
 
 Sur smartphone : même réseau Wi-Fi, ouvrir `https://<ip-du-pc>:5173`, accepter le certificat
@@ -87,10 +90,10 @@ Monorepo npm workspaces (depuis la phase SaaS 1). Les commandes se lancent à la
 ```
 apps/web            application React : src/{app,features,three,stores,lib,ui}, tools/render-harness
 apps/api            Hono sur Cloudflare Workers
-packages/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist
+packages/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist, import
 packages/contracts  schémas Zod partagés : API, puis jobs, EditPlan, RenderRecipe
 infra/db            Supabase : migrations SQL, politiques RLS, tests d'isolation pgTAP
-workers/cad         (phase 3) Python sur Modal : OpenCASCADE, contrôle dimensionnel
+workers/cad         Python : OpenCASCADE et trimesh, conversion et remesure (local ; Modal quand l'API sera en ligne)
 workers/blender     (phases 3 et 5) Python sur Modal : scripts bpy versionnés
 ```
 
@@ -100,7 +103,7 @@ Dans `apps/web/src` :
 app        shell, routes, layout, providers
 three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
 features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
-           account | projects | client (cible saas seulement)
+           account | projects | client | assets (cible saas seulement)
 stores     stores zustand transverses (creations, gallery, prefs)
 lib        persistance IndexedDB, utilitaires navigateur
 ui         design system (Button, Sheet, NumberInputCm…)
@@ -117,7 +120,8 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 
 - Tout objet (catalogue ou création) est un `SceneDocument` : JSON pur, normalisé
   (`nodes: Record<NodeId, SceneNode>`), versionné (`schemaVersion`).
-- Nœuds : `primitive` | `group` | `boolean` (union/subtract/intersect) | `shell` (Vider).
+- Nœuds : `primitive` | `group` | `boolean` (union/subtract/intersect) | `shell` (Vider) |
+  `asset` (fichier importé, document v2).
   Couper / Vider / Attacher **ajoutent un nœud** : jamais de modification destructive.
 - Chemin de rendu unique : `apps/web/src/three/buildSceneObject.ts` (document → graphe Three.js),
   utilisé par la visionneuse, les vignettes hors écran, et plus tard l'AR, les exports et
@@ -132,9 +136,10 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Les interactions continues (gizmo, slider) sont regroupées en **transaction**
   (`beginTransaction` / `commitTransaction`) = une seule entrée d'historique.
 - Sélection, caméra, outil actif : état UI, non historisé.
-- **À venir, document v2** (phase SaaS 3) : nœud `asset` (référence et empreinte d'un fichier
-  importé, jamais son contenu) et matières par pièce. Migration v1 → v2 pure et testée ; la v1
-  reste lisible (créations locales, liens partagés).
+- **Document v2** : nœud `asset` (référence et empreinte d'un fichier importé, jamais son
+  contenu) et matières par pièce (`setAssetPartMaterial`). `migrateDocument` passe de v1 à v2 sans
+  toucher l'original ; la v1 reste lisible (créations locales, liens partagés). Un document ne
+  passe en v2 qu'au moment où un fichier importé y entre.
 
 ## Studio (Phase 2) — points d'attention
 
@@ -261,7 +266,33 @@ en déployer une autre.
 - Toute longueur est en mètres dans la base, l'API et les contrats ; l'interface saisit en cm par
   `features/projects/format.ts` (`fromField`, `toField`), qui passe par `core/units`.
 - Aucun prix sur les écrans du client tant que les devis ne sont pas spécifiés.
+- E-mails : uniquement par le port `Mailer` de l'API (`apps/api/src/mailer.ts`). La clé Resend vit dans
+  `apps/api/.dev.vars` (ignoré par git), jamais dans une variable `VITE_`. Sans clé, rien ne part.
 - Le serveur de développement de Rayen tourne souvent déjà : `E2E_WEB_URL=http://localhost:5173 npm run test:e2e`.
+
+## Import de fichiers CAO (phase SaaS 3) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.11.
+
+- **Aucune table de l'import ne s'écrit directement**, même par un membre : `create_asset`,
+  `asset_uploaded`, `confirm_asset`. Le résultat d'un job s'écrit par `job_report`, sans session,
+  avec le secret à usage unique de ce job. Ne jamais donner de clé de service à l'API ni au convertisseur.
+- Les clés de stockage sont calculées par la base (et par `files.ts`, à l'identique) : elles ne
+  viennent jamais de la requête ni du convertisseur.
+- La tolérance (`CONVERSION_TOLERANCE_M`) est appliquée par l'API, pas seulement par le convertisseur.
+- L'échelle et la face avant passent par `core/import` (`proposeScale`, `scaleFromKnownDimension`,
+  `scaledSize`). Convention de face : `FRONT_QUARTER_TURNS`, la même que `workers/cad/spacefit_cad/place.py`.
+- Un nœud `asset` a son origine au centre de sa boîte, comme une primitive ; le modèle, lui, est
+  posé à `y = 0`. Il ne s'étire, ne se coupe ni ne s'évide : les commandes le refusent.
+- Modèles importés : `three/assets/assetModels` (cache borné, octets vérifiés contre l'empreinte,
+  `dispose` strict à l'éviction). Tout ce qui appelle `buildSceneObject` hors de `SceneObject`
+  passe par `useAssetModels` ou `ensureAssetModels`.
+- Un document qui contient un fichier importé ne se met pas dans un lien : tester `isShareable`
+  avant `packDocument`. Pour l'AR, `arPath` (`features/ar/subject`).
+- Convertisseur : un fichier = un processus ; chaque sortie est relue et remesurée avant d'être
+  envoyée ; aucun fichier tiers dans le dépôt (les tests fabriquent les leurs).
+- En développement : `JOBS_MODE=mock` (défaut de `npm run env:local`) ou `JOBS_MODE=http` avec
+  `npm run worker:cad`. Après un changement de `.dev.vars`, relancer l'API.
 
 ## SaaS : IA et workers
 

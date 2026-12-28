@@ -1,7 +1,7 @@
 import { List, Lock, Ruler } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { packDocument } from '@spacefit/core/scene';
+import { getAssetNodes, isShareable, packDocument } from '@spacefit/core/scene';
 import { isSceneDocument } from '@spacefit/core/scene/validate';
 import { cn } from '@/lib/cn';
 import { getVersion, startProduction } from '../api';
@@ -31,7 +31,12 @@ export function ProductionPanel({ orgId, project, run }: PanelProps) {
     run(async () => {
       if (!approved) return;
       const version = await getVersion(orgId, project.id, approved.id);
-      if (isSceneDocument(version.document)) navigate(`/debit?doc=${packDocument(version.document)}`);
+      if (!isSceneDocument(version.document)) return;
+      // Un meuble importé n'a pas de fiche de débit calculée : sa référence de fabrication est
+      // l'original, à télécharger depuis son rapport (EF-24).
+      const [imported] = getAssetNodes(version.document);
+      if (imported && !isShareable(version.document)) navigate(`/import/${imported.assetId}`);
+      else navigate(`/debit?doc=${packDocument(version.document)}`);
     });
 
   return (

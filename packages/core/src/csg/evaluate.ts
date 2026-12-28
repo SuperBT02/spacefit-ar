@@ -93,6 +93,8 @@ export function subtreeKey(doc: SceneDocument, id: NodeId): string {
       return `B:${node.op}(${[node.baseId, ...node.toolIds].map(child).join(';')})`;
     case 'shell':
       return `S:${node.wall}:${[...node.openFaces].sort().join('')}(${child(node.sourceId)})`;
+    case 'asset':
+      return `A(${node.sha256}:${node.size.width},${node.size.depth},${node.size.height})`;
     default:
       return assertNever(node);
   }
@@ -108,6 +110,10 @@ export function evaluateNode(doc: SceneDocument, id: NodeId): EvaluatedGeometry 
   const node = getNode(doc, id);
   if (node.kind === 'primitive') {
     return { geometry: getPrimitiveGeometry(node.shape), materialIds: [node.materialId] };
+  }
+  // Fichier importé : le cœur n'en connaît que la boîte englobante (le modèle vit hors du document).
+  if (node.kind === 'asset') {
+    return { geometry: getPrimitiveGeometry({ type: 'box', ...node.size }), materialIds: [] };
   }
 
   const key = subtreeKey(doc, id);

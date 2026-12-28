@@ -26,7 +26,7 @@ import {
   type Transform,
   type Vec3,
 } from '@spacefit/core/scene';
-import { round, type Meters } from '@spacefit/core/units';
+import { round, type Dimensions, type Meters } from '@spacefit/core/units';
 
 /**
  * Commandes du Studio : chaque fonction renvoie une « recette » qui modifie un brouillon
@@ -87,6 +87,7 @@ function replaceInParent(draft: SceneDocument, oldId: NodeId, parentId: NodeId |
       return;
     }
     case 'primitive':
+    case 'asset':
       return;
     default:
       assertNever(parent);
@@ -104,6 +105,7 @@ function pruneMaterials(draft: SceneDocument): void {
   const used = new Set<string>();
   for (const node of Object.values(draft.nodes)) {
     if (node.kind === 'primitive') used.add(node.materialId);
+    if (node.kind === 'asset') for (const materialId of Object.values(node.partMaterials)) used.add(materialId);
   }
   for (const materialId of Object.keys(draft.materials)) {
     if (!used.has(materialId)) delete draft.materials[materialId as MaterialId];
@@ -215,6 +217,64 @@ export function addPrimitive({ id, name, shape, material, position }: AddPrimiti
   };
 }
 
+export interface AddAssetArgs {
+  id: NodeId;
+  name: string;
+  /** Fichier importé de l'atelier et empreinte de son modèle converti. */
+  assetId: string;
+  sha256: string;
+  /** Cotes mesurées par la conversion (m). */
+  size: Dimensions;
+  /** Position du centre (m). Par défaut : posé au sol, à l'origine. */
+  position?: Vec3;
+}
+
+/** Ajoute un fichier importé. Le document passe en v2, seule version qui connaît ce nœud. */
+export function addAsset({ id, name, assetId, sha256, size, position }: AddAssetArgs): Recipe {
+  return (draft) => {
+    draft.schemaVersion = 2;
+    draft.nodes[id] = {
+      ...baseNode(id, name, null),
+      kind: 'asset',
+      assetId,
+      sha256,
+      size: { width: size.width, depth: size.depth, height: size.height },
+      partMaterials: {},
+      transform: { ...IDENTITY_TRANSFORM, position: position ?? [0, round(size.height / 2, 6), 0] },
+    };
+    draft.rootIds.push(id);
+    touch(draft);
+  };
+}
+
+/**
+ * Matière CHOISIE pour des pièces d'un fichier importé (EF-23). `null` retire le choix : la pièce
+ * revient au gris neutre. Les cotes, elles, ne se modifient jamais ici.
+ */
+export function setAssetPartMaterial(id: NodeId, partIds: readonly string[], material: MaterialSpec | null): Recipe {
+  return (draft) => {
+    const node = getNode(draft, id);
+    if (node.kind !== 'asset') return;
+    for (const partId of partIds) {
+      if (material === null) {
+        delete node.partMaterials[partId];
+        continue;
+      }
+      const materialId = `m_${id}_${partId}` as MaterialId;
+      node.partMaterials[partId] = materialId;
+      draft.materials[materialId] = { ...material };
+    }
+    pruneMaterials(draft);
+    touch(draft);
+  };
+}
+
+/** Vrai si le sous-arbre contient un fichier importé : il ne se coupe, ne s'évide ni ne se fusionne. */
+function holdsAsset(draft: SceneDocument, id: NodeId): boolean {
+  const node = getNode(draft, id);
+  return node.kind === 'asset' || getChildIds(node).some((childId) => holdsAsset(draft, childId));
+}
+
 /* ── Propriétés ───────────────────────────────────────────────────────────────────────── */
 
 export function renameNode(id: NodeId, name: string): Recipe {
@@ -321,6 +381,9 @@ export function applyGizmoTransform(id: NodeId, transform: Transform): Recipe {
     if (resizable?.kind === 'primitive') {
       resizable.shape = scaleShape(resizable.shape, [Math.abs(sx), Math.abs(sy), Math.abs(sz)]);
       node.transform = { ...transform, scale: [1, 1, 1] };
+    } else if (node.kind === 'asset') {
+      // Un fichier importé reste à l'échelle 1:1 : il se déplace et se tourne, jamais ne s'étire.
+      node.transform = { ...transform, scale: [1, 1, 1] };
     } else {
       node.transform = transform;
     }
@@ -420,6 +483,10 @@ export function duplicateNodes({ ids, newId, offset = [0.1, 0, 0.1] }: Duplicate
             sourceId: clone(source.sourceId, copyId),
           };
           break;
+        case 'asset':
+          // Même fichier importé, mêmes matières de pièce : rien n'est copié côté stockage.
+          copy = { ...common, kind: 'asset', assetId: source.assetId, sha256: source.sha256, size: { ...source.size }, partMaterials: { ...source.partMaterials } };
+          break;
         default:
           return assertNever(source);
       }
@@ -491,6 +558,7 @@ const BOOLEAN_NAMES: Record<BooleanOp, string> = {
 export function booleanNodes({ id, op, baseId, toolIds, name }: BooleanArgs): Recipe {
   return (draft) => {
     if (toolIds.length === 0 || toolIds.includes(baseId)) return;
+    if ([baseId, ...toolIds].some((operandId) => holdsAsset(draft, operandId))) return;
     const slot = extractSiblings(draft, [baseId, ...toolIds]);
     if (!slot) return;
     const node: BooleanNode = {
@@ -569,6 +637,7 @@ export interface HollowArgs {
 export function hollowNode({ id, sourceId, wall, openFaces }: HollowArgs): Recipe {
   return (draft) => {
     const source = getNode(draft, sourceId);
+    if (holdsAsset(draft, sourceId)) return;
     const parentId = source.parentId;
     const shell: ShellNode = {
       ...baseNode(id, `${source.name} évidé`, parentId),
@@ -619,6 +688,7 @@ export function cutNode({ id, cutterId, targetId, axis, position, keep }: CutArg
   return (draft) => {
     const target = getNode(draft, targetId);
     if (target.parentId !== null && getNode(draft, target.parentId).kind !== 'group') return;
+    if (holdsAsset(draft, targetId)) return;
     const bounds = computeBounds(draft, [targetId]);
     const index = AXIS_INDEX[axis];
     const lo = bounds.min[index] ?? 0;
