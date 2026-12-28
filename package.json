@@ -23,7 +23,10 @@
     "db:start:full": "supabase start --workdir infra/db -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,realtime,postgres-meta,supavisor",
     "test:integration": "node scripts/test-integration.mjs",
     "env:local": "node scripts/write-local-env.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "worker:cad:setup": "node scripts/worker-cad.mjs setup",
+    "worker:cad": "node scripts/worker-cad.mjs serve",
+    "worker:cad:test": "node scripts/worker-cad.mjs test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
