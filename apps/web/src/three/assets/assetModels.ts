@@ -229,6 +229,15 @@ export function loadAssetModel(ref: AssetRef): Promise<AssetModel> {
   return task;
 }
 
+/** Retire un modèle du cache et le libère (aperçu d'analyse qu'on quitte). */
+export function removeAssetModel(sha256: string): void {
+  const model = cache.get(sha256);
+  if (!model) return;
+  cache.delete(sha256);
+  release(model);
+  notify();
+}
+
 /** Place directement un modèle dans le cache (aperçu d'analyse, tests). */
 export function putAssetModel(sha256: string, model: AssetModel): void {
   const previous = cache.get(sha256);

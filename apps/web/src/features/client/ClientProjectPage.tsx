@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { ApiRequestError } from '@/features/account/api';
 import { AccountScreen } from '@/features/account/components/AccountScreen';
 import { useSessionStore } from '@/features/account/sessionStore';
+import { announceGuestProject } from '@/features/assets/assetSource';
 import { addGuestComment, getGuestProject, sendDecision } from '@/features/projects/api';
 import { ClientAccess } from './ClientAccess';
 import { ClientDecision } from './ClientDecision';
@@ -41,6 +42,8 @@ const LINK = 'sf-glass-dark inline-flex min-h-14 items-center justify-center sel
 export function ClientProjectPage() {
   const { projectId = '' } = useParams();
   const [params] = useSearchParams();
+  // Un meuble importé se lit par l'accès invité de CE projet.
+  useEffect(() => announceGuestProject(projectId), [projectId]);
   const status = useSessionStore((state) => state.status);
   const email = useSessionStore((state) => state.email);
   const signOut = useSessionStore((state) => state.signOut);

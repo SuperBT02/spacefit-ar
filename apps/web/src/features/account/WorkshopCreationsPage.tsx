@@ -1,4 +1,4 @@
-import { Check, Clock, Smartphone, TriangleAlert, WifiOff, type LucideIcon } from 'lucide-react';
+import { Check, Clock, FileUp, Smartphone, TriangleAlert, WifiOff, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { formatDimensions } from '@spacefit/core/units';
@@ -105,6 +105,11 @@ export function WorkshopCreationsPage() {
           </span>
         </span>
       </h1>
+
+      <Link to="/import" className="sf-glass sf-rise inline-flex min-h-13 items-center gap-2.5 self-start rounded-full px-5 text-[0.9375rem] font-medium" style={{ animationDelay: '0.2s' }}>
+        <FileUp size={18} aria-hidden />
+        {T.importFile}
+      </Link>
 
       <div role="group" aria-label="Filtrer" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1">
         {FILTERS.map((item) => (

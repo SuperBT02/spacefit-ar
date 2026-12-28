@@ -1,5 +1,5 @@
 import { computeExactBounds } from '@spacefit/core/csg';
-import { unpackDocument, type SceneDocument } from '@spacefit/core/scene';
+import { isShareable, packDocument, unpackDocument, type SceneDocument } from '@spacefit/core/scene';
 import type { Dimensions } from '@spacefit/core/units';
 import { MANUFACTURERS } from '@/features/catalog/data/manufacturers';
 import { findFinish, findProduct, PRODUCTS } from '@/features/catalog/data/products';
@@ -64,6 +64,19 @@ export function creationSubject(doc: SceneDocument, caption = 'Création sur-mes
   };
 }
 
+/**
+ * Objets remis à l'essai sans passer par l'adresse : un meuble importé ne tient pas dans un lien
+ * (son modèle vit derrière un compte). Ils sont gardés le temps de la visite, pas au-delà.
+ */
+const handedOver = new Map<string, ArSubject>();
+
+/** Adresse de l'essai en situation pour un document : dans le lien s'il s'y prête, sinon remis en mémoire. */
+export function arPath(doc: SceneDocument, caption: string): string {
+  if (isShareable(doc)) return `/ar?doc=${packDocument(doc)}`;
+  handedOver.set(doc.id, creationSubject(doc, caption));
+  return `/ar?remise=${encodeURIComponent(doc.id)}`;
+}
+
 /** La création demandée n'existe pas sur cet appareil (lien ouvert ailleurs, ou supprimée). */
 export class CreationNotFoundError extends Error {
   constructor() {
@@ -76,6 +89,7 @@ export class CreationNotFoundError extends Error {
  * Objet demandé par l'URL, sinon le premier du catalogue :
  * - `?doc=…` : création encodée dans le lien (partage sans serveur) ;
  * - `?creation=…` : création enregistrée sur cet appareil ;
+ * - `?remise=…` : document remis en mémoire par une autre page (meuble importé) ;
  * - `?modele=…&l=…` : modèle réglable et ses cotes ;
  * - `?produit=…&finition=…` : meuble du catalogue.
  * @throws InvalidShareLinkError | CreationNotFoundError
@@ -83,6 +97,13 @@ export class CreationNotFoundError extends Error {
 export async function resolveSubject(params: URLSearchParams): Promise<ArSubject> {
   const shared = params.get('doc');
   if (shared) return creationSubject(unpackDocument(shared), 'Création partagée');
+  const handed = params.get('remise');
+  if (handed) {
+    const subject = handedOver.get(handed);
+    // Page rechargée : la remise est perdue, on le dit plutôt que de montrer un autre meuble.
+    if (!subject) throw new CreationNotFoundError();
+    return subject;
+  }
   const model = findModel(params.get('modele'));
   if (model) {
     const { values, finish } = readConfiguration(model, params);

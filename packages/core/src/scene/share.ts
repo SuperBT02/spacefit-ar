@@ -31,6 +31,11 @@ export class UnshareableDocumentError extends Error {
   }
 }
 
+/** Vrai si le document peut voyager dans un lien public (aucun fichier importé). */
+export function isShareable(doc: SceneDocument): boolean {
+  return !Object.values(doc.nodes).some((node) => node.kind === 'asset');
+}
+
 type Triple = [number, number, number];
 
 interface PackedNode {
@@ -91,7 +96,7 @@ function fromBase64Url(text: string): Uint8Array {
 export function packDocument(doc: SceneDocument): string {
   // Un fichier importé vit dans le stockage de l'atelier, derrière un compte : un lien public ne
   // peut pas le porter. Il se montre par un projet client.
-  if (Object.values(doc.nodes).some((node) => node.kind === 'asset')) throw new UnshareableDocumentError();
+  if (!isShareable(doc)) throw new UnshareableDocumentError();
   const nodeIds = new Map<string, string>();
   const materialIds = new Map<string, string>();
   // Parcours en profondeur depuis les racines : seuls les nœuds atteignables sont partagés.

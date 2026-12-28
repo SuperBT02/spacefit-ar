@@ -367,3 +367,62 @@ describe('isolation between workshops (EF-40)', () => {
     expect((await call('GET', '/v1/assets')).status).toBe(401);
   });
 });
+
+describe('imported file inside a client project (EF-04, EF-23)', () => {
+  const CLIENT = { id: 'cccccccc-0000-4000-8000-000000000003', email: 'sonia@example.test' };
+  const STRANGER = { id: 'dddddddd-0000-4000-8000-000000000004', email: 'hedi@example.test' };
+
+  function creation(asset: Asset, size = asset.dimensions): Record<string, unknown> {
+    const web = asset.derivatives.find((derivative) => derivative.kind === 'web');
+    const node = { id: 'n_buffet', name: 'Buffet', parentId: null, visible: true, locked: false, kind: 'asset', assetId: asset.id, sha256: web?.sha256, size, partMaterials: {}, transform: { position: [0, 0.4, 0], rotation: [0, 0, 0], scale: [1, 1, 1] } };
+    return { schemaVersion: 2, id: 'c_buffet0123456789', name: 'Buffet', rootIds: ['n_buffet'], nodes: { n_buffet: node }, materials: {}, meta: { source: 'studio', createdAt: 1, updatedAt: 1 } };
+  }
+
+  async function project(document: Record<string, unknown>): Promise<{ projectId: string; variantId: string }> {
+    expect((await call('PUT', '/v1/creations/c_buffet0123456789', 'alice-token', { baseRevision: 0, document })).status).toBe(201);
+    const created = (await (await call('POST', '/v1/projects', 'alice-token', { title: 'Salle à manger' })).json()) as { id: string };
+    const detail = (await (await call('POST', `/v1/projects/${created.id}/variants`, 'alice-token', { label: 'Importé', creationId: 'c_buffet0123456789' })).json()) as { variants: Array<{ id: string }> };
+    return { projectId: created.id, variantId: detail.variants[0]?.id ?? '' };
+  }
+
+  async function ready(): Promise<Asset> {
+    const analysed = await upload('alice-token', 'buffet.step');
+    return assetSchema.parse(await (await call('POST', `/v1/assets/${analysed.id}/confirm`, 'alice-token', confirmMm)).json());
+  }
+
+  it('lets the invited client read the converted model of a shared version, and nothing else', async () => {
+    backend.addUser('client-token', CLIENT);
+    backend.addUser('stranger-token', STRANGER);
+    const asset = await ready();
+    const other = await ready();
+    const { projectId, variantId } = await project(creation(asset));
+    const guestFile = (kind: string, token = 'client-token', assetId = asset.id) => call('GET', `/v1/guest/projects/${projectId}/assets/${assetId}/files/${kind}`, token);
+
+    // Invité, mais aucune version partagée : le fichier n'est pas encore à lui.
+    await call('POST', `/v1/projects/${projectId}/guests`, 'alice-token', { email: CLIENT.email });
+    expect((await guestFile('web')).status).toBe(404);
+
+    const shared = await call('POST', `/v1/projects/${projectId}/variants/${variantId}/versions`, 'alice-token', {});
+    expect(shared.status).toBe(201);
+    expect(((await shared.json()) as { dimensions: unknown }).dimensions).toEqual({ width: 1.6, depth: 0.45, height: 0.8 });
+
+    const link = assetFileResponseSchema.parse(await (await guestFile('web')).json());
+    expect((await call('GET', link.url.replace(API, ''))).status).toBe(200);
+    expect((await guestFile('mobile')).status).toBe(200);
+    // Jamais l'original ni l'aperçu d'analyse, jamais un autre fichier de l'atelier, jamais sans invitation.
+    expect((await guestFile('original')).status).toBe(404);
+    expect((await guestFile('preview')).status).toBe(404);
+    expect((await guestFile('web', 'client-token', other.id)).status).toBe(404);
+    expect((await guestFile('web', 'stranger-token')).status).toBe(404);
+    expect((await call('GET', `/v1/assets/${asset.id}/files/web`, 'client-token')).status).toBe(403);
+  });
+
+  it('refuses to freeze a version whose imported file does not match the database', async () => {
+    const asset = await ready();
+    // Le document annonce 2 m de large pour un fichier mesuré à 1,6 m : les cotes ne se reprennent pas de l'appareil.
+    const { projectId, variantId } = await project(creation(asset, { width: 2, depth: 0.45, height: 0.8 }));
+    const refused = await call('POST', `/v1/projects/${projectId}/variants/${variantId}/versions`, 'alice-token', {});
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('invalid_document');
+  });
+});
