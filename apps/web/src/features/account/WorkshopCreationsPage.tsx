@@ -100,12 +100,26 @@ export function WorkshopCreationsPage() {
     .toUpperCase();
 
   return (
-    <AccountScreen className="pb-28">
+    <AccountScreen layout="page" className="pb-28 lg:gap-6 lg:pb-12">
       <header className="flex items-center justify-between">
         <svg role="img" aria-label="SpaceFit" width="34" height="34" viewBox="0 0 34 34">
           <path d="M9 3h22v22l-6 6H3V9z" fill="currentColor" />
           <path d="M12 12h10v10H12z" fill="var(--sf-ground)" />
         </svg>
+        {/* Téléphone : pilule fixée en bas. Grand écran : la même barre, dans l'en-tête, avec ses libellés. */}
+        <nav
+          aria-label="Navigation principale"
+          className="sf-glass-strong fixed inset-x-4 bottom-4 z-10 mx-auto flex h-15.5 max-w-md items-center justify-between rounded-full px-2 lg:static lg:mx-0 lg:h-14.5 lg:max-w-none lg:gap-1 lg:px-1.5"
+        >
+          <NavIcon to="/atelier/creations" icon={Box} label={T.navCreations} current />
+          <NavIcon to="/" icon={LayoutGrid} label={T.navCatalog} />
+          <Link to="/studio?nouveau=1" className="inline-flex h-11.5 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8125rem] font-medium">
+            <Plus size={16} aria-hidden />
+            {T.create}
+          </Link>
+          <NavIcon to="/ar" icon={ScanLine} label={T.navTry} />
+          <NavIcon to="/studio" icon={PencilRuler} label={T.navStudio} />
+        </nav>
         <button
           type="button"
           onClick={() => void signOut()}
@@ -117,7 +131,7 @@ export function WorkshopCreationsPage() {
         </button>
       </header>
 
-      <h1 className="sf-title text-[2.125rem]">
+      <h1 className="sf-title text-[2.125rem] lg:text-[3.5rem]">
         <span>{T.creationsTitle[0]}</span>
         <span>
           {T.creationsTitle[1]}
@@ -144,14 +158,14 @@ export function WorkshopCreationsPage() {
       <SyncBanner phase={phase} pendingCount={pendingCount} onRetry={() => orgId && void runSync(orgId)} />
 
       {rows !== null && rows.length === 0 ? (
-        <div className="sf-glass sf-rise flex flex-col gap-1.5 rounded-[1.75rem] p-5">
+        <div className="sf-glass sf-rise flex flex-col gap-1.5 rounded-[1.75rem] p-5 lg:max-w-xl lg:p-7">
           <p className="text-lg font-semibold tracking-tight">{T.emptyTitle}</p>
           <p className="text-sm leading-normal text-[var(--sf-muted)]">{T.emptyDetail}</p>
         </div>
       ) : null}
       {rows !== null && rows.length > 0 && visible.length === 0 ? <p className="px-1 text-sm text-[var(--sf-muted)]">{T.emptyFilter}</p> : null}
 
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
         {visible.map(({ creation, status }, index) => {
           const state = STATUS[status];
           return (
@@ -159,10 +173,10 @@ export function WorkshopCreationsPage() {
               <Link
                 to={`/studio?id=${creation.doc.id}`}
                 aria-label={T.openInStudio(creation.doc.name)}
-                className="sf-glass flex h-full flex-col gap-1.5 rounded-[1.75rem] p-3"
+                className="sf-card flex h-full flex-col gap-1.5 rounded-[1.75rem] p-3 lg:gap-2 lg:p-4"
               >
-                <CreationThumb blob={creation.thumbnail} className="h-24 w-full object-contain" />
-                <span className="text-sm font-semibold leading-tight tracking-tight">{creation.doc.name}</span>
+                <CreationThumb blob={creation.thumbnail} className="h-24 w-full object-contain lg:h-44" />
+                <span className="text-sm font-semibold leading-tight tracking-tight lg:text-lg">{creation.doc.name}</span>
                 <span className="text-xs text-[var(--sf-muted)]">{creation.pieceCount > 0 ? formatDimensions(creation.size, unit) : T.emptyCreation}</span>
                 <span className={cn('mt-auto inline-flex items-center gap-1.5 text-[0.6875rem] font-medium', state.className)}>
                   <state.icon size={13} strokeWidth={2.2} aria-hidden />
@@ -174,16 +188,6 @@ export function WorkshopCreationsPage() {
         })}
       </ul>
 
-      <nav aria-label="Navigation principale" className="sf-glass fixed inset-x-4 bottom-4 z-10 mx-auto flex h-15.5 max-w-md items-center justify-between rounded-full px-2">
-        <NavIcon to="/atelier/creations" icon={Box} label={T.navCreations} current />
-        <NavIcon to="/" icon={LayoutGrid} label={T.navCatalog} />
-        <Link to="/studio?nouveau=1" className="inline-flex h-11.5 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8125rem] font-medium">
-          <Plus size={16} aria-hidden />
-          {T.create}
-        </Link>
-        <NavIcon to="/ar" icon={ScanLine} label={T.navTry} />
-        <NavIcon to="/studio" icon={PencilRuler} label={T.navStudio} />
-      </nav>
     </AccountScreen>
   );
 }
@@ -233,9 +237,12 @@ function NavIcon({ to, icon: Icon, label, current = false }: NavIconProps) {
       aria-label={label}
       aria-current={current ? 'page' : undefined}
       title={label}
-      className={cn('grid size-11.5 place-items-center rounded-full', current && 'sf-glass-dark')}
+      className={cn('inline-flex h-11.5 min-w-11.5 items-center justify-center gap-2 rounded-full text-sm font-medium lg:px-4', current && 'sf-glass-dark')}
     >
       <Icon size={20} aria-hidden />
+      <span aria-hidden className="max-lg:hidden">
+        {label}
+      </span>
     </Link>
   );
 }

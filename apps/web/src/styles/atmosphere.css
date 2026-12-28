@@ -21,6 +21,8 @@
 .sf-scene {
   position: relative;
   isolation: isolate;
+  /* `clip` et non `hidden` : rien ne déborde sur le côté, et la barre du haut reste collante. */
+  overflow-x: clip;
   min-height: 100dvh;
   background: var(--sf-ground);
   color: var(--sf-ink);

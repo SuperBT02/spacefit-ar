@@ -316,6 +316,11 @@ en déployer une autre.
 - Mobile-first pour l'AR et le catalogue, ergonomie desktop pour le Studio.
 - Langue de l'interface : **français**. Code, noms de variables et commits : anglais.
 - Tailwind v4, tokens dans `@theme` (`apps/web/src/styles/index.css`) ; pas de couleurs en dur.
+- Style validé le 28/12/2026 : fond de halos flous, verre, gris/blanc/noir et un seul accent orange,
+  Host Grotesk. Il vit dans `apps/web/src/styles/atmosphere.css` (classes `sf-*` : `sf-scene`,
+  `sf-glass`, `sf-glass-strong`, `sf-glass-dark`, `sf-card`, `sf-title`, `sf-rise`…) et le composant
+  `Halos`. Une grille de cartes répétées utilise `sf-card` (sans flou d'arrière-plan), le verre
+  flouté est réservé aux barres et aux panneaux : trop de surfaces floutées coûtent cher sur téléphone.
 - White-label : la marque d'une organisation surcharge les variables CSS à l'exécution, avec
   contraste AA vérifié. Aucun CSS libre.
 - Accessibilité : boutons icône avec `aria-label`, focus visible, cibles tactiles ≥ 44 px.

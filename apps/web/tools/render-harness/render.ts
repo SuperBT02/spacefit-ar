@@ -6,7 +6,7 @@
  * Usage : ouvrir /tools/render-harness/ avec `npm run dev`, puis dans la console :
  *   await renderAll('http://localhost:5199/save')   // envoie chaque image en POST
  */
-import '@fontsource-variable/manrope';
+import '@fontsource-variable/host-grotesk';
 import {
   ACESFilmicToneMapping,
   CanvasTexture,
@@ -320,7 +320,7 @@ export async function renderShot(spec: ShotSpec): Promise<Blob> {
   }
 
   if (spec.grid) {
-    const grid = new GridHelper(6, 60, '#1d4a3e', '#1d4a3e');
+    const grid = new GridHelper(6, 60, '#0e0e0e', '#0e0e0e');
     const material = grid.material as MeshBasicMaterial;
     material.transparent = true;
     material.opacity = spec.mode === 'room' ? 0.55 : 0.12;
@@ -416,7 +416,7 @@ export const SHOTS: ShotSpec[] = [
 
 /** Rend tous les visuels et les envoie en POST à `saveUrl?name=…` (ou les télécharge). */
 export async function renderAll(saveUrl?: string, only?: string): Promise<string[]> {
-  await document.fonts.load('600 44px "Manrope Variable"');
+  await document.fonts.load('600 44px "Host Grotesk Variable"');
   const done: string[] = [];
   for (const spec of SHOTS) {
     if (only && !spec.name.includes(only)) continue;

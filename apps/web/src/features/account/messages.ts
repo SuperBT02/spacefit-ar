@@ -13,6 +13,8 @@ export const ACCOUNT_TEXT = {
   sendCode: 'Recevoir mon code',
   sending: 'Envoi du code…',
   tryWithoutAccount: 'Essayer sans compte',
+  signInTitle: ['Entrez dans', 'votre atelier'],
+  signInIntro: 'Un code à 6 chiffres arrive par e-mail. Pas de mot de passe à retenir.',
   codeTitle: ['Saisissez', 'votre code'],
   codeSentTo: 'Envoyé à',
   codeValidity: 'Il reste valable 10 minutes, sans mot de passe à retenir.',

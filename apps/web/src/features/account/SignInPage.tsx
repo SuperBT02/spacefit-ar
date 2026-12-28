@@ -115,8 +115,10 @@ export function SignInPage() {
   }
 
   return (
-    <AccountScreen className="pb-3">
-      <div className="flex items-start justify-between px-1 text-[0.6875rem] leading-snug text-[var(--sf-soft)]">
+    <AccountScreen layout="split" className="pb-3">
+      {/* Grand écran : la présentation à gauche, le formulaire dans une carte à droite. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:min-h-[min(46rem,calc(100dvh-4rem))] lg:gap-5">
+      <div className="flex items-start justify-between px-1 text-[0.6875rem] leading-snug text-[var(--sf-soft)] lg:max-w-160 lg:text-[0.8125rem]">
         <span>
           {T.taglineLeft[0]}
           <br />
@@ -129,7 +131,7 @@ export function SignInPage() {
         </span>
         <span>({new Date().getFullYear()})</span>
       </div>
-      <h1 className="sf-wordmark -ml-1.5" aria-label="SpaceFit">
+      <h1 className="sf-wordmark -ml-1.5 lg:-ml-2.5 lg:text-[clamp(8rem,15.4vw,13.875rem)]" aria-label="SpaceFit">
         {[...T.brand].map((letter, index) => (
           <span key={index} aria-hidden style={{ animationDelay: `${0.05 * index}s` }}>
             {letter}
@@ -137,10 +139,10 @@ export function SignInPage() {
         ))}
       </h1>
 
-      <div className="relative -mx-5 -mt-2 min-h-72 flex-1">
-        <span aria-hidden className="sf-fade absolute inset-x-10 bottom-[9%] h-9 rounded-full bg-[radial-gradient(closest-side,rgb(0_0_0/0.2),transparent)]" style={{ animationDelay: '0.5s' }} />
-        <img src={heroChair} alt="" className="sf-settle absolute -right-12 bottom-0 h-[90%] max-h-96 w-auto max-w-none object-contain" />
-        <div className="sf-glass sf-rise absolute left-5 top-6 flex w-44 flex-col gap-2.5 rounded-[1.6rem] p-3.5" style={{ animationDelay: '0.55s' }}>
+      <div className="relative -mx-5 -mt-2 min-h-72 flex-1 lg:mx-0 lg:mt-0">
+        <span aria-hidden className="sf-fade absolute inset-x-10 bottom-[9%] h-9 rounded-full lg:right-[14%] lg:bottom-[3%] lg:left-[26%] lg:h-14 bg-[radial-gradient(closest-side,rgb(0_0_0/0.2),transparent)]" style={{ animationDelay: '0.5s' }} />
+        <img src={heroChair} alt="" className="sf-settle absolute -right-12 bottom-0 h-[90%] max-h-96 w-auto max-w-none object-contain lg:right-auto lg:left-[24%] lg:h-full lg:max-h-none" />
+        <div className="sf-glass sf-rise absolute left-5 top-6 flex w-44 flex-col gap-2.5 rounded-[1.6rem] p-3.5 lg:left-0 lg:top-8 lg:w-54 lg:p-4" style={{ animationDelay: '0.55s' }}>
           <span className="sf-glass-dark self-start rounded-full px-3.5 py-1.5 text-xs font-medium">{T.heroBadge}</span>
           <span className="text-[1.0625rem] font-semibold leading-tight tracking-tight">{T.heroName}</span>
           <div className="flex items-center justify-between">
@@ -150,7 +152,7 @@ export function SignInPage() {
             </span>
           </div>
         </div>
-        <div className="sf-fade absolute right-7 top-[42%] flex items-center gap-1.5" style={{ animationDelay: '1.1s' }}>
+        <div className="sf-fade absolute right-7 top-[42%] flex items-center gap-1.5 lg:right-[14%] lg:top-[26%]" style={{ animationDelay: '1.1s' }}>
           <span aria-hidden className="relative size-3">
             <span className="sf-ping absolute inset-0 rounded-full bg-white" />
             <span className="absolute inset-0.5 rounded-full border-2 border-[var(--sf-ink)] bg-white" />
@@ -158,8 +160,22 @@ export function SignInPage() {
           <span className="sf-glass rounded-lg px-2 py-1 text-[0.6875rem] font-medium">{T.heroScale}</span>
         </div>
       </div>
+      </div>
 
-      <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+      <form onSubmit={submit} className="flex flex-col gap-3 lg:sf-step-card lg:w-full lg:max-w-115 lg:shrink-0 lg:gap-4 lg:rounded-[2.5rem] lg:px-8 lg:pt-9 lg:pb-6" noValidate>
+        <div className="hidden flex-col gap-4 pb-2 lg:flex">
+          <span className="sf-glass-dark self-start rounded-full px-3.5 py-1.5 text-xs font-medium">{T.step(1, 3)}</span>
+          <h2 className="sf-title text-[2.75rem]">
+            <span>{T.signInTitle[0]}</span>
+            <span>
+              {T.signInTitle[1]}
+              <span aria-hidden className="sf-star">
+                *
+              </span>
+            </span>
+          </h2>
+          <p className="text-[0.9375rem] leading-normal text-[var(--sf-soft)]">{T.signInIntro}</p>
+        </div>
         {supabase ? null : <p role="alert" className="text-sm font-medium text-[var(--sf-signal)]">{T.notConfigured}</p>}
         <div className="sf-glass sf-rise flex min-h-15 items-center gap-2.5 rounded-full px-2" style={{ animationDelay: '0.4s' }}>
           <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/70">
