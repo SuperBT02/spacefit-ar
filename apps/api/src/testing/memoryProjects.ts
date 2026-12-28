@@ -53,10 +53,20 @@ export function memoryProjects(host: Host, user: AuthUser): ProjectData {
         ? []
         : [...host.projects.values()]
             .filter((project) => project.orgId === orgId)
-            .map(({ detail }) => {
-              const { variants, guests: _guests, comments: _comments, approvals: _approvals, survey: _survey, ...project } = detail;
-              return { ...project, variantCount: variants.length, coverCreationId: variants[0]?.creationId ?? null };
-            }),
+            .map(({ detail }) => ({
+              id: detail.id,
+              title: detail.title,
+              clientName: detail.clientName,
+              status: detail.status,
+              space: detail.space,
+              door: detail.door,
+              approvedVersionId: detail.approvedVersionId,
+              productionStartedAt: detail.productionStartedAt,
+              createdAt: detail.createdAt,
+              updatedAt: detail.updatedAt,
+              variantCount: detail.variants.length,
+              coverCreationId: detail.variants[0]?.creationId ?? null,
+            })),
 
     get: async (orgId, projectId) => {
       const project = owned(projectId);
