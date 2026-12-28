@@ -1,8 +1,8 @@
-import { RotateCcw } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { RotateCcw, Search } from 'lucide-react';
 import { Chip } from '@/ui';
 import { CATEGORIES, MANUFACTURER_LIST } from '../data/manufacturers';
-import { countActiveFilters, type CatalogFilters as Filters } from '../filterProducts';
+import type { ManufacturerId } from '../data/types';
+import { countActiveFilters, type CatalogFilters as Filters, type SortKey } from '../filterProducts';
 
 interface CatalogFiltersProps {
   filters: Filters;
@@ -10,122 +10,87 @@ interface CatalogFiltersProps {
   onReset: () => void;
 }
 
-type MaxKey = 'maxWidthCm' | 'maxDepthCm' | 'maxHeightCm';
-
-const MAX_FIELDS: ReadonlyArray<{ key: MaxKey; label: string; placeholder: string }> = [
-  { key: 'maxWidthCm', label: 'Largeur', placeholder: '180' },
-  { key: 'maxDepthCm', label: 'Profondeur', placeholder: '60' },
-  { key: 'maxHeightCm', label: 'Hauteur', placeholder: '200' },
+const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
+  { value: 'pertinence', label: 'Sélection' },
+  { value: 'prix-asc', label: 'Prix croissant' },
+  { value: 'prix-desc', label: 'Prix décroissant' },
+  { value: 'largeur-asc', label: 'Du plus étroit au plus large' },
+  { value: 'largeur-desc', label: 'Du plus large au plus étroit' },
 ];
 
-/** Panneau de filtres : catégorie, fabricant, dimensions maximales de l'emplacement. */
+const SELECT = 'sf-card flex min-h-11.5 items-center gap-2 rounded-2xl pr-2 pl-4 text-sm whitespace-nowrap text-muted';
+const SELECT_INPUT = 'w-28 min-w-0 bg-transparent py-2 text-sm font-medium text-ink outline-none';
+
+/** Ligne de filtres du catalogue : catégories, recherche, fabricant et tri. */
 export function CatalogFilters({ filters, onChange, onReset }: CatalogFiltersProps) {
   const active = countActiveFilters(filters);
 
   return (
-    <div className="flex flex-col gap-7">
-      <FilterGroup title="Catégorie">
-        <div className="flex flex-wrap gap-2">
-          <Chip selected={filters.category === null} onClick={() => onChange('category', null)}>
-            Tout
+    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div role="group" aria-label="Catégorie" className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+        <Chip selected={filters.category === null} onClick={() => onChange('category', null)}>
+          Tout
+        </Chip>
+        {CATEGORIES.map((category) => (
+          <Chip
+            key={category.id}
+            selected={filters.category === category.id}
+            onClick={() => onChange('category', filters.category === category.id ? null : category.id)}
+          >
+            {category.label}
           </Chip>
-          {CATEGORIES.map((category) => (
-            <Chip
-              key={category.id}
-              selected={filters.category === category.id}
-              onClick={() => onChange('category', filters.category === category.id ? null : category.id)}
-            >
-              {category.label}
-            </Chip>
-          ))}
-        </div>
-      </FilterGroup>
+        ))}
+      </div>
 
-      <FilterGroup title="Fabricant">
-        <div className="flex flex-wrap gap-2">
-          {MANUFACTURER_LIST.map((manufacturer) => (
-            <Chip
-              key={manufacturer.id}
-              selected={filters.manufacturer === manufacturer.id}
-              onClick={() =>
-                onChange('manufacturer', filters.manufacturer === manufacturer.id ? null : manufacturer.id)
-              }
-            >
-              {manufacturer.name}
-            </Chip>
-          ))}
-        </div>
-      </FilterGroup>
-
-      <FilterGroup title="Mon emplacement" hint="Dimensions maximales disponibles, en cm.">
-        <div className="grid grid-cols-3 gap-2">
-          {MAX_FIELDS.map((field) => (
-            <MaxDimensionInput
-              key={field.key}
-              label={field.label}
-              placeholder={field.placeholder}
-              value={filters[field.key]}
-              onChange={(value) => onChange(field.key, value)}
-            />
-          ))}
-        </div>
-      </FilterGroup>
-
-      {active > 0 && (
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex min-h-11 items-center gap-2 self-start rounded-full px-1 text-sm font-semibold text-brand hover:text-brand-strong"
-        >
-          <RotateCcw size={16} aria-hidden />
-          Réinitialiser les filtres ({active})
-        </button>
-      )}
-    </div>
-  );
-}
-
-function FilterGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="mb-3 text-sm font-bold">
-        {title}
-        {hint && <span className="mt-0.5 block text-xs font-normal text-muted">{hint}</span>}
-      </legend>
-      {children}
-    </fieldset>
-  );
-}
-
-interface MaxDimensionInputProps {
-  label: string;
-  placeholder: string;
-  value: number | null;
-  onChange: (value: number | null) => void;
-}
-
-function MaxDimensionInput({ label, placeholder, value, onChange }: MaxDimensionInputProps) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-muted">
-        {label} max
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          type="number"
-          inputMode="numeric"
-          min={1}
-          placeholder={placeholder}
-          value={value ?? ''}
-          onChange={(event) => {
-            const next = event.target.valueAsNumber;
-            onChange(Number.isFinite(next) && next > 0 ? next : null);
-          }}
-          className="h-11 w-full rounded-xl border border-line bg-surface pr-9 pl-3 text-sm font-semibold placeholder:font-normal placeholder:text-muted focus:border-brand focus:outline-none"
-        />
-        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">cm</span>
+      <div className="flex items-center gap-1.5 max-sm:[&>label:nth-of-type(2)]:hidden">
+        <label className="sf-card flex min-h-11.5 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3.5 xl:w-48 xl:flex-none">
+          <Search size={17} aria-hidden className="shrink-0" />
+          <input
+            type="search"
+            value={filters.query}
+            onChange={(event) => onChange('query', event.target.value)}
+            placeholder="Canapé, chêne, Nordhem…"
+            aria-label="Rechercher dans le catalogue"
+            className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted"
+          />
+        </label>
+        <label className={SELECT}>
+          <span className="max-sm:sr-only">Fabricant</span>
+          <select
+            aria-label="Fabricant"
+            value={filters.manufacturer ?? ''}
+            onChange={(event) => onChange('manufacturer', event.target.value === '' ? null : (event.target.value as ManufacturerId))}
+            className={SELECT_INPUT}
+          >
+            <option value="">Tous</option>
+            {MANUFACTURER_LIST.map((manufacturer) => (
+              <option key={manufacturer.id} value={manufacturer.id}>
+                {manufacturer.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={SELECT}>
+          <span className="max-sm:sr-only">Trier</span>
+          <select aria-label="Trier les résultats" value={filters.sort} onChange={(event) => onChange('sort', event.target.value as SortKey)} className={SELECT_INPUT}>
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {active > 0 && (
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label={`Réinitialiser les filtres (${active})`}
+            title="Réinitialiser les filtres"
+            className="sf-card grid size-11.5 place-items-center rounded-2xl"
+          >
+            <RotateCcw size={16} aria-hidden />
+          </button>
+        )}
       </div>
     </div>
   );

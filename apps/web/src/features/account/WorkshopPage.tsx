@@ -11,9 +11,9 @@ import { routeAfterSignIn } from './reprise';
 import { useSessionStore } from './sessionStore';
 import { toWorkshopSlug } from './slug';
 
-const FIELD = 'acct-glass acct-rise flex min-h-15 items-center gap-2.5 rounded-full px-2';
+const FIELD = 'sf-glass sf-rise flex min-h-15 items-center gap-2.5 rounded-full px-2';
 const ICON = 'grid size-11 shrink-0 place-items-center rounded-full bg-white/70';
-const INPUT = 'h-11 min-w-0 flex-1 rounded-full bg-transparent pr-3 text-[0.9375rem] font-medium placeholder:font-normal placeholder:text-[var(--acct-muted)]';
+const INPUT = 'h-11 min-w-0 flex-1 rounded-full bg-transparent pr-3 text-[0.9375rem] font-medium placeholder:font-normal placeholder:text-[var(--sf-muted)]';
 
 /** Deuxième étape : l'artisan nomme son atelier (son organisation) et choisit son adresse. */
 export function WorkshopPage() {
@@ -51,15 +51,15 @@ export function WorkshopPage() {
       <StepHeader current={2} total={3} closeTo="/" />
       <form onSubmit={(event) => void submit(event)} className="flex flex-1 flex-col gap-4 pt-2" noValidate>
         <div className="flex flex-col gap-2">
-          <h1 className="acct-title text-[2rem]">
+          <h1 className="sf-title text-[2rem]">
             <span>{T.workshopTitle[0]}</span>
             <span>{T.workshopTitle[1]}</span>
           </h1>
-          <p className="text-sm leading-normal text-[var(--acct-muted)]">{T.workshopIntro}</p>
+          <p className="text-sm leading-normal text-[var(--sf-muted)]">{T.workshopIntro}</p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="acct-org-name" className="pl-1.5 text-[0.8125rem] font-semibold text-[var(--acct-soft)]">
+          <label htmlFor="sf-org-name" className="pl-1.5 text-[0.8125rem] font-semibold text-[var(--sf-soft)]">
             {T.workshopName}
           </label>
           <div className={FIELD} style={{ animationDelay: '0.15s' }}>
@@ -67,7 +67,7 @@ export function WorkshopPage() {
               <Store size={18} />
             </span>
             <input
-              id="acct-org-name"
+              id="sf-org-name"
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
@@ -83,7 +83,7 @@ export function WorkshopPage() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="acct-org-slug" className="pl-1.5 text-[0.8125rem] font-semibold text-[var(--acct-soft)]">
+          <label htmlFor="sf-org-slug" className="pl-1.5 text-[0.8125rem] font-semibold text-[var(--sf-soft)]">
             {T.workshopSlug}
           </label>
           <div className={FIELD} style={{ animationDelay: '0.25s' }}>
@@ -91,34 +91,34 @@ export function WorkshopPage() {
               <Link2 size={18} />
             </span>
             <input
-              id="acct-org-slug"
+              id="sf-org-slug"
               value={slug}
               onChange={(event) => {
                 setSlugEdited(true);
                 setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
               }}
               aria-invalid={error === 'slug_invalid' || error === 'slug_taken'}
-              aria-describedby="acct-org-slug-hint"
+              aria-describedby="sf-org-slug-hint"
               autoCapitalize="none"
               spellCheck={false}
               maxLength={40}
               className={INPUT}
             />
           </div>
-          <p id="acct-org-slug-hint" className="pl-1.5 text-[0.8125rem] text-[var(--acct-muted)]">
+          <p id="sf-org-slug-hint" className="pl-1.5 text-[0.8125rem] text-[var(--sf-muted)]">
             {T.workshopSlugHint}
           </p>
         </div>
 
-        <p role="alert" className="min-h-5 px-1.5 text-sm font-medium text-[var(--acct-signal)]">
+        <p role="alert" className="min-h-5 px-1.5 text-sm font-medium text-[var(--sf-signal)]">
           {error ? accountError(error) : ''}
         </p>
 
-        <div className="acct-glass acct-rise flex items-center gap-3 rounded-3xl px-4 py-3.5" style={{ animationDelay: '0.35s' }}>
-          <span aria-hidden className="acct-glass-dark grid size-10.5 shrink-0 place-items-center rounded-full">
+        <div className="sf-glass sf-rise flex items-center gap-3 rounded-3xl px-4 py-3.5" style={{ animationDelay: '0.35s' }}>
+          <span aria-hidden className="sf-glass-dark grid size-10.5 shrink-0 place-items-center rounded-full">
             <ShieldCheck size={18} />
           </span>
-          <span className="text-[0.8125rem] leading-snug text-[var(--acct-soft)]">{T.workshopPrivacy}</span>
+          <span className="text-[0.8125rem] leading-snug text-[var(--sf-soft)]">{T.workshopPrivacy}</span>
         </div>
 
         <div className="flex-1" />

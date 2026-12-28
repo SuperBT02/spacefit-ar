@@ -17,7 +17,7 @@ import { usePrefsStore } from '@/stores/prefsStore';
 import { useStudioStore } from '../store/studioStore';
 
 const PAPER = '#f2f6f4';
-const INK = '#1d4a3e';
+const INK = '#0e0e0e';
 const ACCENT = '#c8683f';
 const RULER = 24;
 const FACE_SNAP_DISTANCE = 0.015;

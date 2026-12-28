@@ -58,26 +58,26 @@ export function ImportLocalPage() {
       <StepHeader current={3} total={3} closeTo="/atelier/creations" />
       <form onSubmit={(event) => void submit(event)} className="flex flex-1 flex-col gap-4 pt-2">
         <div className="flex flex-col gap-1.5">
-          <h1 className="acct-rise text-lg font-semibold tracking-tight">{creations ? T.repriseTitle(creations.length) : ' '}</h1>
-          <p className="text-[0.8125rem] leading-normal text-[var(--acct-muted)]">{T.repriseIntro}</p>
+          <h1 className="sf-rise text-lg font-semibold tracking-tight">{creations ? T.repriseTitle(creations.length) : ' '}</h1>
+          <p className="text-[0.8125rem] leading-normal text-[var(--sf-muted)]">{T.repriseIntro}</p>
         </div>
 
         <ul className="flex gap-2">
           {shown.map((creation, index) => (
-            <li key={creation.doc.id} className="acct-rise flex min-w-0 flex-1 flex-col gap-2" style={{ animationDelay: `${0.08 * index}s` }}>
-              <div className="acct-glass relative grid h-32 place-items-center overflow-hidden rounded-[1.6rem]">
+            <li key={creation.doc.id} className="sf-rise flex min-w-0 flex-1 flex-col gap-2" style={{ animationDelay: `${0.08 * index}s` }}>
+              <div className="sf-glass relative grid h-32 place-items-center overflow-hidden rounded-[1.6rem]">
                 <CreationThumb blob={creation.thumbnail} className="h-28 w-full object-contain" />
                 {index === SHOWN - 1 && more > 0 ? (
-                  <span className="acct-glass-dark absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-medium">{T.repriseMore(more)}</span>
+                  <span className="sf-glass-dark absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-medium">{T.repriseMore(more)}</span>
                 ) : null}
               </div>
-              <span className="acct-glass truncate rounded-full px-2 py-2.5 text-center text-xs font-medium">{creation.doc.name}</span>
+              <span className="sf-glass truncate rounded-full px-2 py-2.5 text-center text-xs font-medium">{creation.doc.name}</span>
             </li>
           ))}
         </ul>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="acct-rise mb-3 text-lg font-semibold tracking-tight" style={{ animationDelay: '0.3s' }}>
+          <legend className="sf-rise mb-3 text-lg font-semibold tracking-tight" style={{ animationDelay: '0.3s' }}>
             {T.repriseQuestion}
           </legend>
           <div className="flex gap-2">
@@ -86,11 +86,11 @@ export function ImportLocalPage() {
           </div>
         </fieldset>
 
-        <div className="acct-glass acct-rise flex items-center gap-3 rounded-3xl px-3.5 py-3" style={{ animationDelay: '0.6s' }}>
+        <div className="sf-glass sf-rise flex items-center gap-3 rounded-3xl px-3.5 py-3" style={{ animationDelay: '0.6s' }}>
           <span aria-hidden className="grid size-10.5 shrink-0 place-items-center rounded-full bg-white/70">
             <Check size={18} />
           </span>
-          <span className="text-[0.8125rem] leading-snug text-[var(--acct-soft)]">{T.repriseNote}</span>
+          <span className="text-[0.8125rem] leading-snug text-[var(--sf-soft)]">{T.repriseNote}</span>
         </div>
 
         <div className="flex-1" />
@@ -115,18 +115,18 @@ function ModeCard({ icon: Icon, title, hint, selected, onSelect, delay }: ModeCa
   return (
     <label
       className={cn(
-        'acct-rise flex min-w-0 flex-1 cursor-pointer flex-col gap-10 rounded-[1.75rem] p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--acct-ink)]',
-        selected ? 'acct-glass-dark' : 'acct-glass',
+        'sf-rise flex min-w-0 flex-1 cursor-pointer flex-col gap-10 rounded-[1.75rem] p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--sf-ink)]',
+        selected ? 'sf-glass-dark' : 'sf-glass',
       )}
       style={{ animationDelay: `${delay}s` }}
     >
       <input type="radio" name="reprise" checked={selected} onChange={onSelect} className="sr-only" />
-      <span aria-hidden className={cn('grid size-11.5 place-items-center rounded-full text-[var(--acct-ink)]', selected ? 'bg-white' : 'bg-white/70')}>
+      <span aria-hidden className={cn('grid size-11.5 place-items-center rounded-full text-[var(--sf-ink)]', selected ? 'bg-white' : 'bg-white/70')}>
         <Icon size={20} />
       </span>
       <span className="flex flex-col gap-1">
         <span className="text-[0.9375rem] font-semibold leading-tight tracking-tight">{title}</span>
-        <span className={cn('text-xs leading-snug', selected ? 'text-white/75' : 'text-[var(--acct-muted)]')}>{hint}</span>
+        <span className={cn('text-xs leading-snug', selected ? 'text-white/75' : 'text-[var(--sf-muted)]')}>{hint}</span>
       </span>
     </label>
   );

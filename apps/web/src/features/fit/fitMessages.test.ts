@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { computeFitVerdict } from '@spacefit/core/fit';
+import { checkPlacement, computeFitVerdict } from '@spacefit/core/fit';
 import { cm } from '@spacefit/core/units';
-import { describeVerdict } from './fitMessages';
+import { describeVerdict, shortVerdict } from './fitMessages';
 
 const sofa = { width: cm(220), depth: cm(92), height: cm(80) };
 
@@ -28,5 +28,23 @@ describe('verdict « Ça rentre » — textes', () => {
     const summary = describeVerdict(computeFitVerdict(sofa, { width: cm(221), depth: null, height: null }, { width: null, height: null }));
     expect(summary?.headline).toBe('Ça rentre, tout juste');
     expect(summary?.lines.map((line) => line.id)).toEqual(['placement', 'clearance']);
+  });
+});
+
+describe('verdict court des cartes du catalogue', () => {
+  const short = (width: number, depth: number, height: number | null) => {
+    const placement = checkPlacement(sofa, { width: cm(width), depth: cm(depth), height: height === null ? null : cm(height) });
+    return placement ? shortVerdict(placement) : null;
+  };
+
+  it('dit que le meuble rentre, tout juste, ou en le tournant', () => {
+    expect(short(240, 100, 250)).toBe('Ça rentre');
+    expect(short(221, 100, null)).toBe('Tout juste');
+    expect(short(100, 240, null)).toBe('Rentre en le tournant');
+  });
+
+  it('chiffre le premier dépassement', () => {
+    expect(short(200, 100, null)).toBe('Trop large de 20 cm');
+    expect(short(240, 100, 75)).toBe('Trop haut de 5 cm');
   });
 });

@@ -13,10 +13,10 @@ export function PrimaryAction({ children, busy = false, disabled = false }: Prim
       type="submit"
       disabled={disabled || busy}
       aria-busy={busy}
-      className="acct-glass-dark acct-rise relative flex min-h-15 w-full items-center justify-center overflow-hidden rounded-full text-base font-medium transition-opacity disabled:opacity-60"
+      className="sf-glass-dark sf-rise relative flex min-h-15 w-full items-center justify-center overflow-hidden rounded-full text-base font-medium transition-opacity disabled:opacity-60"
       style={{ animationDelay: '0.5s' }}
     >
-      <span aria-hidden className="acct-sheen" />
+      <span aria-hidden className="sf-sheen" />
       {children}
     </button>
   );

@@ -53,12 +53,12 @@ export function NumberField({ label, value, unit, onCommit, min, max, step = 1, 
 
   return (
     <div className={cn('min-w-0', className)}>
-      <label htmlFor={id} className="mb-1 block truncate text-[0.6875rem] font-semibold text-muted">
+      <label htmlFor={id} className="mb-1 block truncate text-[0.6875rem] font-medium text-muted">
         {label}
       </label>
       <div
         className={cn(
-          'flex h-11 items-center gap-1 rounded-xl border border-line bg-surface px-2.5 focus-within:border-brand',
+          'flex h-11.5 items-center gap-1 rounded-2xl border border-white/75 bg-white/60 px-2.5 focus-within:border-ink',
           disabled && 'opacity-50',
         )}
       >
@@ -73,7 +73,7 @@ export function NumberField({ label, value, unit, onCommit, min, max, step = 1, 
           onFocus={(event) => event.currentTarget.select()}
           onBlur={(event) => draft !== null && commit(event.currentTarget.value)}
           onKeyDown={onKeyDown}
-          className="w-full min-w-0 bg-transparent text-sm font-bold text-ink outline-none"
+          className="w-full min-w-0 bg-transparent text-[0.9375rem] font-semibold text-ink outline-none"
         />
         <span className="text-[0.6875rem] text-muted">{unit}</span>
       </div>

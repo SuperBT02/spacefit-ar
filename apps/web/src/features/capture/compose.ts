@@ -69,9 +69,9 @@ export function drawWatermark(context: CanvasRenderingContext2D, width: number, 
   const detail = `${formatDimensions(info.size, info.unit)} · SpaceFit AR`;
   context.save();
   context.textBaseline = 'alphabetic';
-  context.font = `700 ${15 * scale}px "Manrope Variable", system-ui, sans-serif`;
+  context.font = `700 ${15 * scale}px "Host Grotesk Variable", system-ui, sans-serif`;
   const titleWidth = context.measureText(title).width;
-  context.font = `500 ${12 * scale}px "Manrope Variable", system-ui, sans-serif`;
+  context.font = `500 ${12 * scale}px "Host Grotesk Variable", system-ui, sans-serif`;
   const detailWidth = context.measureText(detail).width;
   const boxWidth = Math.max(titleWidth, detailWidth) + padding * 2;
   const boxHeight = 44 * scale + padding;
@@ -83,9 +83,9 @@ export function drawWatermark(context: CanvasRenderingContext2D, width: number, 
   context.fill();
   context.fillStyle = '#ffffff';
   context.textAlign = 'right';
-  context.font = `700 ${15 * scale}px "Manrope Variable", system-ui, sans-serif`;
+  context.font = `700 ${15 * scale}px "Host Grotesk Variable", system-ui, sans-serif`;
   context.fillText(title, x + boxWidth - padding, y + padding + 14 * scale);
-  context.font = `500 ${12 * scale}px "Manrope Variable", system-ui, sans-serif`;
+  context.font = `500 ${12 * scale}px "Host Grotesk Variable", system-ui, sans-serif`;
   context.fillStyle = 'rgb(255 255 255 / 0.85)';
   context.fillText(detail, x + boxWidth - padding, y + padding + 34 * scale);
   context.restore();

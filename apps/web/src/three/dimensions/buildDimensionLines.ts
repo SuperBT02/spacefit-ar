@@ -31,8 +31,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export function buildDimensionLines(bounds: Bounds, options: DimensionLinesOptions = {}): DimensionLines {
   const {
     unit = 'cm',
-    color = '#1d4a3e',
-    labelBackground = '#1d4a3e',
+    color = '#0e0e0e',
+    labelBackground = '#0e0e0e',
     labelColor = '#ffffff',
     labelScreenHeight = 0.036,
     cameraFov = 32,
@@ -101,7 +101,7 @@ function createLabel(text: string, height: number, background: string, color: st
   const fontSize = 44;
   const paddingX = 26;
   const canvasHeight = 76;
-  const font = `600 ${fontSize}px "Manrope Variable", system-ui, sans-serif`;
+  const font = `600 ${fontSize}px "Host Grotesk Variable", system-ui, sans-serif`;
 
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');

@@ -16,7 +16,7 @@ interface CodeFieldProps {
 export function CodeField({ value, onChange, invalid }: CodeFieldProps) {
   const cells = Array.from({ length: LENGTH }, (_, index) => value[index] ?? '');
   return (
-    <div className="relative rounded-[1.25rem] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-[var(--acct-ink)]">
+    <div className="relative rounded-[1.25rem] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-[var(--sf-ink)]">
       <div aria-hidden className="flex justify-between">
         {cells.map((digit, index) => {
           const active = index === Math.min(value.length, LENGTH - 1) && value.length < LENGTH;
@@ -24,19 +24,19 @@ export function CodeField({ value, onChange, invalid }: CodeFieldProps) {
             <span
               key={index}
               className={cn(
-                'acct-rise grid h-16 w-[14.5%] place-items-center rounded-[1.25rem] text-2xl font-semibold',
-                active ? 'acct-glass-dark' : 'acct-glass',
-                invalid && 'outline outline-2 outline-[var(--acct-signal)]',
+                'sf-rise grid h-16 w-[14.5%] place-items-center rounded-[1.25rem] text-2xl font-semibold',
+                active ? 'sf-glass-dark' : 'sf-glass',
+                invalid && 'outline outline-2 outline-[var(--sf-signal)]',
               )}
               style={{ animationDelay: `${0.08 * index}s` }}
             >
-              {active ? <span className="acct-caret h-6.5 w-0.5 bg-white" /> : digit}
+              {active ? <span className="sf-caret h-6.5 w-0.5 bg-white" /> : digit}
             </span>
           );
         })}
       </div>
       <input
-        id="acct-code"
+        id="sf-code"
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, LENGTH))}
         inputMode="numeric"

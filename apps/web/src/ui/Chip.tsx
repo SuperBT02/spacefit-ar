@@ -15,10 +15,10 @@ export function Chip({ selected, onClick, children }: ChipProps) {
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'min-h-10 shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150',
+        'min-h-11.5 shrink-0 rounded-2xl px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150',
         selected
-          ? 'border-ink bg-ink text-white'
-          : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink',
+          ? 'sf-glass-dark'
+          : 'sf-card text-ink hover:bg-white/70',
       )}
     >
       {children}

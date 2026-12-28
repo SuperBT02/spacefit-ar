@@ -19,7 +19,7 @@ const GAP = 24;
 const MARGIN = 56;
 const HEADER = 150;
 const FOOTER = 70;
-const FONT = '"Manrope Variable", system-ui, sans-serif';
+const FONT = '"Host Grotesk Variable", system-ui, sans-serif';
 
 /**
  * Planche multi-angles : quatre rendus de l'objet (Face, 3/4 gauche, 3/4 droit, Profil)
@@ -39,7 +39,7 @@ export async function buildSheet({ doc, name, caption, size, unit, backdrop, bac
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   // En-tête
-  context.fillStyle = '#1d4a3e';
+  context.fillStyle = '#0e0e0e';
   context.beginPath();
   context.roundRect(MARGIN, 44, 64, 64, 18);
   context.fill();

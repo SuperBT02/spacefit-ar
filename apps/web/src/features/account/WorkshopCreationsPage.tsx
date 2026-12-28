@@ -21,10 +21,10 @@ interface Row {
 }
 
 const STATUS: Record<SyncStatus, { label: string; icon: LucideIcon; className: string }> = {
-  synced: { label: T.statusSynced, icon: Check, className: 'text-[var(--acct-ink)]' },
-  pending: { label: T.statusPending, icon: Clock, className: 'text-[var(--acct-soft)]' },
-  conflict: { label: T.statusConflict, icon: TriangleAlert, className: 'text-[var(--acct-signal)]' },
-  device: { label: T.statusDevice, icon: Smartphone, className: 'text-[var(--acct-soft)]' },
+  synced: { label: T.statusSynced, icon: Check, className: 'text-[var(--sf-ink)]' },
+  pending: { label: T.statusPending, icon: Clock, className: 'text-[var(--sf-soft)]' },
+  conflict: { label: T.statusConflict, icon: TriangleAlert, className: 'text-[var(--sf-signal)]' },
+  device: { label: T.statusDevice, icon: Smartphone, className: 'text-[var(--sf-soft)]' },
 };
 
 const FILTERS: ReadonlyArray<{ id: Filter; label: string }> = [
@@ -104,24 +104,24 @@ export function WorkshopCreationsPage() {
       <header className="flex items-center justify-between">
         <svg role="img" aria-label="SpaceFit" width="34" height="34" viewBox="0 0 34 34">
           <path d="M9 3h22v22l-6 6H3V9z" fill="currentColor" />
-          <path d="M12 12h10v10H12z" fill="var(--acct-ground)" />
+          <path d="M12 12h10v10H12z" fill="var(--sf-ground)" />
         </svg>
         <button
           type="button"
           onClick={() => void signOut()}
           aria-label={T.workshopMenu(organization?.name ?? '')}
           title={organization?.name}
-          className="acct-glass-dark grid size-11.5 place-items-center rounded-2xl text-[0.8125rem] font-semibold"
+          className="sf-glass-dark grid size-11.5 place-items-center rounded-2xl text-[0.8125rem] font-semibold"
         >
           {initials}
         </button>
       </header>
 
-      <h1 className="acct-title text-[2.125rem]">
+      <h1 className="sf-title text-[2.125rem]">
         <span>{T.creationsTitle[0]}</span>
         <span>
           {T.creationsTitle[1]}
-          <span aria-hidden className="text-[var(--acct-signal)]">
+          <span aria-hidden className="text-[var(--sf-signal)]">
             *
           </span>
         </span>
@@ -134,7 +134,7 @@ export function WorkshopCreationsPage() {
             type="button"
             aria-pressed={filter === item.id}
             onClick={() => setFilter(item.id)}
-            className={cn('min-h-11.5 shrink-0 rounded-2xl px-4 text-[0.8125rem] font-medium', filter === item.id ? 'acct-glass-dark' : 'acct-glass')}
+            className={cn('min-h-11.5 shrink-0 rounded-2xl px-4 text-[0.8125rem] font-medium', filter === item.id ? 'sf-glass-dark' : 'sf-glass')}
           >
             {item.label}
           </button>
@@ -144,26 +144,26 @@ export function WorkshopCreationsPage() {
       <SyncBanner phase={phase} pendingCount={pendingCount} onRetry={() => orgId && void runSync(orgId)} />
 
       {rows !== null && rows.length === 0 ? (
-        <div className="acct-glass acct-rise flex flex-col gap-1.5 rounded-[1.75rem] p-5">
+        <div className="sf-glass sf-rise flex flex-col gap-1.5 rounded-[1.75rem] p-5">
           <p className="text-lg font-semibold tracking-tight">{T.emptyTitle}</p>
-          <p className="text-sm leading-normal text-[var(--acct-muted)]">{T.emptyDetail}</p>
+          <p className="text-sm leading-normal text-[var(--sf-muted)]">{T.emptyDetail}</p>
         </div>
       ) : null}
-      {rows !== null && rows.length > 0 && visible.length === 0 ? <p className="px-1 text-sm text-[var(--acct-muted)]">{T.emptyFilter}</p> : null}
+      {rows !== null && rows.length > 0 && visible.length === 0 ? <p className="px-1 text-sm text-[var(--sf-muted)]">{T.emptyFilter}</p> : null}
 
       <ul className="grid grid-cols-2 gap-2">
         {visible.map(({ creation, status }, index) => {
           const state = STATUS[status];
           return (
-            <li key={creation.doc.id} className="acct-rise" style={{ animationDelay: `${0.1 + 0.06 * Math.min(index, 8)}s` }}>
+            <li key={creation.doc.id} className="sf-rise" style={{ animationDelay: `${0.1 + 0.06 * Math.min(index, 8)}s` }}>
               <Link
                 to={`/studio?id=${creation.doc.id}`}
                 aria-label={T.openInStudio(creation.doc.name)}
-                className="acct-glass flex h-full flex-col gap-1.5 rounded-[1.75rem] p-3"
+                className="sf-glass flex h-full flex-col gap-1.5 rounded-[1.75rem] p-3"
               >
                 <CreationThumb blob={creation.thumbnail} className="h-24 w-full object-contain" />
                 <span className="text-sm font-semibold leading-tight tracking-tight">{creation.doc.name}</span>
-                <span className="text-xs text-[var(--acct-muted)]">{creation.pieceCount > 0 ? formatDimensions(creation.size, unit) : T.emptyCreation}</span>
+                <span className="text-xs text-[var(--sf-muted)]">{creation.pieceCount > 0 ? formatDimensions(creation.size, unit) : T.emptyCreation}</span>
                 <span className={cn('mt-auto inline-flex items-center gap-1.5 text-[0.6875rem] font-medium', state.className)}>
                   <state.icon size={13} strokeWidth={2.2} aria-hidden />
                   {state.label}
@@ -174,7 +174,7 @@ export function WorkshopCreationsPage() {
         })}
       </ul>
 
-      <nav aria-label="Navigation principale" className="acct-glass fixed inset-x-4 bottom-4 z-10 mx-auto flex h-15.5 max-w-md items-center justify-between rounded-full px-2">
+      <nav aria-label="Navigation principale" className="sf-glass fixed inset-x-4 bottom-4 z-10 mx-auto flex h-15.5 max-w-md items-center justify-between rounded-full px-2">
         <NavIcon to="/atelier/creations" icon={Box} label={T.navCreations} current />
         <NavIcon to="/" icon={LayoutGrid} label={T.navCatalog} />
         <Link to="/studio?nouveau=1" className="inline-flex h-11.5 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8125rem] font-medium">
@@ -198,8 +198,8 @@ function SyncBanner({ phase, pendingCount, onRetry }: SyncBannerProps) {
   if (phase === 'idle') return <p role="status" className="sr-only" />;
   const offline = phase === 'offline';
   return (
-    <div role="status" className="acct-glass acct-rise flex items-center gap-3 rounded-3xl px-3.5 py-3">
-      <span aria-hidden className="acct-glass-dark grid size-10.5 shrink-0 place-items-center rounded-full">
+    <div role="status" className="sf-glass sf-rise flex items-center gap-3 rounded-3xl px-3.5 py-3">
+      <span aria-hidden className="sf-glass-dark grid size-10.5 shrink-0 place-items-center rounded-full">
         {offline ? <WifiOff size={18} /> : phase === 'error' ? <TriangleAlert size={18} /> : <Clock size={18} />}
       </span>
       {phase === 'syncing' ? (
@@ -207,7 +207,7 @@ function SyncBanner({ phase, pendingCount, onRetry }: SyncBannerProps) {
       ) : (
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm font-semibold">{offline ? T.offlineTitle : T.syncErrorTitle}</span>
-          <span className="text-xs text-[var(--acct-muted)]">{offline ? T.offlineDetail(pendingCount) : T.syncErrorDetail}</span>
+          <span className="text-xs text-[var(--sf-muted)]">{offline ? T.offlineDetail(pendingCount) : T.syncErrorDetail}</span>
         </span>
       )}
       {phase === 'error' ? (
@@ -233,7 +233,7 @@ function NavIcon({ to, icon: Icon, label, current = false }: NavIconProps) {
       aria-label={label}
       aria-current={current ? 'page' : undefined}
       title={label}
-      className={cn('grid size-11.5 place-items-center rounded-full', current && 'acct-glass-dark')}
+      className={cn('grid size-11.5 place-items-center rounded-full', current && 'sf-glass-dark')}
     >
       <Icon size={20} aria-hidden />
     </Link>

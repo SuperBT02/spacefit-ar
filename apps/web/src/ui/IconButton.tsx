@@ -17,10 +17,10 @@ export function IconButton({ label, active, className, children, type = 'button'
       title={label}
       {...(active !== undefined && { 'aria-pressed': active })}
       className={cn(
-        'grid size-11 place-items-center rounded-full border transition-colors duration-150',
+        'grid size-11.5 place-items-center rounded-2xl transition-colors duration-150',
         active
-          ? 'border-brand bg-brand text-white'
-          : 'border-line bg-surface/90 text-ink-soft backdrop-blur hover:border-line-strong hover:text-ink',
+          ? 'sf-glass-dark'
+          : 'sf-glass text-ink hover:bg-white/60',
         className,
       )}
       {...props}

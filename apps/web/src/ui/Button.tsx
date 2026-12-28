@@ -6,17 +6,17 @@ type Variant = 'primary' | 'secondary' | 'ghost';
 type Size = 'md' | 'lg';
 
 const BASE =
-  'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 select-none';
+  'inline-flex items-center justify-center gap-2 rounded-full font-medium transition duration-150 disabled:pointer-events-none disabled:opacity-50 select-none';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-strong active:bg-brand-strong shadow-sm',
-  secondary: 'bg-surface text-ink border border-line-strong hover:border-ink/40 hover:bg-sunken/60',
-  ghost: 'text-ink-soft hover:bg-sunken hover:text-ink',
+  primary: 'sf-glass-dark hover:opacity-90 active:opacity-80',
+  secondary: 'sf-glass text-ink hover:bg-white/60',
+  ghost: 'text-ink-soft hover:bg-white/50 hover:text-ink',
 };
 
 const SIZES: Record<Size, string> = {
-  md: 'min-h-11 px-5 text-sm',
-  lg: 'min-h-13 px-6 text-base',
+  md: 'min-h-11.5 px-5 text-sm',
+  lg: 'min-h-15 px-7 text-base',
 };
 
 interface StyleProps {

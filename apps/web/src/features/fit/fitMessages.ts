@@ -112,3 +112,17 @@ export function describeVerdict(verdict: FitVerdict, unit: DisplayUnit = 'cm'): 
     lines,
   };
 }
+
+/**
+ * Verdict en quelques mots, pour l'étiquette d'une carte du catalogue : « Ça rentre »,
+ * « Tout juste », « Rentre en le tournant », « Trop large de 20 cm ».
+ */
+export function shortVerdict(placement: PlacementCheck, unit: DisplayUnit = 'cm'): string {
+  const [axis] = placement.exceeded;
+  if (placement.status === 'no' && axis) {
+    const excess = EXCESS[axis];
+    return `${excess.charAt(0).toUpperCase()}${excess.slice(1)} de ${formatLength(Math.abs(placement.slack[axis] ?? 0), unit)}`;
+  }
+  if (placement.status === 'tight') return 'Tout juste';
+  return placement.rotated ? 'Rentre en le tournant' : HEADLINES.ok;
+}

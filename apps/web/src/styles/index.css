@@ -1,31 +1,32 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/host-grotesk';
+@import './atmosphere.css' layer(components);
 
 @theme {
-  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Host Grotesk Variable', 'Helvetica Neue', Helvetica, Arial, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Neutres chauds — l'interface s'efface derrière les matières des meubles. */
-  --color-canvas: #f6f4ef;
+  /* Neutres froids : gris clair, blanc et noir. L'interface s'efface derrière les meubles. */
+  --color-canvas: #e4e6e9;
   --color-surface: #ffffff;
-  --color-sunken: #efece5;
-  --color-line: #e3dfd6;
-  --color-line-strong: #cfc9bd;
-  --color-ink: #1b1d1c;
-  --color-ink-soft: #4a4e4b;
-  /* Texte secondaire : 5,6:1 sur le fond crème, 5,2:1 sur les zones enfoncées (seuil AA 4,5). */
-  --color-muted: #5f635e;
+  --color-sunken: #d9dce0;
+  --color-line: #d0d3d8;
+  --color-line-strong: #b4b8be;
+  --color-ink: #0e0e0e;
+  --color-ink-soft: #3a3c3f;
+  /* Texte secondaire : 5,3:1 sur le fond gris, 4,8:1 sur les zones enfoncées (seuil AA 4,5). */
+  --color-muted: #5b5e62;
 
-  /* Marque : vert sapin profond + accent terre cuite. */
-  --color-brand: #1d4a3e;
-  --color-brand-strong: #143529;
-  --color-brand-soft: #e2ece7;
-  /* Terre cuite foncée : du texte blanc y atteint 4,9:1. */
-  --color-accent: #b4552d;
-  --color-accent-soft: #f8e9e1;
+  /* Marque : le noir porte les actions principales, un seul accent orange signale. */
+  --color-brand: #0e0e0e;
+  --color-brand-strong: #2c2d30;
+  --color-brand-soft: #eceef0;
+  /* Orange foncé : du texte blanc y atteint 4,9:1, et il atteint 4,6:1 sur fond blanc. */
+  --color-accent: #c7420f;
+  --color-accent-soft: #fbe7dd;
 
-  --radius-card: 1.25rem;
-  --shadow-card: 0 1px 2px rgb(27 29 28 / 0.04), 0 8px 24px -12px rgb(27 29 28 / 0.12);
-  --shadow-float: 0 12px 40px -12px rgb(27 29 28 / 0.28);
+  --radius-card: 1.75rem;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 14px 32px -18px rgb(20 22 28 / 0.32);
+  --shadow-float: 0 18px 44px -16px rgb(20 22 28 / 0.4);
 
   /* Guidage du scan AR : le téléphone balaie le sol de gauche à droite. */
   --animate-scan-sweep: scan-sweep 2.4s ease-in-out infinite;

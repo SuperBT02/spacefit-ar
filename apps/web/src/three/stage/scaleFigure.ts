@@ -79,12 +79,12 @@ export function createScaleFigureTexture(label: string): CanvasTexture {
 
   // Étiquette de taille, au-dessus de la tête.
   const fontSize = 0.1 * PIXELS_PER_METER;
-  context.font = `700 ${fontSize}px "Manrope Variable", system-ui, sans-serif`;
+  context.font = `700 ${fontSize}px "Host Grotesk Variable", system-ui, sans-serif`;
   const textWidth = context.measureText(label).width;
   const padX = fontSize * 0.55;
   const boxHeight = fontSize * 1.55;
   const boxWidth = textWidth + padX * 2;
-  context.fillStyle = '#1d4a3e';
+  context.fillStyle = '#0e0e0e';
   context.beginPath();
   context.roundRect(cx - boxWidth / 2, top - boxHeight - 0.02 * PIXELS_PER_METER, boxWidth, boxHeight, boxHeight / 2);
   context.fill();
