@@ -4,10 +4,12 @@ import {
   createVariantRequestSchema,
   decisionRequestSchema,
   inviteGuestRequestSchema,
+  MAX_GUESTS_PER_PROJECT,
   shareVersionRequestSchema,
   surveyRequestSchema,
   updateProjectRequestSchema,
   type ApiErrorCode,
+  type InviteGuestResponse,
   type ProjectDetail,
 } from '@spacefit/contracts';
 import { computeExactBounds } from '@spacefit/core/csg';
@@ -16,6 +18,7 @@ import { isSceneDocument } from '@spacefit/core/scene/validate';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { fail, readJson, type Env } from './http';
+import type { Mailer, MailOutcome } from './mailer';
 import type { Dimensions, ProjectFailure } from './ports';
 
 const uuid = z.uuid();
@@ -49,7 +52,7 @@ function measure(document: Parameters<typeof computeExactBounds>[0]): Dimensions
  * vérifiée et chaque route relit le projet DANS cette organisation avant d'agir. Côté client
  * final (`/v1/guest`), aucune organisation : la base vérifie l'invitation pour ce projet.
  */
-export function registerProjectRoutes(app: Hono<Env>): void {
+export function registerProjectRoutes(app: Hono<Env>, mail: { mailer: Mailer; webUrl: string | undefined }): void {
   /** Projet de l'organisation active, ou `null` (identifiant invalide compris). */
   async function load(c: Context<Env>): Promise<ProjectDetail | null> {
     const id = uuid.safeParse(c.req.param('projectId'));
@@ -140,8 +143,26 @@ export function registerProjectRoutes(app: Hono<Env>): void {
     if (!project) return missing(c);
     const body = inviteGuestRequestSchema.safeParse(await readJson(c));
     if (!body.success) return fail(c, 400, 'invalid_request', 'Adresse e-mail invalide.');
+    const known = project.guests.some((guest) => guest.email === body.data.email);
+    if (!known && project.guests.length >= MAX_GUESTS_PER_PROJECT) return fail(c, 403, 'limit_reached', 'Nombre maximal d’invités atteint pour ce projet.');
     const result = await c.get('data').projects.inviteGuest(project.id, body.data.email, body.data.name);
-    return result.ok ? c.json(result.value, 201) : refuse(c, result.reason);
+    if (!result.ok) return refuse(c, result.reason);
+    const guest = result.value;
+
+    // L'invitation est enregistrée ; l'e-mail est un service en plus. S'il échoue, l'artisan le voit
+    // et garde le lien à transmettre lui-même. Le lien est construit ici, jamais reçu du navigateur.
+    let invitation: MailOutcome = 'skipped';
+    if (mail.webUrl) {
+      invitation = await mail.mailer.sendInvitation({
+        to: guest.email,
+        guestName: guest.name,
+        workshop: c.get('org').name,
+        projectTitle: project.title,
+        link: `${mail.webUrl.replace(/\/+$/, '')}/#/client/${project.id}?e=${encodeURIComponent(guest.email)}`,
+        idempotencyKey: `invitation/${guest.id}/${guest.expiresAt}`,
+      });
+    }
+    return c.json({ ...guest, invitation } satisfies InviteGuestResponse, 201);
   });
 
   app.delete('/v1/projects/:projectId/guests/:guestId', async (c) => {

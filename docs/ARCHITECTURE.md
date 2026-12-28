@@ -996,7 +996,19 @@ projet. « Voir chez moi » et la fiche de débit réutilisent `/ar?doc=` et `/d
 | API sur Supabase local, y compris en contournant l'API | Vitest | `npm run test:integration` |
 | Navigateur, artisan, client et inconnu | Playwright | `npm run test:e2e` |
 
-**Ce qui reste hors de cette phase.** L'invitation n'est pas envoyée par l'application : l'artisan copie le
-lien ou ouvre son propre courrier (Resend demande un compte). Le code de connexion, lui, part par Supabase
-Auth. La page d'accès ne montre ni le nom de l'atelier ni le meuble avant le code, puisque rien n'est lisible
-sans session. Non vérifié sur un vrai téléphone : l'essai en AR depuis la page du client.
+**Invitation par e-mail.** `apps/api/src/mailer.ts` : un port `Mailer`, sans dépendance ajoutée. Avec
+`RESEND_API_KEY`, `MAIL_FROM` et `WEB_APP_URL`, l'API envoie l'invitation par Resend ; sans eux, rien ne part
+et l'artisan copie le lien ou ouvre son propre courrier. Le lien est construit par l'API, jamais reçu du
+navigateur. La réponse dit ce qu'il est advenu de l'e-mail (`sent`, `skipped`, `failed`) ; un refus du service
+n'annule pas l'invitation. Dix invités au plus par projet. Le code de connexion, lui, part par Supabase Auth.
+
+Deux limites de Resend, relevées dans sa documentation le 28/12/2026 :
+
+- sans domaine vérifié, seul l'expéditeur `onboarding@resend.dev` est accepté, et seulement vers l'adresse
+  du compte Resend. Écrire à un client exige un domaine dont on gère les DNS ;
+- la région d'envoi peut être l'Irlande (`eu-west-1`), mais les données du compte (adresses, journaux)
+  restent aux États-Unis. C'est un écart avec « données en UE » : à trancher avant tout vrai client.
+
+**Ce qui reste hors de cette phase.** La page d'accès ne montre ni le nom de l'atelier ni le meuble avant le
+code, puisque rien n'est lisible sans session. Non vérifié : un envoi réel par Resend (aucun compte créé), et
+l'essai en AR depuis la page du client sur un vrai téléphone.

@@ -13,11 +13,16 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { fail, readJson, type Env } from './http';
 import type { Backend, CreationWrite } from './ports';
+import { noMailer, type Mailer } from './mailer';
 import { registerProjectRoutes } from './projectRoutes';
 
 export interface AppOptions {
   /** Origines autorisées à appeler l'API depuis un navigateur. Aucune par défaut. */
   allowedOrigins: readonly string[];
+  /** Envoi des e-mails. Absent : rien n'est envoyé, l'artisan transmet le lien lui-même. */
+  mailer?: Mailer;
+  /** Adresse publique du front, pour les liens des e-mails. Absente : aucune invitation n'est envoyée. */
+  webUrl?: string;
 }
 
 const encoder = new TextEncoder();
@@ -161,7 +166,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
     );
   });
 
-  registerProjectRoutes(app);
+  registerProjectRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
 
   return app;
 }

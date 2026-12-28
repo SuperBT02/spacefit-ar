@@ -23,12 +23,21 @@ export function GuestsPanel({ orgId, project, run }: PanelProps) {
   const [name, setName] = useState(project.clientName);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+
+  /** Invite (ou réinvite) une adresse et dit ce qu'il est advenu de l'e-mail. */
+  const send = (address: string, guestName: string) =>
+    run(async () => {
+      setNotice('');
+      const { invitation, email: invited } = await inviteGuest(orgId, project.id, { email: address, name: guestName });
+      setNotice(invitation === 'sent' ? T.invitationSent(invited) : invitation === 'failed' ? T.invitationFailed : T.invitationSkipped);
+    });
 
   const invite = async (event: FormEvent) => {
     event.preventDefault();
     if (email.trim() === '') return;
     setBusy(true);
-    if (await run(async () => void (await inviteGuest(orgId, project.id, { email, name })))) setEmail('');
+    if (await send(email, name)) setEmail('');
     setBusy(false);
   };
 
@@ -70,7 +79,7 @@ export function GuestsPanel({ orgId, project, run }: PanelProps) {
                     </button>
                   </>
                 ) : (
-                  <button type="button" onClick={() => void run(async () => void (await inviteGuest(orgId, project.id, { email: guest.email, name: guest.name })))} className={SMALL}>
+                  <button type="button" onClick={() => void send(guest.email, guest.name)} className={SMALL}>
                     {T.renew}
                   </button>
                 )}
@@ -79,6 +88,9 @@ export function GuestsPanel({ orgId, project, run }: PanelProps) {
           );
         })}
       </ul>
+      <p role="status" className="text-[0.8125rem] leading-normal font-medium empty:hidden">
+        {notice}
+      </p>
       <form onSubmit={(event) => void invite(event)} className="flex flex-col gap-2">
         <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} aria-label={T.guestEmail} placeholder={T.guestEmailPlaceholder} autoComplete="off" inputMode="email" required className={TEXT_FIELD} />
         <div className="flex gap-2">

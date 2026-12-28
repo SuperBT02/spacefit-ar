@@ -261,6 +261,8 @@ en déployer une autre.
 - Toute longueur est en mètres dans la base, l'API et les contrats ; l'interface saisit en cm par
   `features/projects/format.ts` (`fromField`, `toField`), qui passe par `core/units`.
 - Aucun prix sur les écrans du client tant que les devis ne sont pas spécifiés.
+- E-mails : uniquement par le port `Mailer` de l'API (`apps/api/src/mailer.ts`). La clé Resend vit dans
+  `apps/api/.dev.vars` (ignoré par git), jamais dans une variable `VITE_`. Sans clé, rien ne part.
 - Le serveur de développement de Rayen tourne souvent déjà : `E2E_WEB_URL=http://localhost:5173 npm run test:e2e`.
 
 ## SaaS : IA et workers

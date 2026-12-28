@@ -5,8 +5,8 @@ import {
   createProjectRequestSchema,
   decisionRequestSchema,
   guestProjectSchema,
-  guestSchema,
   inviteGuestRequestSchema,
+  inviteGuestResponseSchema,
   listProjectsResponseSchema,
   projectDetailSchema,
   versionSchema,
@@ -15,9 +15,9 @@ import {
   type CommentRequest,
   type CreateProjectRequest,
   type DecisionRequest,
-  type Guest,
   type GuestProject,
   type InviteGuestRequest,
+  type InviteGuestResponse,
   type ProjectComment,
   type ProjectDetail,
   type ProjectSummary,
@@ -63,8 +63,8 @@ export function getVersion(orgId: string, projectId: string, versionId: string):
   return request(versionSchema, path(projectId, `/versions/${encodeURIComponent(versionId)}`), { method: 'GET', orgId });
 }
 
-export function inviteGuest(orgId: string, projectId: string, input: InviteGuestRequest): Promise<Guest> {
-  return request(guestSchema, path(projectId, '/guests'), { method: 'POST', orgId, body: inviteGuestRequestSchema.parse(input) });
+export function inviteGuest(orgId: string, projectId: string, input: InviteGuestRequest): Promise<InviteGuestResponse> {
+  return request(inviteGuestResponseSchema, path(projectId, '/guests'), { method: 'POST', orgId, body: inviteGuestRequestSchema.parse(input) });
 }
 
 export async function revokeGuest(orgId: string, projectId: string, guestId: string): Promise<void> {

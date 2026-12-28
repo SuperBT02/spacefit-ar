@@ -2,3 +2,12 @@
 SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_PUBLISHABLE_KEY=
 ALLOWED_ORIGINS=http://localhost:5173
+
+# Adresse du front, pour les liens des e-mails d'invitation.
+WEB_APP_URL=http://localhost:5173
+
+# Envoi des invitations par Resend (facultatif). Sans ces deux lignes, aucun e-mail ne part et
+# l'artisan transmet le lien lui-même. La clé ne va JAMAIS dans le dépôt ni dans une variable VITE_.
+# RESEND_API_KEY=re_...
+# Sans domaine vérifié, Resend n'accepte que cet expéditeur, et seulement vers l'adresse du compte Resend :
+# MAIL_FROM=SpaceFit <onboarding@resend.dev>
