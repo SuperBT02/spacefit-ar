@@ -14,6 +14,7 @@ import { cors } from 'hono/cors';
 import { fail, readJson, type Env } from './http';
 import type { Backend, CreationWrite } from './ports';
 import { noMailer, type Mailer } from './mailer';
+import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
 import { registerProjectRoutes } from './projectRoutes';
 
 export interface AppOptions {
@@ -23,6 +24,8 @@ export interface AppOptions {
   mailer?: Mailer;
   /** Adresse publique du front, pour les liens des e-mails. Absente : aucune invitation n'est envoyée. */
   webUrl?: string;
+  /** Stockage et convertisseur des fichiers importés. Absents : l'import est fermé (503). */
+  assets?: AssetOptions;
 }
 
 const encoder = new TextEncoder();
@@ -88,7 +91,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
 
   /* ── Organisation active ───────────────────────────────────────────────────────────── */
 
-  for (const path of ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*']) app.use(path, requireOrganization);
+  for (const path of ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*']) app.use(path, requireOrganization);
 
   async function requireOrganization(c: Context<Env>, next: () => Promise<void>): Promise<Response | void> {
     const organizations = c.get('organizations');
@@ -167,6 +170,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   });
 
   registerProjectRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
+  registerAssetRoutes(app, backend, options.assets);
 
   return app;
 }

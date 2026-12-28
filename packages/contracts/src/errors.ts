@@ -19,6 +19,12 @@ export const API_ERROR_CODES = [
   'empty_document',
   'superseded',
   'does_not_fit',
+  // Fichiers importés (phase 3)
+  'unsupported_format',
+  'file_too_large',
+  'upload_missing',
+  'quota_reached',
+  'converter_unavailable',
   'internal',
 ] as const;
 

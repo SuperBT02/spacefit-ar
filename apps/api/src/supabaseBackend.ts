@@ -2,6 +2,7 @@ import { creationSchema, creationSummarySchema, orgRoleSchema, type Creation, ty
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData } from './ports';
+import { supabaseAssets, supabaseWorker } from './supabaseAssets';
 import { supabaseProjects } from './supabaseProjects';
 
 export interface SupabaseConfig {
@@ -72,6 +73,8 @@ export function supabaseBackend(config: SupabaseConfig): Backend {
   const anonymous = createClient(config.url, config.publishableKey, options);
 
   return {
+    worker: supabaseWorker(anonymous),
+
     async authenticate(token): Promise<AuthUser | null> {
       const { data, error } = await anonymous.auth.getClaims(token);
       if (error || !data) return null;
@@ -93,6 +96,7 @@ export function supabaseBackend(config: SupabaseConfig): Backend {
 function userData(client: SupabaseClient, user: AuthUser): UserData {
   return {
     projects: supabaseProjects(client),
+    assets: supabaseAssets(client),
 
     async listOrganizations(): Promise<Organization[]> {
       const { data, error } = await client
