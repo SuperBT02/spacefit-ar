@@ -3,7 +3,7 @@
 -- Lancement : `npm run db:test` (Supabase local, pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@atelier-a.test', now()),
@@ -50,7 +50,7 @@ with p as (insert into public.projects (org_id, title) values (pg_temp.ref('org_
 with v as (insert into public.variants (org_id, project_id, label, creation_id)
   values (pg_temp.ref('org_b'), pg_temp.ref('project_b'), 'Noyer', 'c_biblio') returning id)
   insert into ctx select 'variant_b', id from v;
-insert into ctx select 'version_b', (public.share_version(pg_temp.ref('variant_b'), 'Première', 1.8, 0.45, 0.8)).id;
+insert into ctx select 'version_b', (public.share_version(pg_temp.ref('variant_b'), 1, 'Première', 1.8, 0.45, 0.8)).id;
 select public.invite_guest(pg_temp.ref('project_b'), 'client-b@example.test', 'Client B');
 
 /* ── Alice ne voit ni ne touche le projet de B ───────────────────────────────────────── */
@@ -69,7 +69,7 @@ select throws_ok(
   $$insert into public.variants (org_id, project_id, label, creation_id)
     values (pg_temp.ref('org_a'), pg_temp.ref('project_b'), 'Intrus', 'c_biblio')$$,
   '23503', null, 'A ne rattache pas une variante au projet de B');
-select throws_ok($$select public.share_version(pg_temp.ref('variant_b'), '', 1, 1, 1)$$, 'SF404', null, 'A ne fige pas une variante de B');
+select throws_ok($$select public.share_version(pg_temp.ref('variant_b'), 1, '', 1, 1, 1)$$, 'SF404', null, 'A ne fige pas une variante de B');
 select throws_ok($$select public.invite_guest(pg_temp.ref('project_b'), 'espion@example.test', '')$$, 'SF404', null, 'A n''invite personne sur le projet de B');
 select throws_ok($$select public.add_comment(pg_temp.ref('project_b'), null, 'coucou')$$, 'SF404', null, 'A ne commente pas le projet de B');
 select throws_ok($$select public.start_production(pg_temp.ref('project_b'))$$, 'SF404', null, 'A ne lance pas la fabrication de B');
@@ -79,14 +79,15 @@ select throws_ok(
 
 /* ── Versions figées (EF-03) ─────────────────────────────────────────────────────────── */
 
-insert into ctx select 'v1', (public.share_version(pg_temp.ref('variant_a'), 'Première proposition', 2.12, 0.34, 2.36)).id;
+insert into ctx select 'v1', (public.share_version(pg_temp.ref('variant_a'), 1, 'Première proposition', 2.12, 0.34, 2.36)).id;
 select is((select number from public.document_versions where id = pg_temp.ref('v1')), 1, 'la première version porte le numéro 1');
 select is((select status::text from public.projects where id = pg_temp.ref('project_a')), 'shared', 'partager passe le projet en attente du client');
 select matches((select sha256 from public.document_versions where id = pg_temp.ref('v1')), '^[0-9a-f]{64}$', 'la version porte une empreinte SHA-256');
 
 update public.creations set document = '{"secret":"A","v":2}', revision = 2 where id = 'c_biblio';
 select is((select document ->> 'v' from public.document_versions where id = pg_temp.ref('v1')), '1', 'retoucher la création ne change pas la version figée');
-insert into ctx select 'v2', (public.share_version(pg_temp.ref('variant_a'), 'Portes rehaussées', 2.12, 0.34, 2.36)).id;
+select throws_ok($$select public.share_version(pg_temp.ref('variant_a'), 1, '', 2.12, 0.34, 2.36)$$, 'SF005', null, 'des cotes mesurées sur une révision dépassée sont refusées');
+insert into ctx select 'v2', (public.share_version(pg_temp.ref('variant_a'), 2, 'Portes rehaussées', 2.12, 0.34, 2.36)).id;
 select is((select number from public.document_versions where id = pg_temp.ref('v2')), 2, 'toute retouche partagée crée un nouveau numéro');
 select isnt(
   (select sha256 from public.document_versions where id = pg_temp.ref('v1')),
@@ -115,7 +116,7 @@ select throws_ok($$select public.guest_decide(pg_temp.ref('project_b'), pg_temp.
 select throws_ok($$select public.guest_add_comment(pg_temp.ref('project_b'), null, 'coucou')$$, 'SF404', null, 'il ne commente pas chez B');
 select throws_ok($$select public.guest_decide(pg_temp.ref('project_a'), pg_temp.ref('version_b'), 'approved', '')$$, 'SF404', null, 'il n''approuve pas une version d''un autre projet');
 select throws_ok($$select public.guest_decide(pg_temp.ref('project_a'), pg_temp.ref('v1'), 'approved', '')$$, 'SF004', null, 'il n''approuve pas une version remplacée');
-select throws_ok($$select public.share_version(pg_temp.ref('variant_a'), '', 1, 1, 1)$$, 'SF404', null, 'le client ne fige aucune version');
+select throws_ok($$select public.share_version(pg_temp.ref('variant_a'), 1, '', 1, 1, 1)$$, 'SF404', null, 'le client ne fige aucune version');
 
 select public.guest_decide(pg_temp.ref('project_a'), pg_temp.ref('v2'), 'approved', '');
 
@@ -130,7 +131,7 @@ select is((select sha256 from public.approvals), (select sha256 from public.docu
 select throws_ok($$select public.start_production(pg_temp.ref('project_a'))$$, 'SF003', null, 'approuvé mais sans relevé : pas de fabrication');
 select lives_ok($$select public.confirm_survey(pg_temp.ref('project_a'), 2.156, 0.4, 2.418, 0.9, 2.15)$$, 'le relevé se confirme sur la version approuvée');
 select lives_ok($$select public.start_production(pg_temp.ref('project_a'))$$, 'accord et relevé réunis : la fabrication démarre');
-select throws_ok($$select public.share_version(pg_temp.ref('variant_a'), '', 1, 1, 1)$$, 'SF001', null, 'en fabrication, plus de nouvelle version');
+select throws_ok($$select public.share_version(pg_temp.ref('variant_a'), 1, '', 1, 1, 1)$$, 'SF001', null, 'en fabrication, plus de nouvelle version');
 select throws_ok($$update public.projects set title = 'Autre' where id = pg_temp.ref('project_a')$$, 'SF001', null, 'en fabrication, le projet est verrouillé');
 
 /* ── Accès retiré ou expiré : plus aucune donnée (EF-04) ─────────────────────────────── */

@@ -2,6 +2,7 @@ import { creationSchema, creationSummarySchema, orgRoleSchema, type Creation, ty
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData } from './ports';
+import { supabaseProjects } from './supabaseProjects';
 
 export interface SupabaseConfig {
   url: string;
@@ -91,6 +92,8 @@ export function supabaseBackend(config: SupabaseConfig): Backend {
 
 function userData(client: SupabaseClient, user: AuthUser): UserData {
   return {
+    projects: supabaseProjects(client),
+
     async listOrganizations(): Promise<Organization[]> {
       const { data, error } = await client
         .from('memberships')

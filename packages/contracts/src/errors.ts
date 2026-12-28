@@ -12,6 +12,13 @@ export const API_ERROR_CODES = [
   'conflict',
   'slug_taken',
   'limit_reached',
+  // Projets clients (phase 2)
+  'in_production',
+  'not_ready',
+  'creation_missing',
+  'empty_document',
+  'superseded',
+  'does_not_fit',
   'internal',
 ] as const;
 

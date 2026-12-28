@@ -1,5 +1,6 @@
 import type { Creation, CreationSummary, Organization, OrgRole } from '@spacefit/contracts';
 import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData } from '../ports';
+import { memoryProjects, type MemoryProject } from './memoryProjects';
 
 interface StoredOrganization {
   id: string;
@@ -17,9 +18,15 @@ interface StoredOrganization {
 export class MemoryBackend implements Backend {
   readonly users = new Map<string, AuthUser>();
   readonly organizations = new Map<string, StoredOrganization>();
+  readonly projects = new Map<string, MemoryProject>();
   /** Nombre de requêtes arrivées jusqu'à la base pour une organisation interdite. */
   deniedByDatabase = 0;
   private clock = Date.parse('2026-12-24T12:00:00Z');
+
+  /** Avance l'horloge de la base (pour faire expirer une invitation). */
+  advance(milliseconds: number): void {
+    this.clock += milliseconds;
+  }
 
   addUser(token: string, user: AuthUser): void {
     this.users.set(token, user);
@@ -41,6 +48,8 @@ export class MemoryBackend implements Backend {
     const now = (): string => new Date((this.clock += 1000)).toISOString();
 
     return {
+      projects: memoryProjects({ projects: this.projects, memberOrg, now }, user),
+
       listOrganizations: async (): Promise<Organization[]> =>
         [...this.organizations.values()].flatMap((organization) => {
           const role = organization.members.get(user.id);

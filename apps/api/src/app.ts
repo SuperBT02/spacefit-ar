@@ -4,36 +4,20 @@ import {
   MAX_DOCUMENT_BYTES,
   ORG_HEADER,
   putCreationRequestSchema,
-  type ApiError,
-  type ApiErrorCode,
   type CreationConflict,
   type ListCreationsResponse,
   type MeResponse,
-  type Organization,
 } from '@spacefit/contracts';
 import { isSceneDocument } from '@spacefit/core/scene/validate';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
-import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
+import { fail, readJson, type Env } from './http';
+import type { Backend, CreationWrite } from './ports';
+import { registerProjectRoutes } from './projectRoutes';
 
 export interface AppOptions {
   /** Origines autorisées à appeler l'API depuis un navigateur. Aucune par défaut. */
   allowedOrigins: readonly string[];
-}
-
-interface Env {
-  Variables: {
-    user: AuthUser;
-    data: UserData;
-    organizations: Organization[];
-    org: Organization;
-  };
-}
-
-type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 500;
-
-function fail(c: Context, status: ErrorStatus, code: ApiErrorCode, message: string): Response {
-  return c.json({ error: { code, message } } satisfies ApiError, status);
 }
 
 const encoder = new TextEncoder();
@@ -52,7 +36,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
     cors({
       origin: (origin) => (options.allowedOrigins.includes(origin) ? origin : null),
       allowHeaders: ['authorization', 'content-type', ORG_HEADER],
-      allowMethods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       maxAge: 600,
     }),
   );
@@ -99,8 +83,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
 
   /* ── Organisation active ───────────────────────────────────────────────────────────── */
 
-  app.use('/v1/creations/*', requireOrganization);
-  app.use('/v1/creations', requireOrganization);
+  for (const path of ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*']) app.use(path, requireOrganization);
 
   async function requireOrganization(c: Context<Env>, next: () => Promise<void>): Promise<Response | void> {
     const organizations = c.get('organizations');
@@ -178,13 +161,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
     );
   });
 
-  return app;
-}
+  registerProjectRoutes(app);
 
-async function readJson(c: Context): Promise<unknown> {
-  try {
-    return await c.req.json();
-  } catch {
-    return undefined;
-  }
+  return app;
 }

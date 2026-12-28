@@ -213,7 +213,7 @@ begin
 end $$;
 
 /** Fige la création d'une variante en une nouvelle version et la rend visible au client. */
-create function public.share_version(target_variant uuid, version_note text, width public.length_m, depth public.length_m, height public.length_m)
+create function public.share_version(target_variant uuid, expected_revision integer, version_note text, width public.length_m, depth public.length_m, height public.length_m)
 returns public.document_versions language plpgsql security definer set search_path = '' as $$
 declare
   variant public.variants;
@@ -232,6 +232,10 @@ begin
   select * into source from public.creations c where c.org_id = variant.org_id and c.id = variant.creation_id;
   if source.id is null or source.deleted_at is not null then
     raise exception 'creation is missing' using errcode = 'SF002';
+  end if;
+  -- Les cotes passées ont été mesurées sur cette révision : une autre révision les fausserait.
+  if source.revision <> expected_revision then
+    raise exception 'creation changed since it was measured' using errcode = 'SF005';
   end if;
 
   -- Verrou sur le projet : deux partages simultanés ne prennent pas le même numéro.
@@ -575,7 +579,7 @@ create policy approvals_select_member on public.approvals for select to authenti
 create policy site_surveys_select_member on public.site_surveys for select to authenticated using (private.is_org_member(org_id));
 
 revoke all on function
-  public.share_version(uuid, text, public.length_m, public.length_m, public.length_m),
+  public.share_version(uuid, integer, text, public.length_m, public.length_m, public.length_m),
   public.invite_guest(uuid, text, text), public.revoke_guest(uuid), public.add_comment(uuid, uuid, text),
   public.confirm_survey(uuid, public.length_m, public.length_m, public.length_m, public.length_m, public.length_m),
   public.start_production(uuid), public.project_list(uuid), public.project_detail(uuid, uuid),
@@ -584,7 +588,7 @@ revoke all on function
   private.member_project(uuid), private.check_version(uuid, uuid)
   from public, anon;
 grant execute on function
-  public.share_version(uuid, text, public.length_m, public.length_m, public.length_m),
+  public.share_version(uuid, integer, text, public.length_m, public.length_m, public.length_m),
   public.invite_guest(uuid, text, text), public.revoke_guest(uuid), public.add_comment(uuid, uuid, text),
   public.confirm_survey(uuid, public.length_m, public.length_m, public.length_m, public.length_m, public.length_m),
   public.start_production(uuid), public.project_list(uuid), public.project_detail(uuid, uuid),
