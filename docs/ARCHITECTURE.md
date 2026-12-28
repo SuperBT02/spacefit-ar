@@ -1012,3 +1012,124 @@ Deux limites de Resend, relevées dans sa documentation le 28/12/2026 :
 **Ce qui reste hors de cette phase.** La page d'accès ne montre ni le nom de l'atelier ni le meuble avant le
 code, puisque rien n'est lisible sans session. Non vérifié : un envoi réel par Resend (aucun compte créé), et
 l'essai en AR depuis la page du client sur un vrai téléphone.
+
+### 10.11 Phase 3 : ce qui est en place
+
+État au 2026-12-28, sur la branche `claude/project-thread-vbcalj`. Tout tourne en local, avec des
+fichiers fictifs ou publics ; aucun compte ni service n'a été créé pour cette phase.
+
+**Décisions de produit** (validées par Rayen le 28/12/2026) : formats STEP, GLB, OBJ, STL et FBX,
+DWG refusé, DXF reporté en phase 5 ; tolérance de 0,5 mm avec refus au-delà ; 200 Mo par fichier ;
+compte Modal utilisé seulement quand l'API sera en ligne.
+
+**Parcours** (EF-20 à EF-24).
+
+```
+dépôt ─► envoi par lien signé ─► analyse ─► l'artisan confirme cotes et face avant ─► conversion ─► rapport
+                                  (aucune conversion avant la confirmation)            └► refus expliqué, quota rendu
+```
+
+**Base** (`infra/db/supabase/migrations/20261228180000_assets.sql`). Tables `assets`,
+`asset_derivatives`, `jobs`, `usage_entries`, toutes avec `org_id` et la RLS en refus par défaut.
+
+- Un membre lit ces tables et n'y écrit **jamais** directement : `create_asset`, `asset_uploaded`,
+  `confirm_asset` tiennent l'enchaînement. Les clés de stockage sont calculées par la base, sous
+  `org/{org_id}/assets/{asset_id}/` ; celle de l'original est fixée à la création (EF-24).
+- **Résultat d'un job** : `job_report` est la seule écriture faite sans session. Le droit vient du
+  secret à usage unique du job, tiré par la base ; elle n'en garde que l'empreinte, illisible même
+  pour un membre. Un secret faux, celui d'un autre job ou un second envoi n'écrivent rien.
+- Un job a une clé d'idempotence, une échéance (10 min pour l'analyse, 20 min pour la conversion)
+  et, pour une conversion, un quota réservé puis confirmé ou rendu. Refus, panne et échéance
+  dépassée rendent le quota (EF-34). Limite provisoire : 50 conversions par atelier et par mois.
+- Un fichier prêt ne se reconvertit pas : des versions partagées en dépendent.
+- `guest_asset` : le client final lit un fichier seulement s'il est invité au projet **et** si une
+  version partagée de ce projet le contient.
+
+**API** (`apps/api/src/assetRoutes.ts`).
+
+| Route | Rôle |
+| --- | --- |
+| `POST /v1/assets` | Déclare un fichier, rend le lien signé d'envoi. DWG refusé avec son conseil (EF-20) |
+| `POST /v1/assets/:id/uploaded` | Vérifie que l'original est arrivé en entier, lance l'analyse |
+| `POST /v1/assets/:id/confirm` | Échelle et face avant confirmées (EF-21), lance la conversion |
+| `GET /v1/assets`, `GET /v1/assets/:id` | Fichiers de l'atelier, quota du mois |
+| `GET /v1/assets/:id/files/:kind` | Lien signé de 10 min vers l'original ou un modèle |
+| `GET /v1/guest/projects/:id/assets/:assetId/files/:kind` | Modèles convertis, pour le client invité. Jamais l'original |
+| `PUT`, `GET /files/:token` | Sert un fichier sur présentation d'un lien signé, sans session |
+| `POST /jobs/:token/report` | Résultat d'un job : lien signé du job et secret du job |
+
+- **Stockage** (`files.ts`) : bucket privé derrière l'interface `FileStore`. Les liens sont signés
+  par l'API (HMAC-SHA-256), valables pour une clé, une opération et une durée courte. En local, le
+  bucket est le R2 simulé de `wrangler dev`, sans compte.
+- **La tolérance est appliquée par l'API**, quoi qu'annonce le convertisseur ; la taille d'une
+  sortie est celle du stockage ; l'échelle et les cotes confirmées sont calculées par l'API sur
+  les cotes analysées (`core/import`), jamais reprises de la requête.
+- À la mise en partage d'une version, chaque fichier importé du document est confronté à la base
+  (prêt, mêmes cotes, même empreinte) : les cotes d'un nœud `asset` ne se reprennent pas de l'appareil.
+- **Lanceur de job** (`jobs.ts`) : même interface pour le convertisseur local, Modal, et le mode
+  simulé (`JOBS_MODE=mock`, `mockConverter.ts`), qui rend un bloc aux cotes annoncées et sait jouer
+  les refus par le nom du fichier (`vide`, `illisible`, `hors-tolerance`).
+
+**Convertisseur** (`workers/cad`, Python ; détail dans son `README.md`). OpenCASCADE lit les STEP
+(solides exacts, noms des pièces, unité), trimesh les GLB, OBJ et STL. Un fichier = un processus.
+Le convertisseur n'a ni base ni clé de stockage : seulement les liens signés de son job.
+Chaque sortie est **relue et remesurée** ; au-delà de la tolérance, rien n'est envoyé au stockage.
+
+| Règle de 10.8 | État |
+| --- | --- |
+| 1, 2, 4, 5 : cotes exactes, échelle confirmée, recentrage, transformations appliquées | Fait |
+| 3 : face avant proposée par symétrie, toujours montrée | Fait |
+| 6 : allègement gardé par remesure ; source exacte remaillée | Fait |
+| 7 : compression Meshopt en 16 bits | **Pas fait** : les GLB ne sont pas compressés |
+| 8 : IGES en surfaces | Phase 5 |
+| 9 : USDZ validé par OpenUSD | Fait, sans texture (matières neutres) |
+| 10 : fichier vide refusé avant tout calcul | Fait |
+
+**Document v2** (`packages/core/src/scene`). Nouveau nœud `asset` : référence du fichier,
+empreinte SHA-256 du modèle web et cotes mesurées, jamais le contenu. Il compte pour sa boîte
+englobante, ne s'étire pas, ne se coupe pas, ne s'évide pas. `setAssetPartMaterial` choisit une
+matière par pièce ; une pièce sans choix est en gris neutre (EF-23). `migrateDocument` passe un
+document v1 en v2 sans le modifier ; la v1 reste lisible. Un document qui contient un fichier
+importé ne voyage pas dans un lien public (`UnshareableDocumentError`).
+
+**Affichage** (`apps/web/src/three/assets`). Cache borné des modèles (160 Mo, 12 modèles), clé =
+empreinte du modèle web. Les octets reçus sont vérifiés contre l'empreinte avant lecture ; un
+modèle évincé est libéré strictement. `buildSceneObject` rend les pièces à l'échelle 1:1, et la
+boîte englobante tant que le modèle n'est pas là (ou dans la démo, qui n'a pas de source).
+
+**Écrans** (cible saas, `features/assets`) : `/import` et `/import/:assetId`. Un fichier prêt
+devient une création de l'atelier, utilisable comme variante d'un projet et en réalité augmentée.
+
+**Preuves.**
+
+| Niveau | Outil | Commande |
+| --- | --- | --- |
+| Base seule | pgTAP, 43 assertions de plus | `npm run db:test` |
+| API avec base simulée | Vitest, 21 tests | `npm run test` |
+| API sur Supabase local, y compris en contournant l'API | Vitest, 2 parcours | `npm run test:integration` |
+| Cœur : échelle, document v2, migration | Vitest, 23 tests | `npm run test` |
+| Affichage : empreinte, échelle 1:1, libération | Vitest, 8 tests | `npm run test` |
+| Convertisseur, sur fichiers fabriqués | pytest, 18 tests | `npm run worker:cad:test` |
+| Navigateur, convertisseur simulé | Playwright, 2 parcours | `npm run test:e2e` |
+
+**Essai sur fichiers publics** (28/12/2026, convertisseur réel, un processus par fichier) :
+13 STEP de FreeCAD-library (CC-BY 3.0) et 3 GLB de Khronos glTF-Sample-Assets. 16 convertis sur 16,
+écart maximal 0,24 mm (tiroirs, modèle téléphone), 1 à 36 pièces, moins de 3 s par fichier. Deux
+d'entre eux ont aussi fait le parcours complet API, stockage, convertisseur, base. Ces fichiers ne
+sont pas dans le dépôt. **Aucun fichier d'artisan n'a encore été essayé** : le critère de fin de
+phase de 10.6 (« le jeu de fichiers réels passe sous la tolérance ») reste ouvert.
+
+**Écarts et restes.**
+
+- FBX : accepté à l'envoi, mais sa lecture demande Blender, absent du poste. L'analyse échoue
+  proprement et rien n'est débité.
+- Envoi en un seul `PUT` par l'API, pas encore en plusieurs parties directement vers R2 (Uppy) :
+  cela viendra avec le compte Cloudflare. Un Worker en ligne limite la taille d'une requête.
+- Suivi par relecture toutes les deux secondes, pas encore par Realtime.
+- Modal : `workers/cad/modal_app.py` est écrit, jamais déployé. Il faut une API joignable depuis
+  Internet pour que le convertisseur lui rende son résultat.
+- Les noms de pièces viennent du STEP quand il en porte ; sinon « Pièce 1, 2… ». Le haut est
+  supposé : `Z` pour STEP et STL, `Y` pour GLB et OBJ.
+- Pas de suppression d'un fichier importé, ni de fiche de débit pour un meuble importé (l'original
+  reste la référence de fabrication). Le choix de matière se fait par groupe de pièces de même nom.
+- Non vérifié sur un vrai téléphone : l'affichage et l'essai en AR d'un meuble importé.
