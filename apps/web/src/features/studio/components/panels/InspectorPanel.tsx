@@ -220,6 +220,8 @@ function kindLabel(node: SceneNode): string {
       return 'Opération booléenne';
     case 'shell':
       return 'Volume évidé';
+    case 'asset':
+      return 'Fichier importé';
   }
 }
 

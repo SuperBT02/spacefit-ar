@@ -33,10 +33,20 @@ function nodeReferences(node: Record<string, unknown>): string[] | null {
     case 'shell':
       if (typeof node.sourceId !== 'string' || !isNumber(node.wall) || !Array.isArray(node.openFaces)) return null;
       return [node.sourceId];
+    case 'asset': {
+      const size = node.size;
+      if (typeof node.assetId !== 'string' || !UUID.test(node.assetId)) return null;
+      if (typeof node.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(node.sha256)) return null;
+      if (!isRecord(size) || ![size.width, size.depth, size.height].every((value) => isNumber(value) && value > 0)) return null;
+      if (!isRecord(node.partMaterials) || !Object.values(node.partMaterials).every((value) => typeof value === 'string')) return null;
+      return [];
+    }
     default:
       return null;
   }
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Vérifie qu'une valeur inconnue (fichier importé, lien partagé) est un `SceneDocument`
@@ -44,7 +54,7 @@ function nodeReferences(node: Record<string, unknown>): string[] | null {
  * Un document invalide ferait planter le rendu ; on le refuse à l'entrée.
  */
 export function isSceneDocument(value: unknown): value is SceneDocument {
-  if (!isRecord(value) || value.schemaVersion !== 1) return false;
+  if (!isRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2)) return false;
   if (typeof value.id !== 'string' || typeof value.name !== 'string') return false;
   if (!isIdList(value.rootIds) || !isRecord(value.nodes) || !isRecord(value.materials) || !isRecord(value.meta)) return false;
 
@@ -60,13 +70,18 @@ export function isSceneDocument(value: unknown): value is SceneDocument {
     const references = nodeReferences(node);
     if (!references || !references.every((reference) => reference in nodes)) return false;
     if (node.kind === 'primitive' && !((node.materialId as string) in materials)) return false;
+    // Un fichier importé n'existe qu'en v2, et ses matières de pièce doivent exister.
+    if (node.kind === 'asset') {
+      if (value.schemaVersion !== 2) return false;
+      if (!Object.values(node.partMaterials as Record<string, string>).every((materialId) => materialId in materials)) return false;
+    }
   }
   return value.rootIds.every((id) => id in nodes);
 }
 
 /** Nombre de nœuds par type, utile pour résumer un document importé. */
 export function summarizeDocument(doc: SceneDocument): Record<SceneNode['kind'], number> {
-  const summary: Record<SceneNode['kind'], number> = { primitive: 0, group: 0, boolean: 0, shell: 0 };
+  const summary: Record<SceneNode['kind'], number> = { primitive: 0, group: 0, boolean: 0, shell: 0, asset: 0 };
   for (const id of Object.keys(doc.nodes) as NodeId[]) {
     const node = doc.nodes[id];
     if (node) summary[node.kind] += 1;

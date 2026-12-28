@@ -115,7 +115,28 @@ export interface ShellNode extends BaseNode {
   openFaces: BoxFace[];
 }
 
-export type SceneNode = PrimitiveNode | GroupNode | BooleanNode | ShellNode;
+/**
+ * Fichier CAO importé (document v2, EF-23). Le nœud ne porte JAMAIS le contenu du fichier :
+ * seulement sa référence dans l'atelier et l'empreinte du modèle converti. Son origine est le
+ * centre de sa boîte englobante, comme pour une primitive ; `size` vient de la conversion et ne
+ * se modifie pas (les cotes d'un fichier importé se changent dans le logiciel d'origine).
+ */
+export interface AssetNode extends BaseNode {
+  kind: 'asset';
+  /** Identifiant du fichier importé dans l'organisation. */
+  assetId: string;
+  /** Empreinte SHA-256 du modèle web converti : ce qui a été vu et, plus tard, approuvé. */
+  sha256: string;
+  /** Cotes hors-tout mesurées sur le modèle converti. */
+  size: { width: Meters; depth: Meters; height: Meters };
+  /**
+   * Matière CHOISIE par l'artisan pour une pièce (identifiant de pièce du modèle → matière).
+   * Une pièce absente de cette table est rendue en gris neutre : elle n'a pas de matière.
+   */
+  partMaterials: Record<string, MaterialId>;
+}
+
+export type SceneNode = PrimitiveNode | GroupNode | BooleanNode | ShellNode | AssetNode;
 export type NodeKind = SceneNode['kind'];
 
 /* ── Matières ────────────────────────────────────────────────────────────────────────── */
@@ -150,8 +171,15 @@ export interface SceneDocumentMeta {
   updatedAt: number;
 }
 
+/**
+ * Version du schéma. La v2 ajoute le nœud `asset` ; tout document v1 est un document v2 valide
+ * une fois son numéro changé (`migrateDocument`), et la v1 reste lisible.
+ */
+export type SchemaVersion = 1 | 2;
+export const CURRENT_SCHEMA_VERSION = 2;
+
 export interface SceneDocument {
-  schemaVersion: 1;
+  schemaVersion: SchemaVersion;
   id: string;
   name: string;
   rootIds: NodeId[];

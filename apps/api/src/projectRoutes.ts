@@ -14,6 +14,7 @@ import {
 } from '@spacefit/contracts';
 import { computeExactBounds } from '@spacefit/core/csg';
 import { computeFitVerdict } from '@spacefit/core/fit';
+import { getAssetNodes } from '@spacefit/core/scene/queries';
 import { isSceneDocument } from '@spacefit/core/scene/validate';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
@@ -122,6 +123,17 @@ export function registerProjectRoutes(app: Hono<Env>, mail: { mailer: Mailer; we
       const creation = await data.getCreation(c.get('org').id, variant.creationId);
       if (!creation || creation.deletedAt !== null) return refuse(c, 'creation_missing');
       if (!isSceneDocument(creation.document)) return fail(c, 409, 'invalid_document', 'Cette création n’est pas un document SpaceFit valide.');
+      // Un fichier importé est décrit dans le document par l'appareil : on le confronte à la base
+      // avant de figer quoi que ce soit (cotes mesurées par la conversion, empreinte du modèle).
+      for (const node of getAssetNodes(creation.document)) {
+        const stored = await data.assets.get(c.get('org').id, node.assetId);
+        const model = stored?.asset.derivatives.find((derivative) => derivative.kind === 'web');
+        const size = stored?.asset.dimensions;
+        const sameSize = size !== null && size !== undefined && (['width', 'depth', 'height'] as const).every((axis) => Math.abs(size[axis] - node.size[axis]) < 1e-4);
+        if (stored?.asset.status !== 'ready' || model?.sha256 !== node.sha256 || !sameSize) {
+          return fail(c, 409, 'invalid_document', 'Cette création contient un fichier importé qui n’est plus à jour. Rouvrez-la, puis partagez à nouveau.');
+        }
+      }
       const dimensions = measure(creation.document);
       if (!dimensions) return fail(c, 409, 'empty_document', 'Cette création est vide : rien à partager.');
       const result = await data.projects.shareVersion(variant.id, creation.revision, body.data.note, dimensions);

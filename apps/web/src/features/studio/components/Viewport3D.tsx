@@ -18,6 +18,7 @@ import { getParentWorldMatrix, snapToFaces, translateBounds, type Bounds } from 
 import { getRootId, isLocked, type NodeId, type SceneDocument, type Transform } from '@spacefit/core/scene';
 import { degToRad, round } from '@spacefit/core/units';
 import { usePrefsStore } from '@/stores/prefsStore';
+import { useAssetModels } from '@/three/assets/useAssetModels';
 import { buildNodeObject, buildSceneObject } from '@/three/buildSceneObject';
 import { DimensionLines } from '@/three/dimensions/DimensionLines';
 import { boundsRadius, frameBounds } from '@/three/stage/framing';
@@ -78,7 +79,9 @@ function StudioScene() {
   const unit = usePrefsStore((state) => state.unit);
   const invalidate = useThree((state) => state.invalidate);
 
-  const root = useMemo(() => buildSceneObject(doc), [doc]);
+  const models = useAssetModels(doc);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `models` invalide le graphe quand un modèle importé arrive
+  const root = useMemo(() => buildSceneObject(doc), [doc, models]);
   const hasContent = doc.rootIds.length > 0;
   const bounds = useMemo(() => (hasContent ? computeExactBounds(doc) : DEFAULT_BOUNDS), [doc, hasContent]);
   const radius = boundsRadius(bounds);

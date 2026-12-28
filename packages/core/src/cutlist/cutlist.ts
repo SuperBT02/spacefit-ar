@@ -193,6 +193,7 @@ function leadPrimitive(doc: SceneDocument, id: NodeId): PrimitiveNode | null {
     case 'shell':
       return leadPrimitive(doc, node.sourceId);
     case 'group':
+    case 'asset':
       return null;
     default:
       return assertNever(node);
@@ -258,6 +259,9 @@ function collect(doc: SceneDocument, id: NodeId, out: RawPart[]): void {
       if (part) out.push(part);
       return;
     }
+    case 'asset':
+      // Fichier importé : ses pièces ne sont pas reconnues, la fiche de débit vient de l'original.
+      return;
     default:
       assertNever(node);
   }

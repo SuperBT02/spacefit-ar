@@ -2,10 +2,13 @@ import { Group, Mesh, type Object3D } from 'three';
 import { assertNever } from '@spacefit/core/assertNever';
 import { evaluateNode } from '@spacefit/core/csg';
 import { getPrimitiveGeometry } from '@spacefit/core/geometry';
-import { getNode, type MaterialSpec, type NodeId, type SceneDocument, type SceneNode } from '@spacefit/core/scene';
+import { getNode, type AssetNode, type MaterialSpec, type NodeId, type SceneDocument, type SceneNode } from '@spacefit/core/scene';
+import { getAssetModel } from './assets/assetModels';
 import { getMaterial } from './materials/createMaterial';
 
 const FALLBACK_MATERIAL: MaterialSpec = { preset: 'lacquer', color: '#c9c5bd' };
+/** Pièce d'un fichier importé sans matière choisie : gris neutre, jamais une matière « d'origine ». */
+export const NEUTRAL_PART_MATERIAL: MaterialSpec = { preset: 'lacquer', color: '#a3a9b2', roughness: 0.7 };
 
 /**
  * Convertit un `SceneDocument` en graphe Three.js prêt à afficher, exporter ou capturer.
@@ -57,9 +60,42 @@ function createObject(doc: SceneDocument, node: SceneNode): Object3D {
     case 'boolean':
     case 'shell':
       return buildEvaluatedMesh(doc, node);
+    case 'asset':
+      return buildAssetObject(doc, node);
     default:
       return assertNever(node);
   }
+}
+
+/**
+ * Fichier importé. Son modèle vit dans un cache à part (`assets/assetModels`) : s'il est déjà
+ * chargé, chaque pièce reçoit la matière choisie par l'artisan ; sinon on montre sa boîte
+ * englobante, aux cotes exactes, le temps qu'il arrive. Aucune mise à l'échelle n'est appliquée.
+ */
+function buildAssetObject(doc: SceneDocument, node: AssetNode): Object3D {
+  const model = getAssetModel(node.sha256);
+  if (!model) {
+    const placeholder = new Mesh(getPrimitiveGeometry({ type: 'box', ...node.size }), getMaterial(NEUTRAL_PART_MATERIAL));
+    placeholder.castShadow = true;
+    placeholder.receiveShadow = true;
+    placeholder.userData.assetPending = true;
+    return placeholder;
+  }
+  const group = new Group();
+  const parts = new Group();
+  // Le modèle est posé à y = 0 ; l'origine du nœud est le centre de sa boîte, comme une primitive.
+  parts.position.y = -node.size.height / 2;
+  for (const part of model.parts) {
+    const materialId = node.partMaterials[part.id];
+    const mesh = new Mesh(part.geometry, getMaterial((materialId && doc.materials[materialId]) || NEUTRAL_PART_MATERIAL));
+    mesh.name = part.id;
+    mesh.userData.partId = part.id;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parts.add(mesh);
+  }
+  group.add(parts);
+  return group;
 }
 
 function groupOf(doc: SceneDocument, ids: readonly NodeId[]): Group {

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type Object3D } from 'three';
 import { computeExactBounds } from '@spacefit/core/csg';
 import type { SceneDocument } from '@spacefit/core/scene';
+import { ensureAssetModels } from '@/three/assets/useAssetModels';
 import { buildSceneObject } from '@/three/buildSceneObject';
 
 export type ModelFormat = 'usdz' | 'glb';
@@ -58,6 +59,8 @@ function buildExportObject(doc: SceneDocument): Group {
 
 /** Exporte un document en `.usdz` (AR Quick Look sur iPhone) ou `.glb` (Android, 3D générique). */
 export async function exportModel(doc: SceneDocument, format: ModelFormat): Promise<Blob> {
+  // Un fichier importé part avec son vrai modèle et les matières choisies, pas sa boîte englobante.
+  await ensureAssetModels(doc);
   const object = buildExportObject(doc);
   if (format === 'usdz') {
     const { USDZExporter } = await import('three/addons/exporters/USDZExporter.js');

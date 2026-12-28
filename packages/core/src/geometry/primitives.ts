@@ -144,7 +144,7 @@ function longestAxis(shape: PrimitiveShape): Axis {
  * à sa normale dominante, en coordonnées métriques. Le fil du bois (axe U de la texture)
  * suit la plus grande dimension de la pièce.
  */
-function applyWorldScaleUV(geometry: BufferGeometry, grainAxis: Axis): void {
+export function applyWorldScaleUV(geometry: BufferGeometry, grainAxis: 0 | 1 | 2): void {
   const position = geometry.getAttribute('position');
   const uv = new Float32Array(position.count * 2);
   const a = new Vector3();

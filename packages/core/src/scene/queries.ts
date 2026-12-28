@@ -5,6 +5,7 @@ import type { NodeId, SceneDocument, SceneNode } from './types';
 export function getChildIds(node: SceneNode): readonly NodeId[] {
   switch (node.kind) {
     case 'primitive':
+    case 'asset':
       return [];
     case 'group':
       return node.childIds;
@@ -30,6 +31,13 @@ export function* walk(doc: SceneDocument, from: readonly NodeId[] = doc.rootIds)
     yield node;
     yield* walk(doc, getChildIds(node));
   }
+}
+
+/** Fichiers importés présents dans le document (nœuds `asset`). */
+export function getAssetNodes(doc: SceneDocument): Extract<SceneNode, { kind: 'asset' }>[] {
+  const found: Extract<SceneNode, { kind: 'asset' }>[] = [];
+  for (const node of walk(doc)) if (node.kind === 'asset') found.push(node);
+  return found;
 }
 
 export function countPrimitives(doc: SceneDocument): number {
