@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Minus, PencilRuler, PersonStanding, Plus, Ruler, Scan, ScanLine, Scissors, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Check, Minus, PencilRuler, PersonStanding, Plus, Ruler, Scan, ScanLine, Scissors, SlidersHorizontal } from 'lucide-react';
 import { produce } from 'immer';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -20,6 +20,9 @@ import { getThumbnail } from '@/three/thumbnails';
 import { Button, ButtonLink, IconButton, NumberField } from '@/ui';
 import { defaultValues, findModel, normalizeValues, PARAMETRIC_MODELS, readConfiguration, writeConfiguration } from './models';
 import type { CountParam, LengthParam, ParametricModel, ParamValues, ToggleParam } from './types';
+
+/** Où retrouver une création enregistrée : l'atelier (cible saas, synchronisé) ou l'appareil (démo). */
+const CREATIONS_PATH = import.meta.env.VITE_TARGET === 'saas' ? '/atelier/creations' : '/creations';
 
 /** Jeu laissé de chaque côté quand on ajuste le meuble à l'emplacement (cm au total). */
 const FIT_CLEARANCE = 2;
@@ -44,6 +47,8 @@ function Configurator({ model }: { model: ParametricModel }) {
   const [context, setContext] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
   const [saving, setSaving] = useState(false);
+  // Résultat du dernier enregistrement, valable pour le réglage enregistré seulement.
+  const [lastSave, setLastSave] = useState<{ query: string; state: 'done' | 'failed' } | null>(null);
   const { values, finish } = config;
 
   const update = (patch: Readonly<Record<string, number>>) => setConfig((current) => ({ ...current, values: normalizeValues(model, { ...current.values, ...patch }) }));
@@ -84,26 +89,46 @@ function Configurator({ model }: { model: ParametricModel }) {
     update(patch);
   };
 
+  /** Enregistre le meuble réglé comme une création de l'appareil ; rend son identifiant. */
+  const saveAsCreation = async (): Promise<string> => {
+    const now = Date.now();
+    const source = model.build(values, finish.materials);
+    const copy: SceneDocument = {
+      ...source,
+      id: createDocumentId(),
+      // Les cotes dans le nom : deux réglages du même modèle restent reconnaissables dans une liste.
+      name: `${model.name} sur-mesure ${formatDimensions(size, unit)}`,
+      meta: { source: 'studio', createdAt: now, updatedAt: now },
+    };
+    // Comme pour un meuble du catalogue : le pivot de chaque calque revient en son centre.
+    const creation = produce(copy, (draft) => centerGroupPivots()(draft as SceneDocument));
+    const thumbnail = await import('@/three/thumbnails').then(({ renderDocumentImage }) => renderDocumentImage(creation)).catch(() => null);
+    await saveCreation({ doc: creation, size, pieceCount: countPrimitives(creation), thumbnail, updatedAt: now });
+    return creation.id;
+  };
+
+  const saved = lastSave?.query === query ? lastSave.state : null;
+
   const openInStudio = async () => {
     setSaving(true);
     try {
-      const now = Date.now();
-      const source = model.build(values, finish.materials);
-      const copy: SceneDocument = {
-        ...source,
-        id: createDocumentId(),
-        name: `${model.name} sur-mesure`,
-        meta: { source: 'studio', createdAt: now, updatedAt: now },
-      };
-      // Comme pour un meuble du catalogue : le pivot de chaque calque revient en son centre.
-      const creation = produce(copy, (draft) => centerGroupPivots()(draft as SceneDocument));
-      const thumbnail = await import('@/three/thumbnails').then(({ renderDocumentImage }) => renderDocumentImage(creation)).catch(() => null);
-      await saveCreation({ doc: creation, size, pieceCount: countPrimitives(creation), thumbnail, updatedAt: now });
-      navigate(`/studio?id=${creation.id}`);
+      navigate(`/studio?id=${await saveAsCreation()}`);
     } catch (error) {
       console.error('Enregistrement du modèle impossible :', error);
       setSaving(false);
     }
+  };
+
+  const saveOnly = async () => {
+    setSaving(true);
+    try {
+      await saveAsCreation();
+      setLastSave({ query, state: 'done' });
+    } catch (error) {
+      console.error('Enregistrement du modèle impossible :', error);
+      setLastSave({ query, state: 'failed' });
+    }
+    setSaving(false);
   };
 
   return (
@@ -176,6 +201,22 @@ function Configurator({ model }: { model: ParametricModel }) {
               <ScanLine size={20} aria-hidden />
               Tester dans ma pièce (AR)
             </ButtonLink>
+            <Button variant="secondary" size="lg" block disabled={saving} onClick={saveOnly}>
+              <BookmarkPlus size={18} aria-hidden />
+              Enregistrer dans mes créations
+            </Button>
+            <p role="status" className="text-sm font-medium empty:hidden">
+              {saved === 'done' ? (
+                <>
+                  Enregistrée dans vos créations.{' '}
+                  <Link to={CREATIONS_PATH} className="underline underline-offset-4">
+                    Voir mes créations
+                  </Link>
+                </>
+              ) : saved === 'failed' ? (
+                'L’enregistrement a échoué. Réessayez.'
+              ) : null}
+            </p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button variant="secondary" size="lg" block disabled={saving} onClick={openInStudio}>
                 <PencilRuler size={18} aria-hidden />
