@@ -67,6 +67,7 @@ export const ACCOUNT_TEXT = {
   emptyFilter: 'Aucune création dans cette catégorie.',
   create: 'Créer',
   navCreations: 'Créations',
+  navProjects: 'Projets',
   navStudio: 'Studio',
   navTry: 'Essayer chez soi',
   navCatalog: 'Catalogue',

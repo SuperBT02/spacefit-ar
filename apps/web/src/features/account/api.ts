@@ -26,7 +26,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-interface RequestInit {
+export interface RequestInit {
   method: string;
   body?: unknown;
   /** Atelier actif : désigne l'une des adhésions de l'utilisateur, que l'API vérifie en base. */
@@ -40,7 +40,7 @@ interface Raw {
   payload: unknown;
 }
 
-async function send(path: string, init: RequestInit): Promise<Raw> {
+export async function send(path: string, init: RequestInit): Promise<Raw> {
   const env = readAccountEnv();
   const session = (await getSupabase()?.auth.getSession())?.data.session;
   if (!env || !session) throw new ApiRequestError('unauthenticated');
@@ -67,13 +67,13 @@ async function send(path: string, init: RequestInit): Promise<Raw> {
   return { status: response.status, payload };
 }
 
-function parse<T>(schema: z.ZodType<T>, payload: unknown): T {
+export function parse<T>(schema: z.ZodType<T>, payload: unknown): T {
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new ApiRequestError('internal');
   return parsed.data;
 }
 
-async function request<T>(schema: z.ZodType<T>, path: string, init: RequestInit): Promise<T> {
+export async function request<T>(schema: z.ZodType<T>, path: string, init: RequestInit): Promise<T> {
   return parse(schema, (await send(path, init)).payload);
 }
 

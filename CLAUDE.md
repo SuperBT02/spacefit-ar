@@ -100,6 +100,7 @@ Dans `apps/web/src` :
 app        shell, routes, layout, providers
 three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
 features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
+           account | projects | client (cible saas seulement)
 stores     stores zustand transverses (creations, gallery, prefs)
 lib        persistance IndexedDB, utilitaires navigateur
 ui         design system (Button, Sheet, NumberInputCm…)
@@ -247,6 +248,20 @@ en déployer une autre.
 - Une `DocumentVersion` est immuable ; une approbation vise une version précise.
 - Pas de données de vrais clients avant les formalités INPDP (Tunisie), ni de clients UE avant
   la conformité RGPD. En développement : données fictives uniquement.
+
+## Projets clients (phase SaaS 2) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.10.
+
+- **Le client final n'a aucune politique RLS sur les tables.** Il passe uniquement par les fonctions
+  `guest_*` de la base, qui vérifient son invitation pour un projet. Ne jamais lui ouvrir une table.
+- Version, invitation, commentaire, relevé et fabrication s'écrivent par des fonctions de la base, pas par
+  un `insert` direct : c'est elles qui tiennent l'enchaînement (EF-03, EF-06).
+- Les cotes d'une version sont mesurées par l'API sur le document lu en base, jamais reprises de la requête.
+- Toute longueur est en mètres dans la base, l'API et les contrats ; l'interface saisit en cm par
+  `features/projects/format.ts` (`fromField`, `toField`), qui passe par `core/units`.
+- Aucun prix sur les écrans du client tant que les devis ne sont pas spécifiés.
+- Le serveur de développement de Rayen tourne souvent déjà : `E2E_WEB_URL=http://localhost:5173 npm run test:e2e`.
 
 ## SaaS : IA et workers
 

@@ -40,6 +40,12 @@ function accountRoutes(): ReactElement {
     import('@/features/account/WorkshopCreationsPage').then((module) => ({ default: module.WorkshopCreationsPage })),
   );
   const WorkshopPage = lazy(() => import('@/features/account/WorkshopPage').then((module) => ({ default: module.WorkshopPage })));
+  // Projets clients (phase 2) : côté atelier, puis la page que le client ouvre depuis son lien.
+  const ProjectsPage = lazy(() => import('@/features/projects/ProjectsPage').then((module) => ({ default: module.ProjectsPage })));
+  const NewProjectPage = lazy(() => import('@/features/projects/NewProjectPage').then((module) => ({ default: module.NewProjectPage })));
+  const ProjectPage = lazy(() => import('@/features/projects/ProjectPage').then((module) => ({ default: module.ProjectPage })));
+  const SurveyPage = lazy(() => import('@/features/projects/SurveyPage').then((module) => ({ default: module.SurveyPage })));
+  const ClientProjectPage = lazy(() => import('@/features/client/ClientProjectPage').then((module) => ({ default: module.ClientProjectPage })));
   return (
     <Route
       element={
@@ -52,6 +58,11 @@ function accountRoutes(): ReactElement {
       <Route path="atelier" element={<WorkshopPage />} />
       <Route path="reprise" element={<ImportLocalPage />} />
       <Route path="atelier/creations" element={<WorkshopCreationsPage />} />
+      <Route path="projets" element={<ProjectsPage />} />
+      <Route path="projets/nouveau" element={<NewProjectPage />} />
+      <Route path="projets/:projectId" element={<ProjectPage />} />
+      <Route path="projets/:projectId/releve" element={<SurveyPage />} />
+      <Route path="client/:projectId" element={<ClientProjectPage />} />
     </Route>
   );
 }

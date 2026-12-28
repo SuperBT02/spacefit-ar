@@ -936,3 +936,67 @@ la première fonction qui le demande (Turnstile et Sentry avant toute mise en li
 **Reste avant un environnement de test en ligne** : synchronisation déclenchée depuis le Studio, envoi après
 coup d'une création gardée sur l'appareil, essai sur téléphones réels (fluidité du flou), invitations
 d'équipe, création des comptes Supabase et Cloudflare par Rayen.
+
+### 10.10 Phase 2 : ce qui est en place
+
+État au 2026-12-28, sur la branche `claude/project-thread-nur6cd`. Tout tourne en local, avec des ateliers
+et des clients fictifs ; aucun compte ni service n'a été créé.
+
+**Décisions de produit** (validées par Rayen le 28/12/2026) : le client final entre par un lien et un code
+reçu par e-mail, sans compte ni mot de passe, pour un seul projet et pendant 30 jours ; son approbation est
+une preuve horodatée, pas une signature électronique. Aucun prix n'est montré au client : les devis ne sont
+pas spécifiés.
+
+**Base** (`infra/db/supabase/migrations/20261228120000_projects.sql`). Tables `projects`, `variants`,
+`document_versions`, `project_guests`, `comments`, `approvals`, `site_surveys`, toutes avec `org_id` et la
+RLS en refus par défaut.
+
+- Un membre lit les tables de son organisation et n'écrit directement que le projet et ses variantes.
+  Version, invitation, commentaire, relevé et fabrication passent par une fonction qui vérifie l'enchaînement.
+- **Le client final n'a aucune politique sur les tables.** Il ne lit et n'écrit que par `guest_project`,
+  `guest_add_comment` et `guest_decide`, qui vérifient son invitation : adresse confirmée lue dans
+  `auth.users`, non expirée, non retirée, pour ce projet. Sans invitation valide, la réponse est vide.
+- Une variante désigne une création de l'atelier. `share_version` en copie le document dans une version
+  numérotée, avec son empreinte SHA-256 et ses cotes ; la version ne change plus (déclencheur), et une
+  retouche de la création n'y touche pas. Partager une nouvelle version remet le projet en attente du client.
+- `start_production` exige une version approuvée et un relevé de cette même version. Le statut du projet
+  ne s'écrit pas directement, et un projet en fabrication est verrouillé.
+
+**API** (`apps/api/src/projectRoutes.ts`).
+
+| Route | Rôle |
+| --- | --- |
+| `GET`, `POST /v1/projects` ; `GET`, `PATCH /v1/projects/:id` | Projets de l'atelier, emplacement et porte (EF-01) |
+| `POST /v1/projects/:id/variants` | Variante sur une création de l'atelier (EF-02) |
+| `POST /v1/projects/:id/variants/:variantId/versions` | Fige et partage une version (EF-03) |
+| `GET /v1/projects/:id/versions/:versionId` | Une version avec son document (fiche de débit, EF-07) |
+| `POST`, `DELETE /v1/projects/:id/guests…` | Invite un client, retire son accès (EF-04) |
+| `POST /v1/projects/:id/comments` | Message de l'atelier (EF-05) |
+| `POST /v1/projects/:id/survey` | Relevé sur place (EF-06) |
+| `POST /v1/projects/:id/production` | Passage en fabrication (EF-06) |
+| `GET /v1/guest/projects/:id`, `POST …/comments`, `POST …/decision` | Ce que voit et décide le client (EF-04, EF-05) |
+
+- Les cotes d'une version sont **mesurées par l'API** sur le document lu en base (`computeExactBounds`),
+  jamais reprises de la requête. La base refuse le gel si la création a changé depuis la mesure.
+- Le relevé est refusé si le meuble approuvé ne tient plus dans les cotes réelles (`core/fit`) : il faut une
+  nouvelle version, que le client valide à son tour.
+- Projet inconnu, lien expiré, accès retiré, autre adresse : même réponse 404, sans donnée.
+
+**Écrans** (cible saas seulement). `features/projects` pour l'atelier : `/projets`, `/projets/nouveau`,
+`/projets/:id`, `/projets/:id/releve`. `features/client` pour le client : `/client/:id`. Le verdict à trois
+états (EF-11) est calculé par `features/projects/verdict.ts` sur les cotes de la version et l'emplacement du
+projet. « Voir chez moi » et la fiche de débit réutilisent `/ar?doc=` et `/debit?doc=`.
+
+**Preuves.**
+
+| Niveau | Outil | Commande |
+| --- | --- | --- |
+| Base seule | pgTAP, 43 assertions de plus | `npm run db:test` |
+| API avec base simulée | Vitest, même parcours que ci-dessous | `npm run test` |
+| API sur Supabase local, y compris en contournant l'API | Vitest | `npm run test:integration` |
+| Navigateur, artisan, client et inconnu | Playwright | `npm run test:e2e` |
+
+**Ce qui reste hors de cette phase.** L'invitation n'est pas envoyée par l'application : l'artisan copie le
+lien ou ouvre son propre courrier (Resend demande un compte). Le code de connexion, lui, part par Supabase
+Auth. La page d'accès ne montre ni le nom de l'atelier ni le meuble avant le code, puisque rien n'est lisible
+sans session. Non vérifié sur un vrai téléphone : l'essai en AR depuis la page du client.
