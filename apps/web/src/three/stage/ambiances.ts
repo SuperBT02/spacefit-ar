@@ -29,7 +29,7 @@ export const AMBIANCES: Record<AmbianceId, Ambiance> = {
     fill: { color: '#dfe9ff', intensity: 0.55 },
     sky: { color: '#ffffff', ground: '#d8d2c6', intensity: 0.5 },
     environment: 0.85,
-    backdrop: ['#ffffff', '#efece5'],
+    backdrop: ['#f6f7f8', '#dfe2e6'],
     shadowOpacity: 0.2,
   },
   day: {

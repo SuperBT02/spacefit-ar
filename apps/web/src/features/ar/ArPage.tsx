@@ -220,7 +220,7 @@ export function ArPage() {
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
             <VideoOff size={26} aria-hidden />
           </span>
-          <h1 className="mt-5 text-2xl font-extrabold tracking-tight">
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight">
             {problem === 'creation' ? 'Création introuvable sur cet appareil' : 'Lien de partage illisible'}
           </h1>
           <p className="mt-2 text-sm text-ink-soft text-pretty">
@@ -229,10 +229,10 @@ export function ArPage() {
               : 'Le lien est incomplet : il a sans doute été coupé en le copiant. Demandez à nouveau le lien ou le QR code de la création.'}
           </p>
           <div className="mt-6 flex flex-col gap-2.5">
-            <button type="button" onClick={() => navigate('/creations')} className="min-h-12 rounded-full bg-brand px-5 text-sm font-bold text-white">
+            <button type="button" onClick={() => navigate('/creations')} className="min-h-12 rounded-full bg-brand px-5 text-sm font-semibold text-white">
               Ouvrir mes créations
             </button>
-            <button type="button" onClick={() => navigate('/')} className="min-h-12 rounded-full border border-line-strong bg-surface px-5 text-sm font-bold">
+            <button type="button" onClick={() => navigate('/')} className="min-h-12 rounded-full border border-line-strong bg-surface px-5 text-sm font-semibold">
               Essayer un meuble du catalogue
             </button>
           </div>
@@ -325,7 +325,7 @@ function IntroCard({ name, capabilities, xrError, quickLookBusy, onQuickLook, on
         <span className="grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
           <ScanLine size={24} aria-hidden />
         </span>
-        <h1 id="ar-intro-title" className="mt-4 text-2xl font-extrabold tracking-tight text-balance">
+        <h1 id="ar-intro-title" className="mt-4 text-2xl font-semibold tracking-tight text-balance">
           Essayer « {name} » dans votre pièce
         </h1>
         <p className="mt-2 text-sm text-ink-soft text-pretty">
@@ -414,11 +414,11 @@ function Diagnostic({ capabilities }: { capabilities: ArCapabilities }) {
   ];
   return (
     <details className="mt-3 rounded-2xl bg-sunken/70 px-3.5 py-2.5 text-xs">
-      <summary className="cursor-pointer font-bold text-ink-soft">Ce que votre appareil permet</summary>
+      <summary className="cursor-pointer font-semibold text-ink-soft">Ce que votre appareil permet</summary>
       <ul className="mt-2 flex flex-col gap-1.5">
         {rows.map((row) => (
           <li key={row.label} className="flex gap-2">
-            <span className={cn('font-extrabold', row.ok ? 'text-brand' : 'text-accent')} aria-hidden>
+            <span className={cn('font-semibold', row.ok ? 'text-brand' : 'text-accent')} aria-hidden>
               {row.ok ? '✓' : '✕'}
             </span>
             <span>
@@ -449,7 +449,7 @@ function TrialOptions({ webxr }: { webxr: boolean }) {
       {options.map((option) => (
         <li key={option.id} className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p id={`ar-option-${option.id}`} className="text-sm font-bold">
+            <p id={`ar-option-${option.id}`} className="text-sm font-semibold">
               {option.label}
             </p>
             <p className="text-xs text-muted">{option.hint}</p>
@@ -476,7 +476,7 @@ function StartButton({ primary, icon, onClick, children }: { primary?: boolean; 
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-13 items-center justify-center gap-2 rounded-full px-5 text-base font-bold',
+        'inline-flex min-h-13 items-center justify-center gap-2 rounded-full px-5 text-base font-semibold',
         primary ? 'bg-brand text-white hover:bg-brand-strong' : 'border border-line-strong bg-surface hover:bg-sunken/60',
       )}
     >
@@ -494,7 +494,7 @@ function Notice({ icon, title, children }: { icon: React.ReactNode; title: strin
       <div className="flex items-start gap-3">
         <span className="mt-0.5 text-brand">{icon}</span>
         <div>
-          <p className="text-sm font-extrabold">{title}</p>
+          <p className="text-sm font-semibold">{title}</p>
           <p className="mt-0.5 text-xs text-ink-soft">{children}</p>
         </div>
       </div>
@@ -509,7 +509,7 @@ function CameraFailure({ status, secure, onRetry }: { status: CameraStatus; secu
       <div className="flex items-start gap-3">
         <span className="mt-0.5 text-accent">{denied ? <ShieldAlert size={22} aria-hidden /> : <VideoOff size={22} aria-hidden />}</span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-extrabold">{denied ? 'Accès à la caméra refusé' : 'Caméra indisponible'}</p>
+          <p className="text-sm font-semibold">{denied ? 'Accès à la caméra refusé' : 'Caméra indisponible'}</p>
           <p className="mt-0.5 text-xs text-ink-soft">
             {denied
               ? 'Autorisez la caméra pour ce site dans les réglages du navigateur (icône à gauche de l’adresse), puis réessayez.'
@@ -518,7 +518,7 @@ function CameraFailure({ status, secure, onRetry }: { status: CameraStatus; secu
                 : 'La caméra n’est accessible qu’en HTTPS. Ouvrez le site avec une adresse en https://.'}
             {' '}L’aperçu sans caméra reste utilisable.
           </p>
-          <button type="button" onClick={onRetry} className="mt-2 min-h-10 rounded-full bg-brand px-4 text-xs font-bold text-white">
+          <button type="button" onClick={onRetry} className="mt-2 min-h-10 rounded-full bg-brand px-4 text-xs font-semibold text-white">
             Réessayer
           </button>
         </div>

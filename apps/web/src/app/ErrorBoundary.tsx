@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!this.state.error) return this.props.children;
     return (
       <div className="mx-auto max-w-md px-6 py-24 text-center" role="alert">
-        <h1 className="text-2xl font-extrabold tracking-tight">Un problème est survenu</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Un problème est survenu</h1>
         <p className="mt-2 text-ink-soft">
           L’affichage 3D n’a pas pu démarrer. Vérifiez que WebGL est activé dans votre navigateur, puis
           rechargez la page.

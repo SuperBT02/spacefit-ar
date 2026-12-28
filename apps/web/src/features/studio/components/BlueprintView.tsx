@@ -16,9 +16,9 @@ import { formatLength, snap as snapValue, toUnit } from '@spacefit/core/units';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { useStudioStore } from '../store/studioStore';
 
-const PAPER = '#f2f6f4';
+const PAPER = '#f4f5f6';
 const INK = '#0e0e0e';
-const ACCENT = '#c8683f';
+const ACCENT = '#e8541a';
 const RULER = 24;
 const FACE_SNAP_DISTANCE = 0.015;
 
@@ -359,7 +359,7 @@ export function BlueprintView({ view }: BlueprintViewProps) {
         </text>
       </svg>
 
-      <p className="pointer-events-none absolute bottom-3 left-10 rounded-full bg-white/85 px-2.5 py-1 text-[0.6875rem] font-bold text-ink-soft">
+      <p className="pointer-events-none absolute bottom-3 left-10 rounded-full bg-white/85 px-2.5 py-1 text-[0.6875rem] font-semibold text-ink-soft">
         Blueprint · {VIEW_LABELS[view]} · axes {AXIS_LABELS[view][0]} / {AXIS_LABELS[view][1]}
       </p>
 

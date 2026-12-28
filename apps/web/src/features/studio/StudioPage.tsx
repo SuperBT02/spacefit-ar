@@ -1,6 +1,6 @@
-import { Boxes, Check, Layers, LoaderCircle, Plus, ScanLine, Scissors, Share2, SlidersHorizontal, Wrench, type LucideIcon } from 'lucide-react';
+import { Boxes, Check, ChevronLeft, LoaderCircle, ScanLine, Scissors, Share2, SlidersHorizontal, Wrench } from 'lucide-react';
 import { produce } from 'immer';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { centerGroupPivots } from '@spacefit/core/commands';
 import { computeExactBounds } from '@spacefit/core/csg';
@@ -18,25 +18,26 @@ import {
 } from '@/lib/persistence/creations';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { usePrefsStore } from '@/stores/prefsStore';
+import { Logo } from '@/ui';
 import { BlueprintView } from './components/BlueprintView';
 import { AddPanel } from './components/panels/AddPanel';
 import { ShareDialog } from './components/ShareDialog';
 import { InspectorPanel } from './components/panels/InspectorPanel';
 import { LayersPanel } from './components/panels/LayersPanel';
 import { ToolsPanel } from './components/panels/ToolsPanel';
-import { Toolbar } from './components/Toolbar';
+import { HistoryButtons, SnapControls, ToolbarDivider, ToolSwitch, ViewSelect, ViewSwitch, ViewToggles } from './components/Toolbar';
 import { Viewport3D } from './components/Viewport3D';
 import { useStudioShortcuts } from './hooks/useStudioShortcuts';
-import { createEmptyDocument, useStudioStore } from './store/studioStore';
+import { createEmptyDocument, useStudioStore, type StudioView } from './store/studioStore';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 type PanelId = 'add' | 'layers' | 'properties' | 'tools';
 
-const PANELS: ReadonlyArray<{ id: PanelId; label: string; icon: LucideIcon }> = [
-  { id: 'add', label: 'Ajouter', icon: Plus },
-  { id: 'layers', label: 'Calques', icon: Layers },
-  { id: 'properties', label: 'Propriétés', icon: SlidersHorizontal },
-  { id: 'tools', label: 'Outils', icon: Wrench },
+const PANELS: ReadonlyArray<{ id: PanelId; label: string }> = [
+  { id: 'add', label: 'Ajouter' },
+  { id: 'layers', label: 'Calques' },
+  { id: 'properties', label: 'Propriétés' },
+  { id: 'tools', label: 'Outils' },
 ];
 
 const SPLIT_VIEWS: ReadonlyArray<{ id: View; label: string }> = [
@@ -92,8 +93,9 @@ export function StudioPage() {
   const view = useStudioStore((state) => state.view);
   const splitView = useStudioStore((state) => state.splitView);
   const unit = usePrefsStore((state) => state.unit);
-  const wide = useMediaQuery('(min-width: 1024px)');
-  const veryWide = useMediaQuery('(min-width: 1280px)');
+  // Panneaux flottants à partir de 1200 px ; deux vues côte à côte à partir de 1536 px.
+  const wide = useMediaQuery('(min-width: 1200px)');
+  const splitWide = useMediaQuery('(min-width: 1536px)');
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [mobilePanel, setMobilePanel] = useState<PanelId>('add');
@@ -178,44 +180,38 @@ export function StudioPage() {
   }, [loading, revision, doc.id, hasContent, fromCatalog]);
 
   const size = hasContent ? computeExactBounds(doc).size : null;
-  const activeView = view === 'split' && !veryWide ? '3d' : view;
+  const activeView: StudioView = view === 'split' && !splitWide ? '3d' : view;
+  /** Un plan est affiché (seul ou à côté de la 3D) : les vues se rangent entre les panneaux. */
+  const flat = activeView !== '3d';
 
   if (loading) {
     return (
-      <div className="grid h-[60dvh] place-items-center" role="status" aria-label="Chargement du Studio">
-        <LoaderCircle size={28} className="animate-spin text-brand" aria-hidden />
+      <div className="grid h-dvh place-items-center" role="status" aria-label="Chargement du Studio">
+        <LoaderCircle size={28} className="animate-spin text-ink" aria-hidden />
       </div>
     );
   }
 
   const views = (
-    <div className="flex size-full min-h-0 gap-3">
-      {activeView !== 'top' && activeView !== 'front' && activeView !== 'side' && (
-        <section
-          aria-label="Vue 3D"
-          className={cn('relative min-w-0 overflow-hidden rounded-card border border-line', activeView === 'split' ? 'flex-[1.25]' : 'flex-1')}
-        >
+    <div className={cn('flex size-full min-h-0', flat && 'gap-3')}>
+      {(activeView === '3d' || activeView === 'split') && (
+        <section aria-label="Vue 3D" className={cn('relative min-w-0', activeView === 'split' ? 'sf-card flex-[1.25] overflow-hidden rounded-card' : 'flex-1')}>
           <Viewport3D />
-          <Chip className="top-3 left-3">Vue 3D</Chip>
-          {size && <Chip className="bottom-3 left-3 text-sm font-extrabold text-ink">{formatDimensions(size, unit)}</Chip>}
           {!hasContent && <EmptyHint />}
         </section>
       )}
-      {activeView !== '3d' && (
-        <section aria-label="Vue Blueprint" className="relative min-w-0 flex-1 overflow-hidden rounded-card border border-line">
+      {flat && (
+        <section aria-label="Vue Blueprint" className="sf-card relative min-w-0 flex-1 overflow-hidden rounded-card">
           <BlueprintView view={activeView === 'split' ? splitView : activeView} />
           {activeView === 'split' && (
-            <div className="absolute top-9 right-3 flex gap-0.5 rounded-full bg-white/90 p-[3px] shadow-card">
+            <div className="sf-glass-strong absolute top-9 right-3 flex gap-0.5 rounded-full p-[3px]">
               {SPLIT_VIEWS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   aria-pressed={splitView === item.id}
                   onClick={() => useStudioStore.getState().setSplitView(item.id)}
-                  className={cn(
-                    'h-8 rounded-full px-3 text-xs font-bold',
-                    splitView === item.id ? 'bg-ink text-white' : 'text-muted hover:text-ink',
-                  )}
+                  className={cn('h-9 rounded-full px-3 text-xs font-medium', splitView === item.id ? 'sf-glass-dark' : 'text-ink-soft hover:text-ink')}
                 >
                   {item.label}
                 </button>
@@ -228,64 +224,50 @@ export function StudioPage() {
     </div>
   );
 
-  const header = (
-    <div className="flex items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-lg leading-tight font-extrabold tracking-tight">{doc.name}</h1>
-        <SaveIndicator state={saveState} />
-      </div>
-      <Link
-        to="/creations"
-        className="hidden min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-sunken/60 xl:inline-flex"
-      >
-        <Boxes size={16} aria-hidden />
-        Mes créations
-      </Link>
-      <button
-        type="button"
-        disabled={!hasContent}
-        // Le document courant voyage dans le lien : la fiche reflète l'état exact de l'atelier.
-        onClick={() => navigate(`/debit?doc=${packDocument(doc)}`)}
-        aria-label="Fiche de débit"
-        title="Fiche de débit : pièces à faire couper"
-        className="inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface text-sm font-semibold hover:bg-sunken/60 disabled:opacity-40 md:w-auto md:px-4"
-      >
-        <Scissors size={16} aria-hidden />
-        <span className="max-md:hidden">Fiche de débit</span>
-      </button>
-      <button
-        type="button"
-        disabled={!hasContent}
-        onClick={() => setSharing(true)}
-        aria-label="Partager la création"
-        title="Partager par lien ou QR code"
-        className="inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface text-sm font-semibold hover:bg-sunken/60 disabled:opacity-40 md:w-auto md:px-4"
-      >
-        <Share2 size={16} aria-hidden />
-        <span className="max-md:hidden">Partager</span>
-      </button>
-      <Link
-        to={`/ar?creation=${doc.id}`}
-        aria-disabled={!hasContent}
-        onClick={(event) => !hasContent && event.preventDefault()}
-        className={cn(
-          'inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-4 text-sm font-bold whitespace-nowrap text-white hover:bg-brand-strong',
-          !hasContent && 'pointer-events-none opacity-40',
-        )}
-      >
-        <ScanLine size={17} aria-hidden />
-        Tester <span className="max-sm:hidden">cet objet</span> en AR
-      </Link>
+  const readout = size && (
+    <div className="sf-rise pointer-events-none flex flex-col gap-0.5" style={{ animationDelay: '0.3s' }}>
+      <span className="text-xs text-ink-soft">Hors tout</span>
+      <span className="text-[1.625rem] leading-none font-medium tracking-[-0.05em] min-[75rem]:text-[2.75rem]">{formatDimensions(size, unit)}</span>
     </div>
+  );
+
+  const title = (
+    <div className="min-w-0">
+      <h1 className="truncate text-sm leading-tight font-semibold tracking-[-0.02em] min-[75rem]:max-w-44 min-[75rem]:text-[1.0625rem]">{doc.name}</h1>
+      <SaveIndicator state={saveState} />
+    </div>
+  );
+
+  const openCutList = () => navigate(`/debit?doc=${packDocument(doc)}`);
+  const arLink = (
+    <Link
+      to={`/ar?creation=${doc.id}`}
+      aria-disabled={!hasContent}
+      aria-label="Tester cet objet en AR"
+      onClick={(event) => !hasContent && event.preventDefault()}
+      className={cn(
+        'sf-glass-dark relative inline-flex h-11.5 shrink-0 items-center gap-2 overflow-hidden rounded-2xl px-3.5 text-[0.8125rem] font-medium whitespace-nowrap min-[75rem]:h-14 min-[75rem]:rounded-full min-[75rem]:px-6 min-[75rem]:text-[0.9375rem]',
+        !hasContent && 'pointer-events-none opacity-40',
+      )}
+    >
+      <span aria-hidden className="sf-sheen" />
+      <ScanLine size={18} aria-hidden />
+      <span aria-hidden className="min-[75rem]:hidden">
+        AR
+      </span>
+      <span aria-hidden className="max-[74.99rem]:hidden">
+        Tester en AR
+      </span>
+    </Link>
   );
 
   const extras = (
     <>
       <ShareDialog doc={sharing ? doc : null} onClose={() => setSharing(false)} />
       {linkError && (
-        <p className="flex items-center gap-3 rounded-card bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent" role="alert">
+        <p className="sf-glass-strong absolute top-25 left-1/2 z-10 flex w-[min(34rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-3 rounded-3xl px-4 py-2.5 text-sm font-medium text-accent" role="alert">
           <span className="flex-1">Ce lien de partage est incomplet ou illisible : une création vide a été ouverte à la place.</span>
-          <button type="button" onClick={() => setLinkError(false)} className="min-h-9 rounded-full px-3 text-xs font-bold underline">
+          <button type="button" onClick={() => setLinkError(false)} className="min-h-11 rounded-full px-3 text-xs font-semibold underline">
             Fermer
           </button>
         </p>
@@ -295,56 +277,132 @@ export function StudioPage() {
 
   if (wide) {
     return (
-      <div className="flex h-[calc(100dvh-4rem)] flex-col gap-3 px-4 py-3">
-        {header}
+      <div className="relative h-dvh min-h-150 overflow-hidden">
+        {/* En 3D, la vue occupe tout l'écran et les panneaux en verre flottent par-dessus. */}
+        <div className={cn('absolute', flat ? 'top-25 right-87 bottom-22 left-78' : 'inset-0')}>{views}</div>
+
+        <div className="pointer-events-none absolute inset-x-6 top-5 flex items-start justify-between gap-3 *:pointer-events-auto">
+          <div className="sf-glass-strong sf-rise flex h-14 min-w-0 items-center gap-2.5 rounded-full pr-5 pl-1.5">
+            <Link to="/" aria-label="Retour au catalogue" title="Retour au catalogue" className="grid size-11 shrink-0 place-items-center rounded-full bg-ink/6 transition-colors hover:bg-ink/12">
+              <ChevronLeft size={18} aria-hidden />
+            </Link>
+            <Logo size={24} className="shrink-0" />
+            {title}
+          </div>
+
+          <div role="toolbar" aria-label="Outils" className="sf-glass-strong flex h-14 min-w-0 items-center gap-0.5 rounded-full px-1.5">
+            <HistoryButtons />
+            <ToolbarDivider />
+            <ToolSwitch labelled />
+            <ToolbarDivider />
+            <SnapControls />
+          </div>
+
+          <div className="sf-rise flex shrink-0 items-center gap-2" style={{ animationDelay: '0.05s' }}>
+            <Link to="/creations" aria-label="Mes créations" title="Mes créations" className={ACTION}>
+              <Boxes size={19} aria-hidden />
+            </Link>
+            <button type="button" disabled={!hasContent} onClick={openCutList} aria-label="Fiche de débit" title="Fiche de débit : pièces à faire couper" className={ACTION}>
+              <Scissors size={19} aria-hidden />
+            </button>
+            <button type="button" disabled={!hasContent} onClick={() => setSharing(true)} aria-label="Partager la création" title="Partager par lien ou QR code" className={ACTION}>
+              <Share2 size={19} aria-hidden />
+            </button>
+            {arLink}
+          </div>
+        </div>
         {extras}
-        <Toolbar />
-        <div className="grid min-h-0 flex-1 grid-cols-[16.5rem_minmax(0,1fr)_20rem] gap-3">
-          <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto rounded-card border border-line bg-surface p-4">
-            <AddPanel />
-            <div className="h-px shrink-0 bg-line" />
-            <LayersPanel />
-          </aside>
-          {views}
-          <aside className="flex min-h-0 flex-col rounded-card border border-line bg-surface">
-            <div className="flex gap-1.5 border-b border-line p-3" role="tablist" aria-label="Panneau latéral">
-              {(['properties', 'tools'] as const).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={sidePanel === id}
-                  onClick={() => setSidePanel(id)}
-                  className={cn(
-                    'inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors',
-                    sidePanel === id ? 'bg-ink text-white' : 'text-ink-soft hover:bg-sunken',
-                  )}
-                >
-                  {id === 'properties' ? <SlidersHorizontal size={15} aria-hidden /> : <Wrench size={15} aria-hidden />}
-                  {id === 'properties' ? 'Propriétés' : 'Outils'}
-                  {id === 'tools' && selectionCount > 1 && (
-                    <span className="grid size-5 place-items-center rounded-full bg-accent text-[0.6875rem] text-white">{selectionCount}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4" role="tabpanel">
-              {sidePanel === 'properties' ? <InspectorPanel /> : <ToolsPanel />}
-            </div>
-          </aside>
+
+        {!flat && <div className="absolute top-27 left-80">{readout}</div>}
+
+        <aside aria-label="Pièces et calques" className="sf-glass sf-rise absolute top-25 bottom-6 left-6 flex w-67 flex-col gap-5 overflow-y-auto rounded-[2rem] p-4" style={{ animationDelay: '0.12s' }}>
+          <AddPanel />
+          <div className="h-px shrink-0 bg-ink/10" />
+          <LayersPanel />
+        </aside>
+
+        <aside aria-label="Propriétés et outils" className="sf-glass sf-rise absolute top-25 right-6 bottom-6 flex w-77 flex-col rounded-[2rem]" style={{ animationDelay: '0.18s' }}>
+          <div className="grid grid-cols-2 gap-1 p-2.5" role="tablist" aria-label="Panneau latéral">
+            {(['properties', 'tools'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={sidePanel === id}
+                onClick={() => setSidePanel(id)}
+                className={cn(
+                  'inline-flex h-11 items-center justify-center gap-2 rounded-full text-[0.8125rem] font-medium transition-colors',
+                  sidePanel === id ? 'sf-glass-dark' : 'text-ink hover:bg-ink/6',
+                )}
+              >
+                {id === 'properties' ? <SlidersHorizontal size={15} aria-hidden /> : <Wrench size={15} aria-hidden />}
+                {id === 'properties' ? 'Propriétés' : 'Outils'}
+                {id === 'tools' && selectionCount > 1 && (
+                  <span className="grid size-5 place-items-center rounded-full bg-accent text-[0.6875rem] text-white">{selectionCount}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4" role="tabpanel">
+            {sidePanel === 'properties' ? <InspectorPanel /> : <ToolsPanel />}
+          </div>
+        </aside>
+
+        <div role="group" aria-label="Vue" className="sf-glass-strong absolute bottom-6 left-1/2 flex h-13 -translate-x-1/2 items-center gap-0.5 rounded-full px-2">
+          <ViewSwitch allowSplit={splitWide} active={activeView} />
+          <ToolbarDivider />
+          <ViewToggles />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3 px-3 pt-3">
-      {header}
-      {extras}
-      <Toolbar />
-      <div className="h-[46dvh] min-h-72">{views}</div>
-      <div className="-mx-3 rounded-t-3xl border-t border-line bg-surface px-3 pt-3 pb-6">
-        <div className="mb-4 grid grid-cols-4 gap-1 rounded-full bg-sunken p-1" role="tablist" aria-label="Panneaux du Studio">
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <div className="relative min-h-0 flex-1">
+        <div className={cn('absolute inset-x-0 bottom-0', flat ? 'top-33 pr-19 pb-16 pl-3' : 'top-0')}>{views}</div>
+
+        <div className="absolute inset-x-4 top-4 flex items-center gap-2">
+          <Link to="/" aria-label="Retour au catalogue" className="sf-glass grid size-11.5 shrink-0 place-items-center rounded-2xl">
+            <ChevronLeft size={18} aria-hidden />
+          </Link>
+          <div className="sf-glass flex h-11.5 min-w-0 flex-1 flex-col justify-center rounded-2xl px-3">{title}</div>
+          <button type="button" disabled={!hasContent} onClick={() => setSharing(true)} aria-label="Partager la création" className="sf-glass grid size-11.5 shrink-0 place-items-center rounded-2xl disabled:opacity-40">
+            <Share2 size={18} aria-hidden />
+          </button>
+          {arLink}
+        </div>
+        {extras}
+
+        <div className="pointer-events-none absolute inset-x-4 top-19 flex items-start justify-between gap-3 *:pointer-events-auto">
+          {flat ? <span /> : (readout ?? <span />)}
+          <ViewSelect active={activeView} />
+        </div>
+
+        <div role="toolbar" aria-label="Outils" className="sf-glass-strong absolute top-33 right-3.5 flex flex-col items-center gap-0.5 rounded-full p-1.5">
+          <ToolSwitch />
+        </div>
+
+        <div className="scrollbar-none absolute inset-x-0 bottom-2 overflow-x-auto px-4">
+          <div className="sf-glass-strong flex w-max items-center gap-0.5 rounded-full p-1">
+            <HistoryButtons />
+            <ToolbarDivider />
+            <SnapControls />
+            <ToolbarDivider />
+            <ViewToggles />
+            <button type="button" disabled={!hasContent} onClick={openCutList} aria-label="Fiche de débit" title="Fiche de débit : pièces à faire couper" className="grid size-11 shrink-0 place-items-center rounded-full text-ink disabled:opacity-30">
+              <Scissors size={17} aria-hidden />
+            </button>
+            <Link to="/creations" aria-label="Mes créations" title="Mes créations" className="grid size-11 shrink-0 place-items-center rounded-full text-ink">
+              <Boxes size={17} aria-hidden />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <section aria-label="Panneaux du Studio" className="sf-glass-strong sf-rise flex h-[44dvh] shrink-0 flex-col gap-3 rounded-t-[2rem] px-4 pt-2">
+        <span aria-hidden className="h-1 w-10 shrink-0 self-center rounded-full bg-ink/18" />
+        <div className="grid shrink-0 grid-cols-4 gap-0.5 rounded-full bg-ink/6 p-[3px]" role="tablist" aria-label="Panneaux du Studio">
           {PANELS.map((panel) => (
             <button
               key={panel.id}
@@ -352,45 +410,30 @@ export function StudioPage() {
               role="tab"
               aria-selected={mobilePanel === panel.id}
               onClick={() => setMobilePanel(panel.id)}
-              className={cn(
-                'flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-bold transition-colors',
-                mobilePanel === panel.id ? 'bg-surface text-ink shadow-sm' : 'text-muted',
-              )}
+              className={cn('h-11 rounded-full text-xs font-medium transition-colors', mobilePanel === panel.id ? 'sf-glass-dark' : 'text-ink')}
             >
-              <panel.icon size={14} aria-hidden />
               {panel.label}
             </button>
           ))}
         </div>
-        <div role="tabpanel">
+        <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pb-6">
           {mobilePanel === 'add' && <AddPanel />}
           {mobilePanel === 'layers' && <LayersPanel />}
           {mobilePanel === 'properties' && <InspectorPanel />}
           {mobilePanel === 'tools' && <ToolsPanel />}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
 
-function Chip({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        'pointer-events-none absolute rounded-full bg-white/85 px-2.5 py-1 text-[0.6875rem] font-bold text-ink-soft backdrop-blur',
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
+const ACTION = 'sf-glass-strong grid size-14 place-items-center rounded-full text-ink transition-colors hover:bg-white/85 disabled:opacity-40';
 
 function EmptyHint() {
   return (
     <div className="pointer-events-none absolute inset-0 grid place-items-center p-6">
-      <div className="max-w-xs rounded-card bg-white/90 p-5 text-center shadow-card backdrop-blur">
-        <p className="text-base font-extrabold">Votre atelier est prêt</p>
+      <div className="sf-glass-strong max-w-xs rounded-card p-5 text-center">
+        <p className="text-lg font-semibold tracking-[-0.03em]">Votre atelier est prêt</p>
         <p className="mt-1 text-sm text-ink-soft">
           Ajoutez une première pièce (panneau, bloc, cylindre…) ou partez d’un modèle, puis ajustez ses mesures en cm.
         </p>
@@ -401,15 +444,15 @@ function EmptyHint() {
 
 function SaveIndicator({ state }: { state: SaveState }) {
   const content = {
-    idle: { icon: null, text: 'Sauvegarde automatique dans Mes créations' },
-    saving: { icon: <LoaderCircle size={12} className="animate-spin" aria-hidden />, text: 'Enregistrement…' },
-    saved: { icon: <Check size={12} aria-hidden />, text: 'Enregistré dans Mes créations' },
+    idle: { icon: null, text: 'Sauvegarde automatique' },
+    saving: { icon: <LoaderCircle size={11} className="animate-spin" aria-hidden />, text: 'Enregistrement…' },
+    saved: { icon: <Check size={11} strokeWidth={2.4} aria-hidden />, text: 'Enregistré dans Mes créations' },
     error: { icon: null, text: 'Sauvegarde impossible sur cet appareil' },
   }[state];
   return (
-    <p className={cn('flex items-center gap-1 text-xs', state === 'error' ? 'font-semibold text-accent' : 'text-muted')} aria-live="polite">
+    <p className={cn('flex items-center gap-1 truncate text-[0.6875rem]', state === 'error' ? 'font-semibold text-accent' : 'text-muted')} aria-live="polite">
       {content.icon}
-      {content.text}
+      <span className="truncate">{content.text}</span>
     </p>
   );
 }

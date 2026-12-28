@@ -71,7 +71,7 @@ export function ShareDialog({ doc, onClose }: ShareDialogProps) {
               <Share2 size={19} aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 id="share-title" className="text-lg leading-tight font-extrabold tracking-tight">
+              <h2 id="share-title" className="text-lg leading-tight font-semibold tracking-tight">
                 Partager la création
               </h2>
               <p className="truncate text-xs text-muted">{doc.name}</p>
@@ -90,7 +90,7 @@ export function ShareDialog({ doc, onClose }: ShareDialogProps) {
                 aria-checked={target === item.id}
                 onClick={() => setTarget(item.id)}
                 className={cn(
-                  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors',
+                  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors',
                   target === item.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft',
                 )}
               >
@@ -126,12 +126,12 @@ export function ShareDialog({ doc, onClose }: ShareDialogProps) {
           </label>
 
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={copy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-white hover:bg-brand-strong">
+            <button type="button" onClick={copy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-strong">
               {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
               <span aria-live="polite">{copied ? 'Lien copié' : 'Copier le lien'}</span>
             </button>
             {canShare && (
-              <button type="button" onClick={share} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line-strong px-5 text-sm font-bold hover:bg-sunken/60">
+              <button type="button" onClick={share} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold hover:bg-sunken/60">
                 <Share2 size={16} aria-hidden />
                 Envoyer…
               </button>

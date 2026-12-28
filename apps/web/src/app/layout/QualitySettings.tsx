@@ -59,7 +59,7 @@ export function QualitySettings({ open, onClose }: QualitySettingsProps) {
           <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
             <Settings2 size={20} aria-hidden />
           </span>
-          <h2 id="quality-title" className="flex-1 text-lg font-extrabold tracking-tight">
+          <h2 id="quality-title" className="flex-1 text-lg font-semibold tracking-tight">
             Affichage 3D
           </h2>
           <button
@@ -73,7 +73,7 @@ export function QualitySettings({ open, onClose }: QualitySettingsProps) {
         </header>
 
         <section aria-labelledby="quality-preset">
-          <h3 id="quality-preset" className="mb-2 text-sm font-bold">
+          <h3 id="quality-preset" className="mb-2 text-sm font-semibold">
             Qualité graphique
           </h3>
           <div className="grid grid-cols-4 gap-1 rounded-full bg-sunken p-1" role="radiogroup" aria-labelledby="quality-preset">
@@ -85,7 +85,7 @@ export function QualitySettings({ open, onClose }: QualitySettingsProps) {
                 aria-checked={prefs.quality === preset}
                 onClick={() => prefs.setQuality(preset)}
                 className={cn(
-                  'min-h-10 rounded-full text-sm font-bold transition-colors',
+                  'min-h-10 rounded-full text-sm font-semibold transition-colors',
                   prefs.quality === preset ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
                 )}
               >
@@ -126,7 +126,7 @@ export function QualitySettings({ open, onClose }: QualitySettingsProps) {
         </section>
 
         <section aria-labelledby="quality-ambiance">
-          <h3 id="quality-ambiance" className="mb-2 text-sm font-bold">
+          <h3 id="quality-ambiance" className="mb-2 text-sm font-semibold">
             Ambiance lumineuse
           </h3>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="quality-ambiance">
@@ -149,7 +149,7 @@ export function QualitySettings({ open, onClose }: QualitySettingsProps) {
                     background: `radial-gradient(circle at 30% 25%, ${ambiance.key.color}, transparent 60%), linear-gradient(${ambiance.backdrop[0]}, ${ambiance.backdrop[1]})`,
                   }}
                 />
-                <span className="text-xs leading-tight font-bold">{ambiance.label}</span>
+                <span className="text-xs leading-tight font-semibold">{ambiance.label}</span>
               </button>
             ))}
           </div>

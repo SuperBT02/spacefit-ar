@@ -5,6 +5,11 @@ import { cm } from '@spacefit/core/units';
 import { cn } from '@/lib/cn';
 import { useStudioStore, type StudioTool, type StudioView } from '../store/studioStore';
 
+/*
+ * Commandes du Studio, en morceaux que la page dispose selon l'écran : une barre en verre en
+ * haut et une en bas sur ordinateur, un rail vertical et une rangée défilante sur téléphone.
+ */
+
 const TOOLS: ReadonlyArray<{ id: StudioTool; label: string; icon: LucideIcon; shortcut: string }> = [
   { id: 'select', label: 'Sélection', icon: MousePointer2, shortcut: 'V' },
   { id: 'translate', label: 'Déplacer', icon: Move, shortcut: 'G' },
@@ -12,12 +17,12 @@ const TOOLS: ReadonlyArray<{ id: StudioTool; label: string; icon: LucideIcon; sh
   { id: 'scale', label: 'Taille', icon: Scaling, shortcut: 'S' },
 ];
 
-const VIEWS: ReadonlyArray<{ id: StudioView; label: string; wideOnly?: boolean }> = [
+const VIEWS: ReadonlyArray<{ id: StudioView; label: string; splitOnly?: boolean }> = [
   { id: '3d', label: '3D' },
   { id: 'top', label: 'Dessus' },
   { id: 'front', label: 'Face' },
   { id: 'side', label: 'Profil' },
-  { id: 'split', label: 'Double vue', wideOnly: true },
+  { id: 'split', label: 'Double vue', splitOnly: true },
 ];
 
 const GRID_STEPS = [
@@ -27,136 +32,158 @@ const GRID_STEPS = [
   { value: cm(10), label: 'Grille 10 cm' },
 ];
 
-/** Barre d'outils du Studio : historique, mode de transformation, aimants, vues. */
-export function Toolbar() {
-  const tool = useStudioStore((state) => state.tool);
-  const view = useStudioStore((state) => state.view);
-  const snap = useStudioStore((state) => state.snap);
-  const showDimensions = useStudioStore((state) => state.showDimensions);
+const ROUND = 'grid size-11 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-ink/8 disabled:opacity-30';
+const PILL = 'inline-flex h-11 shrink-0 min-[75rem]:h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors';
+const pill = (selected: boolean) => cn(PILL, selected ? 'bg-white/85 text-ink shadow-sm' : 'text-ink-soft hover:bg-ink/6');
+
+/** Séparateur vertical d'une barre en verre. */
+export function ToolbarDivider() {
+  return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-ink/14" />;
+}
+
+/** Annuler et rétablir, avec le nom de l'étape concernée. */
+export function HistoryButtons() {
   const history = useStudioStore((state) => state.history);
-  const store = useStudioStore.getState();
+  const { undo, redo } = useStudioStore.getState();
   const lastLabel = history.past.at(-1)?.label;
   const nextLabel = history.future[0]?.label;
-
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div className="flex gap-1">
-        <RoundButton label={lastLabel ? `Annuler : ${lastLabel}` : 'Annuler'} disabled={!canUndo(history)} onClick={store.undo}>
-          <Undo2 size={17} aria-hidden />
-        </RoundButton>
-        <RoundButton label={nextLabel ? `Rétablir : ${nextLabel}` : 'Rétablir'} disabled={!canRedo(history)} onClick={store.redo}>
-          <Redo2 size={17} aria-hidden />
-        </RoundButton>
-      </div>
+    <>
+      <RoundButton label={lastLabel ? `Annuler : ${lastLabel}` : 'Annuler'} disabled={!canUndo(history)} onClick={undo}>
+        <Undo2 size={18} aria-hidden />
+      </RoundButton>
+      <RoundButton label={nextLabel ? `Rétablir : ${nextLabel}` : 'Rétablir'} disabled={!canRedo(history)} onClick={redo}>
+        <Redo2 size={18} aria-hidden />
+      </RoundButton>
+    </>
+  );
+}
 
-      <Segmented label="Outil de transformation">
-        {TOOLS.map((item) => (
-          <SegmentButton
+interface ToolSwitchProps {
+  /** `true` : l'outil actif affiche son nom (barre horizontale). Sinon icônes seules (rail). */
+  labelled?: boolean;
+}
+
+/** Sélection, Déplacer, Tourner, Taille : l'outil actif est une pastille sombre. */
+export function ToolSwitch({ labelled = false }: ToolSwitchProps) {
+  const tool = useStudioStore((state) => state.tool);
+  const { setTool } = useStudioStore.getState();
+  return (
+    <>
+      {TOOLS.map((item) => {
+        const selected = tool === item.id;
+        return (
+          <button
             key={item.id}
-            selected={tool === item.id}
+            type="button"
+            aria-pressed={selected}
+            aria-label={item.label}
             title={`${item.label} (${item.shortcut})`}
-            onClick={() => store.setTool(item.id)}
+            onClick={() => setTool(item.id)}
+            className={cn(
+              'inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-[0.8125rem] font-medium transition-colors',
+              selected ? 'sf-glass-dark' : 'text-ink hover:bg-ink/8',
+              selected && labelled && 'px-4',
+            )}
           >
-            <item.icon size={15} aria-hidden />
-            <span className="max-sm:sr-only">{item.label}</span>
-          </SegmentButton>
+            <item.icon size={17} aria-hidden />
+            {selected && labelled ? <span aria-hidden>{item.label}</span> : null}
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+/** Aimants : pas de la grille, pas d'angle, accroche bord à bord. */
+export function SnapControls() {
+  const snap = useStudioStore((state) => state.snap);
+  const { setSnap } = useStudioStore.getState();
+  return (
+    <>
+      <select
+        aria-label="Pas de la grille magnétique"
+        value={snap.grid}
+        onChange={(event) => setSnap({ grid: Number(event.target.value) })}
+        className={cn(pill(snap.grid > 0), 'pr-1 outline-none')}
+      >
+        {GRID_STEPS.map((step) => (
+          <option key={step.value} value={step.value}>
+            {step.label}
+          </option>
         ))}
-      </Segmented>
+      </select>
+      <Toggle selected={snap.angle > 0} onClick={() => setSnap({ angle: snap.angle > 0 ? 0 : 15 })} title="Rotation par pas de 15° ou libre">
+        {snap.angle > 0 ? 'Angle 15°' : 'Angle libre'}
+      </Toggle>
+      <Toggle selected={snap.faces} onClick={() => setSnap({ faces: !snap.faces })} title="Aimante les pièces bord à bord">
+        <Magnet size={14} aria-hidden />
+        Aimant
+      </Toggle>
+    </>
+  );
+}
 
-      <div className="flex items-center gap-1.5">
-        <select
-          aria-label="Pas de la grille magnétique"
-          value={snap.grid}
-          onChange={(event) => store.setSnap({ grid: Number(event.target.value) })}
-          className={cn(
-            'h-11 rounded-full border px-3 text-xs font-bold outline-none focus:border-brand lg:h-10',
-            snap.grid > 0 ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft',
-          )}
-        >
-          {GRID_STEPS.map((step) => (
-            <option key={step.value} value={step.value} className="bg-surface text-ink">
-              {step.label}
-            </option>
-          ))}
-        </select>
-        <Toggle selected={snap.angle > 0} onClick={() => store.setSnap({ angle: snap.angle > 0 ? 0 : 15 })} title="Rotation par pas de 15° ou libre">
-          {snap.angle > 0 ? 'Angle 15°' : 'Angle libre'}
-        </Toggle>
-        <Toggle selected={snap.faces} onClick={() => store.setSnap({ faces: !snap.faces })} title="Aimante les pièces bord à bord">
-          <Magnet size={14} aria-hidden />
-          <span className="max-sm:sr-only">Aimant faces</span>
-        </Toggle>
-      </div>
+interface ViewSwitchProps {
+  /** `true` : la double vue est proposée (écran assez large pour deux vues côte à côte). */
+  allowSplit: boolean;
+  /** Vue réellement affichée (la double vue retombe sur la 3D quand la place manque). */
+  active: StudioView;
+}
 
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <Segmented label="Vue">
-          {VIEWS.map((item) => (
-            <SegmentButton
-              key={item.id}
-              selected={view === item.id}
-              onClick={() => store.setView(item.id)}
-              className={item.wideOnly ? 'max-xl:hidden' : undefined}
-            >
-              {item.label}
-            </SegmentButton>
-          ))}
-        </Segmented>
-        <Toggle selected={showDimensions} onClick={() => store.setShowDimensions(!showDimensions)} title="Afficher les cotes hors-tout">
-          <Ruler size={14} aria-hidden />
-          <span className="max-sm:sr-only">Cotes</span>
-        </Toggle>
-        <RoundButton label="Recadrer sur l’objet" onClick={store.requestFrame}>
-          <Maximize size={16} aria-hidden />
-        </RoundButton>
-      </div>
-    </div>
+/** Choix de la vue : 3D, ou plan de dessus, de face, de profil. */
+export function ViewSwitch({ allowSplit, active }: ViewSwitchProps) {
+  const { setView } = useStudioStore.getState();
+  return (
+    <>
+      {VIEWS.filter((item) => allowSplit || !item.splitOnly).map((item) => (
+        <button key={item.id} type="button" aria-pressed={active === item.id} onClick={() => setView(item.id)} className={cn(PILL, active === item.id ? 'sf-glass-dark' : 'text-ink-soft hover:bg-ink/6')}>
+          {item.label}
+        </button>
+      ))}
+    </>
+  );
+}
+
+/** Même choix de vue, en liste déroulante : sur téléphone, la place manque pour cinq boutons. */
+export function ViewSelect({ active }: { active: StudioView }) {
+  const { setView } = useStudioStore.getState();
+  return (
+    <select
+      aria-label="Vue"
+      value={active}
+      onChange={(event) => setView(event.target.value as StudioView)}
+      className="sf-glass h-11.5 rounded-2xl pr-1.5 pl-3.5 text-[0.8125rem] font-medium text-ink outline-none"
+    >
+      {VIEWS.filter((item) => !item.splitOnly).map((item) => (
+        <option key={item.id} value={item.id}>
+          {item.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Affichage des cotes hors-tout et recadrage sur l'objet. */
+export function ViewToggles() {
+  const showDimensions = useStudioStore((state) => state.showDimensions);
+  const { setShowDimensions, requestFrame } = useStudioStore.getState();
+  return (
+    <>
+      <Toggle selected={showDimensions} onClick={() => setShowDimensions(!showDimensions)} title="Afficher les cotes hors-tout">
+        <Ruler size={14} aria-hidden />
+        Cotes
+      </Toggle>
+      <RoundButton label="Recadrer sur l’objet" onClick={requestFrame}>
+        <Maximize size={16} aria-hidden />
+      </RoundButton>
+    </>
   );
 }
 
 function RoundButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="grid size-11 place-items-center rounded-full border border-line bg-surface text-ink-soft transition-colors hover:border-line-strong hover:text-ink disabled:opacity-35 lg:size-10"
-    >
-      {children}
-    </button>
-  );
-}
-
-function Segmented({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="flex gap-0.5 rounded-full bg-sunken p-[3px]">
-      {children}
-    </div>
-  );
-}
-
-interface SegmentButtonProps {
-  selected: boolean;
-  onClick: () => void;
-  title?: string;
-  className?: string | undefined;
-  children: ReactNode;
-}
-
-function SegmentButton({ selected, onClick, title, className, children }: SegmentButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      title={title}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors lg:h-[2.125rem]',
-        selected ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
-        className,
-      )}
-    >
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className={ROUND}>
       {children}
     </button>
   );
@@ -164,16 +191,7 @@ function SegmentButton({ selected, onClick, title, className, children }: Segmen
 
 function Toggle({ selected, onClick, title, children }: { selected: boolean; onClick: () => void; title: string; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      title={title}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors lg:h-10',
-        selected ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft hover:border-line-strong',
-      )}
-    >
+    <button type="button" aria-pressed={selected} title={title} onClick={onClick} className={pill(selected)}>
       {children}
     </button>
   );

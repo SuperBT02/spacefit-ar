@@ -57,7 +57,7 @@ export function InspectorPanel() {
         </Section>
         {pieces > 0 ? (
           <Section title="Dimensions hors-tout" aside="L × P × H">
-            <p className="text-xl font-extrabold tracking-tight">{formatDimensions(computeExactBounds(doc).size, unit)}</p>
+            <p className="text-xl font-semibold tracking-tight">{formatDimensions(computeExactBounds(doc).size, unit)}</p>
             <p className="text-xs text-muted">
               Calculées automatiquement sur {pieces} {pieces > 1 ? 'pièces' : 'pièce'}, découpes comprises.
             </p>
@@ -83,7 +83,7 @@ export function InspectorPanel() {
     return (
       <div className="flex flex-col gap-5">
         <Section title={`${ids.length} pièces sélectionnées`}>
-          <p className="text-xl font-extrabold tracking-tight">{formatDimensions(computeExactBounds(doc, ids).size, unit)}</p>
+          <p className="text-xl font-semibold tracking-tight">{formatDimensions(computeExactBounds(doc, ids).size, unit)}</p>
           <p className="text-xs text-muted">Encombrement de la sélection. L’onglet Outils permet de les aligner et de les attacher.</p>
         </Section>
         <Section title="Matière" aside="appliquée à toutes">
@@ -307,7 +307,7 @@ function Section({ title, aside, tinted, children }: SectionProps) {
   return (
     <section className={cn(tinted && 'rounded-2xl bg-brand-soft p-3.5')}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-extrabold">{title}</h3>
+        <h3 className="text-sm font-semibold">{title}</h3>
         {aside && <span className="truncate text-[0.6875rem] text-muted">{aside}</span>}
       </div>
       {children}
@@ -323,7 +323,7 @@ export function Pill({ selected, onClick, disabled, children }: { selected: bool
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'min-h-11 rounded-full border px-3 text-xs font-bold transition-colors disabled:opacity-40 lg:min-h-9',
+        'min-h-11 rounded-full border px-3 text-xs font-semibold transition-colors disabled:opacity-40 lg:min-h-9',
         selected ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink',
       )}
     >
@@ -341,7 +341,7 @@ function TextField({ label, value, onCommit }: { label: string; value: string; o
         defaultValue={value}
         onBlur={(event) => event.currentTarget.value.trim() && event.currentTarget.value !== value && onCommit(event.currentTarget.value)}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm font-bold outline-none focus:border-brand"
+        className="h-11 w-full rounded-xl border border-white/70 bg-white/55 px-3 text-sm font-semibold outline-none focus:border-brand"
       />
     </label>
   );

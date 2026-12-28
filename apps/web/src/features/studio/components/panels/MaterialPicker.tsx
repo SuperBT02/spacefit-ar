@@ -52,13 +52,13 @@ export function MaterialPicker({ value, onChange }: MaterialPickerProps) {
         <label htmlFor={colorId} className="flex-1 text-xs font-semibold text-ink-soft">
           Couleur
         </label>
-        <span className="text-xs font-bold uppercase tabular-nums">{resolved.color}</span>
+        <span className="text-xs font-semibold uppercase tabular-nums">{resolved.color}</span>
         <input
           id={colorId}
           type="color"
           value={resolved.color}
           onChange={(event) => onChange({ ...value, color: event.target.value }, true)}
-          className="size-11 cursor-pointer rounded-lg border border-line bg-surface p-0.5"
+          className="size-11 cursor-pointer rounded-lg border border-white/70 bg-white/55 p-0.5"
         />
       </div>
 
@@ -88,7 +88,7 @@ function Slider({ label, value, onChange }: SliderProps) {
     <div>
       <div className="mb-1 flex justify-between text-xs font-semibold text-ink-soft">
         <label htmlFor={id}>{label}</label>
-        <span className="font-bold text-ink tabular-nums">{value.toFixed(2).replace('.', ',')}</span>
+        <span className="font-semibold text-ink tabular-nums">{value.toFixed(2).replace('.', ',')}</span>
       </div>
       <input
         id={id}

@@ -106,9 +106,9 @@ function ProductSheet({ product }: { product: Product }) {
             <p className="text-sm font-semibold text-brand">
               {manufacturer.name} <span className="font-normal text-muted">· {product.kind}</span>
             </p>
-            <h1 className="mt-1 text-4xl font-extrabold tracking-tight">{product.name}</h1>
+            <h1 className="mt-1 text-4xl font-semibold tracking-tight">{product.name}</h1>
             <p className="mt-2 text-lg text-ink-soft text-pretty">{product.tagline}</p>
-            <p className="mt-4 text-2xl font-bold">
+            <p className="mt-4 text-2xl font-semibold">
               {formatPrice(product.priceEUR)}
               <span className="ml-2 text-sm font-normal text-muted">prix public conseillé</span>
             </p>
@@ -119,7 +119,7 @@ function ProductSheet({ product }: { product: Product }) {
           <FitVerdictCard size={product.dimensions} name={product.name} />
 
           <section aria-labelledby="finishes-title">
-            <h2 id="finishes-title" className="mb-3 flex items-baseline justify-between text-sm font-bold">
+            <h2 id="finishes-title" className="mb-3 flex items-baseline justify-between text-sm font-semibold">
               Finition
               <span className="font-normal text-ink-soft">{finish.label}</span>
             </h2>
@@ -173,7 +173,7 @@ function ProductSheet({ product }: { product: Product }) {
           {desktop && <PhoneHandoff arPath={arLink} productName={product.name} />}
 
           <section className="border-t border-line pt-6">
-            <h2 className="mb-2 text-sm font-bold">Description</h2>
+            <h2 className="mb-2 text-sm font-semibold">Description</h2>
             <p className="text-[0.95rem] leading-relaxed text-ink-soft text-pretty">{product.description}</p>
             <ul className="mt-4 flex flex-col gap-2">
               {product.highlights.map((highlight) => (
@@ -188,7 +188,7 @@ function ProductSheet({ product }: { product: Product }) {
           </section>
 
           <section className="rounded-card bg-sunken/70 p-5 text-sm">
-            <p className="font-bold">{manufacturer.name}</p>
+            <p className="font-semibold">{manufacturer.name}</p>
             <p className="text-ink-soft">
               {manufacturer.origin} — {manufacturer.tagline}
             </p>
@@ -217,7 +217,7 @@ function DimensionsCard({ product, unit, onUnitChange }: DimensionsCardProps) {
   return (
     <section aria-labelledby="dimensions-title" className="rounded-card border border-line bg-surface p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 id="dimensions-title" className="text-sm font-bold">
+        <h2 id="dimensions-title" className="text-sm font-semibold">
           Cotes réelles
         </h2>
         <div className="flex rounded-full bg-sunken p-0.5" role="group" aria-label="Unité d’affichage">
@@ -228,7 +228,7 @@ function DimensionsCard({ product, unit, onUnitChange }: DimensionsCardProps) {
               aria-pressed={unit === option}
               onClick={() => onUnitChange(option)}
               className={cn(
-                'min-h-8 rounded-full px-3.5 text-xs font-bold transition-colors',
+                'min-h-8 rounded-full px-3.5 text-xs font-semibold transition-colors',
                 unit === option ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink',
               )}
             >
@@ -242,7 +242,7 @@ function DimensionsCard({ product, unit, onUnitChange }: DimensionsCardProps) {
         {rows.map((row) => (
           <div key={row.axis} className="rounded-2xl bg-sunken/70 px-3 py-3">
             <dt className="text-xs text-muted">{row.label}</dt>
-            <dd className="mt-0.5 text-xl font-extrabold tracking-tight">
+            <dd className="mt-0.5 text-xl font-semibold tracking-tight">
               {formatValue(row.value, unit)}
               <span className="ml-1 text-xs font-semibold text-muted">{unit}</span>
             </dd>
@@ -261,7 +261,7 @@ function DimensionsCard({ product, unit, onUnitChange }: DimensionsCardProps) {
 function ProductNotFound() {
   return (
     <div className="mx-auto max-w-md px-6 py-24 text-center">
-      <h1 className="text-2xl font-extrabold tracking-tight">Ce meuble n’est plus au catalogue</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Ce meuble n’est plus au catalogue</h1>
       <p className="mt-2 text-ink-soft">Le lien est peut-être incomplet, ou la référence a été retirée.</p>
       <ButtonLink to="/" className="mt-6">
         Retour au catalogue

@@ -132,7 +132,7 @@ function Configurator({ model }: { model: ParametricModel }) {
                 <Scan size={18} aria-hidden />
               </IconButton>
             </div>
-            <p className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-surface/90 px-3.5 py-1.5 text-sm font-extrabold backdrop-blur" aria-live="polite">
+            <p className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-surface/90 px-3.5 py-1.5 text-sm font-semibold backdrop-blur" aria-live="polite">
               {formatDimensions(size, unit)}
               <span className="ml-1.5 text-xs font-normal text-muted">L × P × H</span>
             </p>
@@ -144,9 +144,9 @@ function Configurator({ model }: { model: ParametricModel }) {
             <p className="text-sm font-semibold text-brand">
               {model.maker} <span className="font-normal text-muted">· {model.kind}</span>
             </p>
-            <h1 className="mt-1 text-4xl font-extrabold tracking-tight">{model.name}, à vos mesures</h1>
+            <h1 className="mt-1 text-4xl font-semibold tracking-tight">{model.name}, à vos mesures</h1>
             <p className="mt-2 text-base text-ink-soft text-pretty">{model.tagline}</p>
-            <p className="mt-4 text-2xl font-bold" aria-live="polite">
+            <p className="mt-4 text-2xl font-semibold" aria-live="polite">
               {formatPrice(model.price(values))}
               <span className="ml-2 text-sm font-normal text-muted">estimation indicative</span>
             </p>
@@ -213,7 +213,7 @@ function LengthControl({ param, value, min, max, onChange }: ControlProps<Length
   return (
     <div>
       <div className="flex items-end justify-between gap-3">
-        <label htmlFor={id} className="pb-2.5 text-sm font-bold">
+        <label htmlFor={id} className="pb-2.5 text-sm font-semibold">
           {param.label}
         </label>
         <NumberField label={`${param.label} exacte`} value={value} unit="cm" min={min} max={max} step={param.step} onCommit={onChange} className="w-28 [&>label]:sr-only" />
@@ -242,7 +242,7 @@ function CountControl({ param, value, min, max, onChange }: ControlProps<CountPa
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-sm font-bold">{param.label}</p>
+        <p className="text-sm font-semibold">{param.label}</p>
         <p className="text-xs text-muted">
           {min === max ? `Imposé par les cotes : ${min}` : `De ${min} à ${max} à ces cotes`}
         </p>
@@ -251,7 +251,7 @@ function CountControl({ param, value, min, max, onChange }: ControlProps<CountPa
         <button type="button" aria-label={`Moins : ${param.label}`} disabled={value <= min} onClick={() => step(-1)} className={button}>
           <Minus size={17} aria-hidden />
         </button>
-        <output className="w-7 text-center text-xl font-extrabold tabular-nums" aria-live="polite">
+        <output className="w-7 text-center text-xl font-semibold tabular-nums" aria-live="polite">
           {value}
         </output>
         <button type="button" aria-label={`Plus : ${param.label}`} disabled={value >= max} onClick={() => step(1)} className={button}>
@@ -267,7 +267,7 @@ function ToggleControl({ param, value, available, onChange }: { param: TogglePar
   return (
     <div className={cn('flex items-center gap-3', !available && 'opacity-50')}>
       <div className="min-w-0 flex-1">
-        <p id={id} className="text-sm font-bold">
+        <p id={id} className="text-sm font-semibold">
           {param.label}
         </p>
         {param.hint && <p className="text-xs text-muted">{available ? param.hint : 'Indisponible à cette hauteur'}</p>}
@@ -291,7 +291,7 @@ function FinishPicker({ finishes, selected, onSelect }: { finishes: readonly Fin
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-3 flex items-baseline justify-between text-sm font-bold">
+      <h2 id={id} className="mb-3 flex items-baseline justify-between text-sm font-semibold">
         Finition
         <span className="font-normal text-ink-soft">{selected.label}</span>
       </h2>
@@ -328,7 +328,7 @@ function ModelPicker() {
     <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-10 sm:px-6 lg:px-8 lg:pt-10">
       <header className="mb-8 max-w-2xl">
         <p className="mb-2 text-sm font-semibold text-brand">Modèles réglables</p>
-        <h1 className="text-3xl leading-[1.1] font-extrabold tracking-tight text-balance sm:text-4xl">Le meuble du catalogue, à vos cotes exactes.</h1>
+        <h1 className="text-3xl leading-[1.1] font-semibold tracking-tight text-balance sm:text-4xl">Le meuble du catalogue, à vos cotes exactes.</h1>
         <p className="mt-3 text-base text-ink-soft text-pretty">
           Réglez la largeur, la hauteur, le nombre de travées et de tablettes : la 3D suit chaque réglage, le modèle applique seul les règles de
           fabrication, et vous repartez avec l’essai en AR et la fiche de débit.
@@ -382,7 +382,7 @@ function ModelCard({ model }: { model: ParametricModel }) {
         ) : (
           <div className="size-full animate-pulse bg-sunken" aria-hidden />
         )}
-        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">
+        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-white">
           <SlidersHorizontal size={12} aria-hidden />
           Réglable
         </span>
@@ -392,7 +392,7 @@ function ModelCard({ model }: { model: ParametricModel }) {
           <p className="text-xs font-medium text-muted">
             {model.maker} · {model.kind}
           </p>
-          <h2 className="text-lg leading-tight font-bold tracking-tight">{model.name}</h2>
+          <h2 className="text-lg leading-tight font-semibold tracking-tight">{model.name}</h2>
         </div>
         <p className="text-sm text-ink-soft text-pretty">{model.tagline}</p>
         <p className="mt-auto pt-1 text-xs font-semibold text-muted">{describeRanges(model, values)}</p>

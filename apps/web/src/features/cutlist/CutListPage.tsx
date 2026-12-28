@@ -75,7 +75,7 @@ export function CutListPage() {
         <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand">
           <Scissors size={26} aria-hidden />
         </span>
-        <h1 className="mt-5 text-2xl font-extrabold tracking-tight">Fiche de débit</h1>
+        <h1 className="mt-5 text-2xl font-semibold tracking-tight">Fiche de débit</h1>
         <p className="mt-2 text-sm text-ink-soft text-pretty" role={state.status === 'error' ? 'alert' : undefined}>
           {state.status === 'error'
             ? state.message
@@ -130,7 +130,7 @@ function CutListSheet({ subject, unit }: { subject: ArSubject; unit: DisplayUnit
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-brand">Fabrication · {subject.caption}</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Fiche de débit</h1>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">Fiche de débit</h1>
           <p className="mt-1 text-lg text-ink-soft">
             {subject.name} <span className="text-muted">· {formatDimensions(subject.size, unit)}</span>
           </p>
@@ -197,7 +197,7 @@ function CutListSheet({ subject, unit }: { subject: ArSubject; unit: DisplayUnit
 
             {plans.length > 0 && (
               <section aria-labelledby="sheets-title" className="break-inside-avoid">
-                <h2 id="sheets-title" className="text-lg font-extrabold tracking-tight">
+                <h2 id="sheets-title" className="text-lg font-semibold tracking-tight">
                   Plan de découpe
                 </h2>
                 <p className="mb-3 text-xs text-muted">
@@ -228,7 +228,7 @@ function CutListSheet({ subject, unit }: { subject: ArSubject; unit: DisplayUnit
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-sunken/70 px-3 py-2.5">
-      <dd className="text-lg leading-tight font-extrabold tracking-tight">{value}</dd>
+      <dd className="text-lg leading-tight font-semibold tracking-tight">{value}</dd>
       <dt className="text-xs text-muted">{label}</dt>
     </div>
   );
@@ -241,7 +241,7 @@ function sectionLabel(part: CutPart, unit: DisplayUnit): string {
 }
 
 function PartsTable({ list, unit }: { list: CutList; unit: DisplayUnit }) {
-  const head = 'px-3 py-2.5 text-[0.6875rem] font-extrabold tracking-wide text-muted uppercase';
+  const head = 'px-3 py-2.5 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase';
   const cell = 'border-t border-line px-3 py-3 text-sm tabular-nums';
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-surface">
@@ -262,16 +262,16 @@ function PartsTable({ list, unit }: { list: CutList; unit: DisplayUnit }) {
           {list.parts.map((part) => (
             <tr key={part.ref}>
               <td className={cell}>
-                <span className="inline-grid size-7 place-items-center rounded-lg bg-brand-soft text-xs font-extrabold text-brand">{part.ref}</span>
+                <span className="inline-grid size-7 place-items-center rounded-lg bg-brand-soft text-xs font-semibold text-brand">{part.ref}</span>
               </td>
-              <th scope="row" className={`${cell} text-left font-bold`}>
+              <th scope="row" className={`${cell} text-left font-semibold`}>
                 {part.name}
                 <span className="block text-xs font-normal text-muted">
                   {PART_KIND_LABELS[part.kind]}
                   {part.notes.length > 0 && <span className="font-semibold text-accent"> · {part.notes.map((note) => PART_NOTE_LABELS[note].split(' : ')[0]).join(', ')}</span>}
                 </span>
               </th>
-              <td className={`${cell} text-right font-extrabold`}>{part.quantity}</td>
+              <td className={`${cell} text-right font-semibold`}>{part.quantity}</td>
               <td className={`${cell} text-right`}>{formatValue(part.length, unit)}</td>
               <td className={`${cell} text-right`}>{sectionLabel(part, unit)}</td>
               <td className={`${cell} text-right`}>{part.thickness === null ? '—' : formatValue(part.thickness, unit)}</td>
@@ -296,7 +296,7 @@ function SheetPlanView({ plan }: { plan: SheetPlan }) {
   const widthMm = toMm(STANDARD_SHEET.width);
   return (
     <div className="break-inside-avoid">
-      <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold">
+      <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
         <span aria-hidden className="size-3.5 rounded-full ring-1 ring-ink/15" style={{ background: plan.materialColor }} />
         {plan.materialLabel} · {formatLength(plan.thickness, 'mm')}
         <span className="font-normal text-muted">
@@ -332,7 +332,7 @@ function SheetPlanView({ plan }: { plan: SheetPlan }) {
                       y={y + h / 2}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      className="fill-ink font-extrabold"
+                      className="fill-ink font-semibold"
                       fontSize={Math.max(34, Math.min(110, Math.min(w, h) * 0.42))}
                     >
                       {item.ref}

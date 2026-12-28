@@ -165,7 +165,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
           <X size={20} aria-hidden />
         </RoundButton>
         <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-          <p className="rounded-full bg-brand px-3 py-1 text-xs font-extrabold whitespace-nowrap">{MODE_LABELS[mode]}</p>
+          <p className="rounded-full bg-brand px-3 py-1 text-xs font-semibold whitespace-nowrap">{MODE_LABELS[mode]}</p>
           <p className="rounded-full bg-black/60 px-2.5 py-0.5 text-[0.6875rem] font-semibold" aria-live="polite">
             {status}
           </p>
@@ -183,7 +183,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
 
       {aiming && <ScanGuide surface={surface} hint={scanHint} />}
       {collisions.length > 0 && (
-        <p className="mx-auto mt-2 flex max-w-[19rem] items-center gap-2 rounded-2xl bg-accent px-4 py-2.5 text-sm font-bold text-white" role="status" aria-live="polite">
+        <p className="mx-auto mt-2 flex max-w-[19rem] items-center gap-2 rounded-2xl bg-accent px-4 py-2.5 text-sm font-semibold text-white" role="status" aria-live="polite">
           <TriangleAlert size={17} className="shrink-0" aria-hidden />
           <span>
             Chevauche {collisions.map((item) => `« ${item.subject.name} »`).join(' et ')} : écartez l’un des deux meubles.
@@ -282,7 +282,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
                 aria-pressed={active}
                 onClick={() => !active && store.selectItem(item.id)}
                 className={cn(
-                  'min-h-11 max-w-36 shrink-0 truncate rounded-full px-4 text-xs font-bold shadow-float',
+                  'min-h-11 max-w-36 shrink-0 truncate rounded-full px-4 text-xs font-semibold shadow-float',
                   active ? 'bg-brand text-white' : 'bg-white/95 text-ink',
                 )}
               >
@@ -311,15 +311,15 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[0.6875rem] text-muted">{subject.caption}</p>
-            <p className="truncate text-base leading-tight font-extrabold">{subject.name}</p>
-            <p className="text-xs font-bold text-ink-soft">{formatDimensions(subject.size, unit)}</p>
+            <p className="truncate text-base leading-tight font-semibold">{subject.name}</p>
+            <p className="text-xs font-semibold text-ink-soft">{formatDimensions(subject.size, unit)}</p>
           </div>
           {aiming && (
             <button
               type="button"
               disabled={!surfaceFound}
               onClick={store.requestPlace}
-              className="min-h-12 rounded-full bg-brand px-5 text-sm font-bold text-white disabled:opacity-40"
+              className="min-h-12 rounded-full bg-brand px-5 text-sm font-semibold text-white disabled:opacity-40"
             >
               Placer ici
             </button>
@@ -337,7 +337,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
                 aria-selected={tab === item.id}
                 onClick={() => setTab(tab === item.id ? null : item.id)}
                 className={cn(
-                  'flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-bold transition-colors sm:h-11 sm:flex-row sm:gap-1.5 sm:text-xs',
+                  'flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.6875rem] font-semibold transition-colors sm:h-11 sm:flex-row sm:gap-1.5 sm:text-xs',
                   tab === item.id ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft',
                 )}
               >
@@ -362,7 +362,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
                       disabled={value && itemCount >= MAX_ITEMS}
                       onClick={() => setAdding(value)}
                       className={cn(
-                        'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full text-xs font-bold disabled:opacity-40',
+                        'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold disabled:opacity-40',
                         adding === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft',
                       )}
                     >
@@ -397,7 +397,7 @@ export function ArHud({ mode, capabilities, choices, onClose, onOpenQuality, gyr
                           selected ? 'border-brand bg-brand-soft ring-1 ring-brand' : 'border-line bg-surface',
                         )}
                       >
-                        <span className="w-full truncate text-xs font-bold">{choice.name}</span>
+                        <span className="w-full truncate text-xs font-semibold">{choice.name}</span>
                         <span className="w-full truncate text-[0.625rem] text-muted">{choice.caption}</span>
                       </button>
                     </li>
@@ -473,7 +473,7 @@ function PhotoPanel({ capture }: { capture: CaptureActions }) {
       <section className={cn(!capture.guided && 'hidden')}>
         <div className="mb-2 flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-extrabold">Guide 4 points de vue</h3>
+            <h3 className="text-sm font-semibold">Guide 4 points de vue</h3>
             <p className="text-xs text-muted">
               {guide.active ? `${guide.done.length} sur ${CAPTURE_ANGLES.length} pris` : 'Face, 3/4 gauche, 3/4 droit et profil'}
             </p>
@@ -496,7 +496,7 @@ function PhotoPanel({ capture }: { capture: CaptureActions }) {
                 >
                   {done ? <Check size={20} aria-hidden /> : <Camera size={18} aria-hidden />}
                 </span>
-                <span className={cn('text-center text-[0.6875rem] leading-tight font-bold', done || next ? 'text-ink' : 'text-muted')}>
+                <span className={cn('text-center text-[0.6875rem] leading-tight font-semibold', done || next ? 'text-ink' : 'text-muted')}>
                   {angle.label}
                   <span className="sr-only">{done ? ' : pris' : next ? ' : à prendre' : ''}</span>
                 </span>
@@ -507,7 +507,7 @@ function PhotoPanel({ capture }: { capture: CaptureActions }) {
       </section>
 
       <section>
-        <h3 className="text-sm font-extrabold">Planche automatique</h3>
+        <h3 className="text-sm font-semibold">Planche automatique</h3>
         <p className="mb-2 text-xs text-muted">Quatre rendus avec les cotes, générés d’un coup sans bouger le téléphone.</p>
         <div className="flex flex-wrap gap-2">
           <ActionPill icon={LayoutGrid} disabled={busy} onClick={makeSheet(false)}>
@@ -539,7 +539,7 @@ function ActionPill({ icon: Icon, disabled, onClick, children }: { icon: LucideI
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-bold disabled:opacity-50"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold disabled:opacity-50"
     >
       <Icon size={16} aria-hidden />
       {children}
@@ -652,7 +652,7 @@ function ExportButton({ title, hint, busy, primary, onClick }: { title: string; 
     >
       <Download size={18} className="shrink-0" aria-hidden />
       <span className="min-w-0">
-        <span className="block text-sm font-bold">{busy ? 'Préparation du fichier…' : title}</span>
+        <span className="block text-sm font-semibold">{busy ? 'Préparation du fichier…' : title}</span>
         <span className={cn('block text-xs', primary ? 'text-white/80' : 'text-muted')}>{hint}</span>
       </span>
     </button>
@@ -686,7 +686,7 @@ function Toggle({ icon: Icon, selected, onClick, children }: { icon: LucideIcon;
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-xs font-bold',
+        'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold',
         selected ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-soft',
       )}
     >
@@ -713,7 +713,7 @@ function Range({ label, value, min, max, step, disabled, format, onChange }: Ran
     <div className={cn(disabled && 'opacity-50')}>
       <div className="mb-1 flex justify-between text-xs font-semibold text-ink-soft">
         <label htmlFor={id}>{label}</label>
-        <span className="font-bold text-ink tabular-nums">{disabled ? 'gyroscope' : format(value)}</span>
+        <span className="font-semibold text-ink tabular-nums">{disabled ? 'gyroscope' : format(value)}</span>
       </div>
       <input
         id={id}

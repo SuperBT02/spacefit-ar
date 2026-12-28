@@ -67,7 +67,7 @@ export function CreationsPage() {
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-brand">Mes créations</p>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Vos meubles sur-mesure</h1>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Vos meubles sur-mesure</h1>
           <p className="mt-2 max-w-xl text-ink-soft">
             Enregistrés automatiquement sur cet appareil, prêts à être retouchés dans le Studio ou testés chez vous.
           </p>
@@ -149,7 +149,7 @@ export function CreationsPage() {
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand">
             <Boxes size={26} aria-hidden />
           </span>
-          <h2 className="mt-5 text-xl font-extrabold">Aucune création pour l’instant</h2>
+          <h2 className="mt-5 text-xl font-semibold">Aucune création pour l’instant</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-soft">
             Dessinez une étagère, un caisson ou une table à vos mesures : le Studio l’enregistre ici dès la première pièce.
           </p>
@@ -200,7 +200,7 @@ function CreationCard({ creation, onDelete, onShare }: { creation: StoredCreatio
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>
-          <h2 className="truncate text-lg font-bold tracking-tight">{doc.name}</h2>
+          <h2 className="truncate text-lg font-semibold tracking-tight">{doc.name}</h2>
           <p className="text-xs text-muted">
             {pieceCount} {pieceCount > 1 ? 'pièces' : 'pièce'} · modifié le {dateFormat.format(updatedAt)}
           </p>
@@ -245,7 +245,7 @@ function CreationCard({ creation, onDelete, onShare }: { creation: StoredCreatio
               onClick={onDelete}
               onBlur={() => setConfirming(false)}
               autoFocus
-              className="min-h-11 rounded-full bg-accent px-4 text-sm font-bold text-white"
+              className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white"
             >
               Supprimer ?
             </button>

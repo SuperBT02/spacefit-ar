@@ -35,7 +35,7 @@ export function AddPanel() {
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="add-title">
-        <h2 id="add-title" className="mb-2.5 text-[0.6875rem] font-extrabold tracking-wider text-muted uppercase">
+        <h2 id="add-title" className="mb-2.5 text-xs font-semibold text-ink-soft">
           Ajouter une pièce
         </h2>
         <div className="grid grid-cols-3 gap-2">
@@ -45,7 +45,7 @@ export function AddPanel() {
               type="button"
               title={definition.hint}
               onClick={() => add(definition)}
-              className="flex h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface text-[0.6875rem] font-bold text-ink-soft transition-colors hover:border-brand hover:text-ink"
+              className="flex h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/70 bg-white/55 text-[0.6875rem] font-semibold text-ink-soft transition-colors hover:border-brand hover:text-ink"
             >
               <definition.icon size={20} className="text-brand" aria-hidden />
               {definition.label}
@@ -55,7 +55,7 @@ export function AddPanel() {
       </section>
 
       <section aria-labelledby="templates-title">
-        <h2 id="templates-title" className="mb-2.5 text-[0.6875rem] font-extrabold tracking-wider text-muted uppercase">
+        <h2 id="templates-title" className="mb-2.5 text-xs font-semibold text-ink-soft">
           Partir d’un modèle
         </h2>
         <div className="flex flex-col gap-2">
@@ -64,9 +64,9 @@ export function AddPanel() {
               key={template.id}
               type="button"
               onClick={() => useStudioStore.getState().loadDocument(template.create())}
-              className="rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-left transition-colors hover:border-brand"
+              className="rounded-2xl border border-white/70 bg-white/55 px-3.5 py-2.5 text-left transition-colors hover:border-brand"
             >
-              <span className="block text-sm font-bold">{template.label}</span>
+              <span className="block text-sm font-semibold">{template.label}</span>
               <span className="block text-xs text-muted">{template.hint}</span>
             </button>
           ))}

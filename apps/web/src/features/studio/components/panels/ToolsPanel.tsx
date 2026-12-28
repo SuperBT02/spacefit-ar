@@ -299,13 +299,13 @@ export function ToolsPanel() {
 
 function Tool({ icon: Icon, title, hint, children }: { icon: LucideIcon; title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-3.5">
+    <section className="rounded-2xl border border-white/70 bg-white/55 p-3.5">
       <div className="mb-3 flex items-center gap-2.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
           <Icon size={17} aria-hidden />
         </span>
         <div className="min-w-0">
-          <h3 className="text-sm font-extrabold">{title}</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-[0.6875rem] leading-tight text-muted">{hint}</p>
         </div>
       </div>
@@ -334,7 +334,7 @@ function ActionButton({ icon: Icon, primary, disabled, onClick, children }: Acti
       onClick={onClick}
       className={
         primary
-          ? 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 text-sm font-bold text-white hover:bg-brand-strong disabled:opacity-40'
+          ? 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-strong disabled:opacity-40'
           : 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold hover:bg-sunken/60 disabled:opacity-40'
       }
     >
@@ -350,7 +350,7 @@ function QuickAction({ icon: Icon, label, disabled, onClick }: { icon: LucideIco
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface text-[0.6875rem] font-bold text-ink-soft transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40"
+      className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border border-white/70 bg-white/55 text-[0.6875rem] font-semibold text-ink-soft transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40"
     >
       <Icon size={17} aria-hidden />
       {label}

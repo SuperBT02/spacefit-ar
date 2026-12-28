@@ -36,7 +36,7 @@ export function LayersPanel() {
   return (
     <section aria-labelledby="layers-title" className="flex min-h-0 flex-col">
       <div className="mb-2 flex items-center justify-between">
-        <h2 id="layers-title" className="text-[0.6875rem] font-extrabold tracking-wider text-muted uppercase">
+        <h2 id="layers-title" className="text-xs font-semibold text-ink-soft">
           Calques
         </h2>
         <span className="text-xs text-muted">
@@ -45,7 +45,7 @@ export function LayersPanel() {
       </div>
 
       {doc.rootIds.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line-strong px-3 py-5 text-center text-xs text-muted">
+        <p className="rounded-2xl border border-dashed border-ink/25 px-3 py-5 text-center text-xs text-muted">
           <Layers size={18} className="mx-auto mb-1.5" aria-hidden />
           Les pièces ajoutées apparaîtront ici.
         </p>
@@ -125,7 +125,7 @@ function LayerRow({ doc, id, depth, role }: LayerRowProps) {
             />
           ) : (
             <span className="min-w-0 truncate text-sm">
-              <span className={cn(selected ? 'font-bold' : 'font-semibold', depth > 0 && !selected && 'text-ink-soft')}>
+              <span className={cn(selected ? 'font-semibold' : 'font-semibold', depth > 0 && !selected && 'text-ink-soft')}>
                 {node.name}
               </span>
               {detail && <span className="text-xs text-muted"> · {detail}</span>}

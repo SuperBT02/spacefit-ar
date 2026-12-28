@@ -28,7 +28,7 @@ import { useStudioStore, type CutPreview } from '../store/studioStore';
 const CAMERA_FOV = 35;
 /** Distance d'accroche du magnétisme entre faces (1,5 cm). */
 const FACE_SNAP_DISTANCE = 0.015;
-const SELECTION_COLOR = '#c8683f';
+const SELECTION_COLOR = '#e8541a';
 
 const GHOST_MATERIAL = new MeshBasicMaterial({
   color: SELECTION_COLOR,
@@ -53,6 +53,8 @@ export function Viewport3D() {
       camera={{ fov: CAMERA_FOV, position: [1.8, 1.4, 2.4] }}
       onPointerMissed={(event) => event.type === 'click' && clearSelection()}
       className="touch-none"
+      // Fond transparent : les halos de l'application restent visibles derrière la pièce.
+      transparent
     >
       <StudioScene />
     </QualityCanvas>
@@ -107,8 +109,8 @@ function StudioScene() {
           sectionSize={1}
           cellThickness={0.6}
           sectionThickness={1.1}
-          cellColor="#b9b3a6"
-          sectionColor="#8f897c"
+          cellColor="#b4b8be"
+          sectionColor="#8e9297"
           fadeDistance={Math.max(12, radius * 14)}
           fadeStrength={1.5}
         />

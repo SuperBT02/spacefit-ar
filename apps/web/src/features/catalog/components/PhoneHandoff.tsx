@@ -32,7 +32,7 @@ export function PhoneHandoff({ arPath, productName }: PhoneHandoffProps) {
     <section aria-labelledby="handoff-title" className="flex items-center gap-4 rounded-card border border-line bg-surface p-4">
       <QrCode value={url} size={132} label={`QR code pour essayer ${productName} en réalité augmentée sur un téléphone`} />
       <div className="min-w-0 flex-1">
-        <h2 id="handoff-title" className="flex items-center gap-2 text-sm font-extrabold">
+        <h2 id="handoff-title" className="flex items-center gap-2 text-sm font-semibold">
           <Smartphone size={16} className="text-brand" aria-hidden />
           Continuer sur mon téléphone
         </h2>
@@ -48,7 +48,7 @@ export function PhoneHandoff({ arPath, productName }: PhoneHandoffProps) {
         <button
           type="button"
           onClick={copy}
-          className="mt-2.5 inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong px-3.5 text-xs font-bold hover:bg-sunken/60"
+          className="mt-2.5 inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong px-3.5 text-xs font-semibold hover:bg-sunken/60"
         >
           {copied ? <Check size={14} className="text-brand" aria-hidden /> : <Copy size={14} aria-hidden />}
           {copied ? 'Lien copié' : 'Copier le lien'}

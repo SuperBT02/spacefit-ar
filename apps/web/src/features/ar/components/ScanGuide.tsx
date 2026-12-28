@@ -62,7 +62,7 @@ export function ScanGuide({ surface, hint }: ScanGuideProps) {
           <Smartphone size={28} strokeWidth={1.75} />
         </span>
       </div>
-      <p className="text-sm leading-tight font-extrabold">{advice.title}</p>
+      <p className="text-sm leading-tight font-semibold">{advice.title}</p>
       <p className="mt-0.5 text-xs leading-snug font-medium text-white/85 text-pretty">{advice.detail}</p>
       <ol className="mt-2.5 flex justify-center gap-1.5" aria-label="Étapes du placement">
         {STEPS.map((label, index) => (
@@ -70,7 +70,7 @@ export function ScanGuide({ surface, hint }: ScanGuideProps) {
             key={label}
             aria-current={index === step ? 'step' : undefined}
             className={cn(
-              'rounded-full px-2.5 py-0.5 text-[0.6875rem] font-bold',
+              'rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold',
               index < step ? 'bg-white/25 text-white' : index === step ? 'bg-white text-ink' : 'bg-white/10 text-white/70',
             )}
           >

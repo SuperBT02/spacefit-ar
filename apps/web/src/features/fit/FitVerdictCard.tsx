@@ -45,7 +45,7 @@ export function FitVerdictCard({ size, name, onAdjust }: FitVerdictCardProps) {
   return (
     <section aria-labelledby={titleId} className="rounded-card border border-line bg-surface p-5">
       <div className="mb-1 flex items-center justify-between gap-3">
-        <h2 id={titleId} className="text-sm font-bold">
+        <h2 id={titleId} className="text-sm font-semibold">
           Ça rentre chez vous ?
         </h2>
         {filled && (
@@ -69,7 +69,7 @@ export function FitVerdictCard({ size, name, onAdjust }: FitVerdictCardProps) {
           <LengthInput label="Hauteur de la porte" value={door.height} onChange={(height) => setDoor({ height })} />
         </div>
       ) : (
-        <button type="button" onClick={() => setDoorOpen(true)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-xs font-bold hover:bg-sunken/60">
+        <button type="button" onClick={() => setDoorOpen(true)} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-xs font-semibold hover:bg-sunken/60">
           <DoorOpen size={15} aria-hidden />
           Vérifier aussi le passage de la porte
         </button>
@@ -84,7 +84,7 @@ export function FitVerdictCard({ size, name, onAdjust }: FitVerdictCardProps) {
                 <StatusIcon status={verdict.status} size={22} />
               </span>
               <div className="min-w-0">
-                <p className={cn('text-xl leading-tight font-extrabold tracking-tight', STATUS_STYLES[verdict.status].text)}>{summary.headline}</p>
+                <p className={cn('text-xl leading-tight font-semibold tracking-tight', STATUS_STYLES[verdict.status].text)}>{summary.headline}</p>
                 <p className="mt-0.5 text-xs text-ink-soft text-pretty">{summary.summary}</p>
               </div>
             </div>
@@ -98,7 +98,7 @@ export function FitVerdictCard({ size, name, onAdjust }: FitVerdictCardProps) {
                     <StatusIcon status={line.status} size={12} />
                   </span>
                   <p className="text-sm leading-snug">
-                    <span className="font-bold">{line.title}</span>
+                    <span className="font-semibold">{line.title}</span>
                     <span className="block text-xs text-ink-soft">{line.detail}</span>
                   </p>
                 </li>
@@ -117,7 +117,7 @@ export function FitVerdictCard({ size, name, onAdjust }: FitVerdictCardProps) {
         <button
           type="button"
           onClick={() => onAdjust(space)}
-          className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-bold text-white hover:bg-ink/85"
+          className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/85"
         >
           <Maximize2 size={15} aria-hidden />
           Ajuster le meuble à mon emplacement
@@ -165,7 +165,7 @@ function LengthInput({ label, value, onChange }: { label: string; value: number 
           }}
           onBlur={(event) => draft !== null && commit(event.currentTarget.value)}
           onKeyDown={(event) => event.key === 'Enter' && commit(event.currentTarget.value)}
-          className="w-full min-w-0 bg-transparent text-sm font-bold text-ink outline-none placeholder:font-normal placeholder:text-muted"
+          className="w-full min-w-0 bg-transparent text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted"
         />
         <span className="text-[0.6875rem] text-muted">cm</span>
       </div>
@@ -222,7 +222,7 @@ function FloorPlan({ verdict, space, name }: { verdict: FitVerdict; space: Space
         className={fits ? 'fill-brand/25 stroke-brand' : 'fill-accent/25 stroke-accent'}
         strokeWidth={1.5}
       />
-      <text x={centerX} y={top + (objectDepth * scale) / 2 + 4} textAnchor="middle" className="fill-ink text-[11px] font-bold">
+      <text x={centerX} y={top + (objectDepth * scale) / 2 + 4} textAnchor="middle" className="fill-ink text-[11px] font-semibold">
         {Math.round(objectWidth * 10) / 10} × {Math.round(objectDepth * 10) / 10}
       </text>
       <text x={centerX} y={PLAN_HEIGHT - 6} textAnchor="middle" className="fill-muted text-[10px] font-semibold">

@@ -117,7 +117,7 @@ export function GalleryPage() {
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-brand">Galerie</p>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             {photos && photos.length > 0
               ? `${photos.length} ${photos.length > 1 ? 'photos' : 'photo'} · ${subjects.length} ${subjects.length > 1 ? 'objets essayés' : 'objet essayé'}`
               : 'Vos essais en photo'}
@@ -144,7 +144,7 @@ export function GalleryPage() {
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-soft text-brand">
             <Images size={26} aria-hidden />
           </span>
-          <h2 className="mt-5 text-xl font-extrabold">Aucune photo pour l’instant</h2>
+          <h2 className="mt-5 text-xl font-semibold">Aucune photo pour l’instant</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-soft">
             Essayez un meuble dans votre pièce, puis touchez le déclencheur : la photo de l’objet dans son décor arrive ici.
           </p>
@@ -181,7 +181,7 @@ export function GalleryPage() {
                     aria-pressed={format === option}
                     onClick={() => setFormat(option)}
                     className={cn(
-                      'min-h-9 rounded-full px-3.5 text-xs font-bold uppercase',
+                      'min-h-9 rounded-full px-3.5 text-xs font-semibold uppercase',
                       format === option ? 'bg-surface text-ink shadow-sm' : 'text-muted',
                     )}
                   >
@@ -195,7 +195,7 @@ export function GalleryPage() {
           {compared.length > 0 && (
             <section aria-labelledby="compare-title" className="mb-6 rounded-card border border-line bg-surface p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 id="compare-title" className="flex items-center gap-2 text-base font-extrabold">
+                <h2 id="compare-title" className="flex items-center gap-2 text-base font-semibold">
                   <Layers size={17} className="text-brand" aria-hidden />
                   {compared.length === 2 ? 'Comparaison' : 'Photo sélectionnée'}
                   {compared.length === 1 && <span className="text-xs font-normal text-muted">— choisissez-en une seconde pour comparer</span>}
@@ -237,7 +237,7 @@ export function GalleryPage() {
                     className="relative block aspect-4/3 w-full bg-sunken"
                   >
                     <PhotoImage photo={photo} className="size-full object-cover object-[50%_30%]" />
-                    <span className="absolute top-2 left-2 rounded-full bg-black/65 px-2.5 py-1 text-[0.6875rem] font-bold text-white">{photo.label}</span>
+                    <span className="absolute top-2 left-2 rounded-full bg-black/65 px-2.5 py-1 text-[0.6875rem] font-semibold text-white">{photo.label}</span>
                     {isSelected && (
                       <span className="absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-brand text-white">
                         <Check size={15} strokeWidth={3} aria-hidden />
@@ -246,7 +246,7 @@ export function GalleryPage() {
                   </button>
                   <div className="flex items-center gap-1 p-2.5 pl-3.5">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold">{photo.subjectName}</p>
+                      <p className="truncate text-sm font-semibold">{photo.subjectName}</p>
                       <p className="truncate text-xs text-muted">
                         {formatDimensions(photo.subjectSize, unit)} · {dateFormat.format(photo.createdAt)}
                       </p>
