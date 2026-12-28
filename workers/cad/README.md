@@ -8,7 +8,7 @@ chaque sortie face à l'original** et rend un rapport de fidélité (EF-20 à EF
 | --- | --- | --- | --- |
 | STEP | OpenCASCADE (`cadquery-ocp`) | géométrie exacte | solide |
 | GLB, OBJ, STL | trimesh | maillage | maillage |
-| FBX | Blender, **absent ici** : refusé proprement | | |
+| FBX | Blender, **absent ici** : l'API le refuse à l'envoi | | |
 
 ```bash
 npm run worker:cad:setup   # environnement Python 3.12 isolé dans workers/cad/.venv

@@ -82,6 +82,10 @@ test('un artisan importe un fichier, confirme ses cotes, lit le rapport et l’a
   await expect(page.getByRole('alert').filter({ hasText: 'DWG' })).toContainText(/STEP.*DXF/);
   await expect(page.getByText('Aucun fichier importé pour l’instant.')).toBeVisible();
 
+  // Le FBX attend le convertisseur en ligne : refusé lui aussi, avec son conseil.
+  await page.locator('input[type=file]').setInputFiles(file('canape.fbx'));
+  await expect(page.getByRole('alert').filter({ hasText: 'FBX' })).toContainText(/STEP.*GLB/);
+
   // Envoi par lien signé, puis analyse : rien n'est converti avant la confirmation (EF-21).
   await page.locator('input[type=file]').setInputFiles(file('buffet-4-portes.step'));
   await expect(page.getByRole('heading', { name: /Vérifions les cotes/ })).toBeVisible({ timeout: 20_000 });

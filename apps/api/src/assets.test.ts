@@ -124,6 +124,13 @@ describe('accepted files (EF-20)', () => {
     expect(backend.assets.size).toBe(0);
   });
 
+  it('refuses an FBX for now, with the advice to export STEP or GLB', async () => {
+    const response = await call('POST', '/v1/assets', 'alice-token', { name: 'canape.fbx', sizeBytes: 1000 });
+    expect(response.status).toBe(415);
+    expect(((await response.json()) as { error: { message: string } }).error.message).toMatch(/FBX.*STEP.*GLB/);
+    expect(backend.assets.size).toBe(0);
+  });
+
   it('refuses an unknown format and a file over 200 MB before anything is stored', async () => {
     expect((await call('POST', '/v1/assets', 'alice-token', { name: 'notes.pdf', sizeBytes: 1000 })).status).toBe(415);
     expect((await call('POST', '/v1/assets', 'alice-token', { name: 'gros.step', sizeBytes: 200 * 1024 * 1024 + 1 })).status).toBe(413);

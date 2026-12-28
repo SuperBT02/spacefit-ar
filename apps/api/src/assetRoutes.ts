@@ -216,9 +216,12 @@ export function registerAssetRoutes(app: Hono<Env>, backend: Backend, options: A
     if (!body.success) return fail(c, 400, 'invalid_request', 'Nom ou taille du fichier invalide.');
     const format = formatFromFileName(body.data.name);
     if (!format.ok) {
-      return format.reason === 'dwg'
-        ? fail(c, 415, 'unsupported_format', 'Le DWG n’est pas lu. Exportez votre plan en STEP (3D) ou en DXF depuis votre logiciel.')
-        : fail(c, 415, 'unsupported_format', 'Format non pris en charge. Formats acceptés : STEP, GLB, OBJ, STL et FBX.');
+      const refusal: Record<typeof format.reason, string> = {
+        dwg: 'Le DWG n’est pas lu. Exportez votre plan en STEP (3D) ou en DXF depuis votre logiciel.',
+        fbx: 'Le FBX n’est pas encore lu. Exportez votre meuble en STEP ou en GLB depuis votre logiciel.',
+        unsupported: 'Format non pris en charge. Formats acceptés : STEP, GLB, OBJ et STL.',
+      };
+      return fail(c, 415, 'unsupported_format', refusal[format.reason]);
     }
     if (body.data.sizeBytes > MAX_ASSET_BYTES) return fail(c, 413, 'file_too_large', 'Ce fichier dépasse 200 Mo.');
     if (!launcher) return closed(c);

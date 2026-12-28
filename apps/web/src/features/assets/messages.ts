@@ -257,7 +257,7 @@ const ERRORS: Partial<Record<ApiErrorCode | 'network', string>> = {
   network: 'Connexion impossible. Vérifiez le réseau, puis réessayez.',
   unauthenticated: 'Votre session a expiré. Reconnectez-vous.',
   not_found: 'Ce fichier est introuvable.',
-  unsupported_format: 'Format non pris en charge. Formats acceptés : STEP, GLB, OBJ, STL et FBX.',
+  unsupported_format: 'Format non pris en charge. Formats acceptés : STEP, GLB, OBJ et STL.',
   file_too_large: 'Ce fichier dépasse 200 Mo.',
   upload_missing: 'Le fichier n’est pas arrivé en entier. Renvoyez-le.',
   quota_reached: 'Le nombre de conversions du mois est atteint.',
@@ -271,4 +271,5 @@ export function assetError(code: ApiErrorCode | 'network'): string {
   return ERRORS[code] ?? 'Une erreur est survenue. Réessayez dans un instant.';
 }
 
+export const FBX_REFUSAL = 'Le FBX n’est pas encore lu. Exportez votre meuble en STEP ou en GLB depuis votre logiciel.';
 export const DWG_REFUSAL = 'Le DWG n’est pas lu. Exportez votre plan en STEP (3D) ou en DXF depuis votre logiciel.';

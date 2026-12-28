@@ -22,16 +22,18 @@ export const MAX_ASSET_BYTES = 200 * 1024 * 1024;
 /** Écart maximal accepté entre l'original et un modèle converti : 0,5 mm (EF-22). */
 export const CONVERSION_TOLERANCE_M = 0.0005;
 
-const EXTENSIONS: Record<string, AssetFormat> = { step: 'step', stp: 'step', glb: 'glb', obj: 'obj', stl: 'stl', fbx: 'fbx' };
+// Le FBX reste un format prévu (il est dans `ASSET_FORMATS`), mais sa lecture demande Blender :
+// il est refusé à l'envoi tant que le convertisseur ne tourne pas sur Modal (décision du 28/12/2026).
+const EXTENSIONS: Record<string, AssetFormat> = { step: 'step', stp: 'step', glb: 'glb', obj: 'obj', stl: 'stl' };
 
-export type FormatCheck = { ok: true; format: AssetFormat } | { ok: false; reason: 'dwg' | 'unsupported' };
+export type FormatCheck = { ok: true; format: AssetFormat } | { ok: false; reason: 'dwg' | 'fbx' | 'unsupported' };
 
 /** Format d'après l'extension. Le type réel est revérifié par l'analyse, sur le contenu. */
 export function formatFromFileName(name: string): FormatCheck {
   const extension = /\.([A-Za-z0-9]+)$/.exec(name.trim())?.[1]?.toLowerCase() ?? '';
   const format = EXTENSIONS[extension];
   if (format) return { ok: true, format };
-  return { ok: false, reason: extension === 'dwg' ? 'dwg' : 'unsupported' };
+  return { ok: false, reason: extension === 'dwg' ? 'dwg' : extension === 'fbx' ? 'fbx' : 'unsupported' };
 }
 
 /* ── Analyse ─────────────────────────────────────────────────────────────────────────── */

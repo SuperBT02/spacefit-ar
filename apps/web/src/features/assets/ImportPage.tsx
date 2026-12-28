@@ -14,11 +14,12 @@ import { createAsset, listAssets, markUploaded, uploadFile } from './api';
 import { AssetStatusPill } from './components/AssetStatusPill';
 import { AssetThumb } from './components/AssetThumb';
 import { formatBytes, formatDeviation } from './format';
-import { ASSET_TEXT as T, assetError, DWG_REFUSAL } from './messages';
+import { ASSET_TEXT as T, assetError, DWG_REFUSAL, FBX_REFUSAL } from './messages';
 import { isWorking } from './useAsset';
 
-const FORMATS = ['STEP', 'GLB', 'OBJ', 'STL', 'FBX'] as const;
-const ACCEPT = '.step,.stp,.glb,.obj,.stl,.fbx';
+const FORMATS = ['STEP', 'GLB', 'OBJ', 'STL'] as const;
+// Le FBX et le DWG restent sélectionnables : ils sont refusés avec leur conseil, pas ignorés en silence.
+const ACCEPT = '.step,.stp,.glb,.obj,.stl,.fbx,.dwg';
 const POLL_MS = 2500;
 
 /** Ligne sous le nom d'un fichier : ce qu'on sait de lui à cette étape. */
@@ -78,7 +79,7 @@ export function ImportPage() {
       setMessage(null);
       // Refus avant tout envoi : le DWG avec son conseil (EF-20), puis la taille.
       const format = formatFromFileName(file.name);
-      if (!format.ok) return setMessage(format.reason === 'dwg' ? DWG_REFUSAL : assetError('unsupported_format'));
+      if (!format.ok) return setMessage(format.reason === 'dwg' ? DWG_REFUSAL : format.reason === 'fbx' ? FBX_REFUSAL : assetError('unsupported_format'));
       if (file.size > MAX_ASSET_BYTES) return setMessage(assetError('file_too_large'));
       if (file.size === 0) return setMessage('Ce fichier est vide.');
       setSending({ name: file.name, fraction: 0 });

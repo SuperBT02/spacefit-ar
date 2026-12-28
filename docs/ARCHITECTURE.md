@@ -1018,8 +1018,8 @@ l'essai en AR depuis la page du client sur un vrai téléphone.
 État au 2026-12-28, sur la branche `claude/project-thread-vbcalj`. Tout tourne en local, avec des
 fichiers fictifs ou publics ; aucun compte ni service n'a été créé pour cette phase.
 
-**Décisions de produit** (validées par Rayen le 28/12/2026) : formats STEP, GLB, OBJ, STL et FBX,
-DWG refusé, DXF reporté en phase 5 ; tolérance de 0,5 mm avec refus au-delà ; 200 Mo par fichier ;
+**Décisions de produit** (validées par Rayen le 28/12/2026) : formats STEP, GLB, OBJ et STL ; FBX
+refusé pour l'instant, DWG refusé, DXF reporté en phase 5 ; tolérance de 0,5 mm avec refus au-delà ; 200 Mo par fichier ;
 compte Modal utilisé seulement quand l'API sera en ligne.
 
 **Parcours** (EF-20 à EF-24).
@@ -1121,8 +1121,8 @@ phase de 10.6 (« le jeu de fichiers réels passe sous la tolérance ») reste o
 
 **Écarts et restes.**
 
-- FBX : accepté à l'envoi, mais sa lecture demande Blender, absent du poste. L'analyse échoue
-  proprement et rien n'est débité.
+- FBX : **refusé à l'envoi** avec le conseil d'exporter en STEP ou en GLB (décision de Rayen du
+  28/12/2026). Sa lecture demande Blender ; il reviendra avec le convertisseur sur Modal.
 - Envoi en un seul `PUT` par l'API, pas encore en plusieurs parties directement vers R2 (Uppy) :
   cela viendra avec le compte Cloudflare. Un Worker en ligne limite la taille d'une requête.
 - Suivi par relecture toutes les deux secondes, pas encore par Realtime.
