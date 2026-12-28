@@ -1,27 +1,55 @@
 # CLAUDE.md — SpaceFit AR
 
 Application web de fit mobilier 3D & AR (catalogue fabricants, studio CAO sur-mesure,
-test caméra à l'échelle 1:1, capture photo multi-angles). Projet portfolio PropTech :
-le code doit être propre, modulaire, typé strictement, et de qualité « SaaS en production ».
+test caméra à l'échelle 1:1, capture photo multi-angles). Le projet évolue d'un portfolio
+local vers un **SaaS pour artisans** (premier client visé) et leurs clients finaux. Le code
+doit être propre, modulaire, typé strictement, et de qualité « SaaS en production ».
+
+Deux cibles issues du même code :
+- **démo** : portfolio public, sans compte, données locales, GitHub Pages ;
+- **saas** : comptes, organisations, données en région UE, Cloudflare.
 
 Architecture détaillée : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — à relire avant toute
-modification structurelle (modèle de scène, historique, AR).
+modification structurelle (modèle de scène, historique, AR, données, jobs). Cible SaaS : §10.
+
+Référence fonctionnelle : **Cahier des charges du 24 décembre 2026**
+(https://claude.ai/artifact/VFEEwq2EozW1MxiCL9KZck). Ses exigences sont numérotées `EF-xx` ;
+un commit ou un test qui en réalise une la cite. En cas d'écart entre ce fichier et le cahier
+des charges, le signaler à Rayen au lieu de trancher seul.
+
+**Le cœur existant (`packages/core`, ancien `src/core`) ne se réécrit pas sans validation de
+phase.** On l'étend par ajout (nouvelle commande, nouveau nœud, migration de schéma testée) ;
+toute refonte d'un module existant se propose d'abord à Rayen.
 
 ## Règle d'échelle (non négociable)
 
 - **1 unité Three.js = 1 mètre**, partout : core, scène, catalogue, AR, exports GLB/USDZ.
 - L'UI affiche et saisit en **cm** (1 décimale) ou mm. Toute conversion passe par
-  `src/core/units` (`cm()`, `mm()`, `toCm()`, `formatCm()`…). Jamais de `* 100` / `/ 100` épars.
+  `packages/core/src/units` (`cm()`, `mm()`, `toCm()`, `formatCm()`…). Jamais de `* 100` / `/ 100` épars.
 - Axes : **Y vers le haut**, sol à `y = 0`, face avant vers `+Z`.
   Dimensions produit : **L = X (largeur), P = Z (profondeur), H = Y (hauteur)**.
 - Un objet posé a `boundingBox.min.y === 0`. Aucune mise à l'échelle n'est appliquée en AR.
+- La règle vaut aussi pour **tout fichier importé** : le pipeline convertit en mètres, `Y` vers
+  le haut, `min.y = 0`, puis remesure chaque sortie. Un format sans unité (OBJ, STL) exige une
+  confirmation des cotes par l'utilisateur.
+- Une mesure AR est affichée avec sa marge et ne déclenche jamais seule une fabrication :
+  il faut une **version figée approuvée** et un **relevé sur place confirmé par l'artisan**
+  (EF-06). Le passage « en fabrication » est impossible sans les deux.
+- L'**original CAO est conservé intact** et reste la référence de fabrication (EF-24) ; tout
+  ce que l'application affiche en est dérivé.
+- **DWG refusé** à l'import, avec le conseil d'exporter en STEP ou en DXF (EF-20).
+- Chaque conversion produit un **rapport de fidélité** : écart maximal, nombre de pièces,
+  éléments ignorés ; rejet au-delà de la tolérance (EF-22).
 - Rotations stockées en radians, affichées en degrés (snap 15° par défaut).
 
 ## Stack
 
 React 19 · Vite 8 · TypeScript 6.0 strict · Tailwind CSS v4 · lucide-react · three ·
 @react-three/fiber · @react-three/drei · three-bvh-csg · @react-three/xr · zustand + immer ·
-idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate · qrcode-generator. Pas d'autre dépendance sans la justifier.
+idb-keyval · react-router (HashRouter, imposé par GitHub Pages) · fflate · qrcode-generator. Pas d'autre dépendance (ni service cloud) sans la justifier : taille, maintenance, licence, coût.
+
+Stack SaaS retenue et phase d'arrivée de chaque outil : `docs/ARCHITECTURE.md` §10.3. Ne pas
+installer un outil avant sa phase.
 
 Versions épinglées volontairement (stabilité) :
 - `three` et `@types/three` à la **même** version exacte (0.187.0) — les monter ensemble.
@@ -37,7 +65,16 @@ npm run build        # tsc -b && vite build — doit passer sans erreur à la fi
 npm run preview      # sert le build
 npm run typecheck    # tsc -b --noEmit
 npm run lint         # eslint
-npm run test         # vitest run (core : unités, document, historique, CSG)
+npm run test         # vitest run dans chaque workspace (core, web, api, contracts)
+npm run db:start     # Postgres Supabase local (Docker requis), migrations appliquées
+npm run db:test      # tests d'isolation pgTAP entre deux organisations
+npm run db:reset     # rejoue toutes les migrations sur une base vide
+npm run db:stop
+npm run db:start:full    # base + connexion + REST, pour l'API et les parcours
+npm run env:local        # écrit les réglages locaux (ignorés par git)
+npm run test:integration # API sur Supabase local, deux ateliers
+npm run test:e2e         # parcours Playwright de la cible saas
+npm run dev:saas -w @spacefit/web   # front avec comptes ; API : npm run dev -w @spacefit/api
 ```
 
 Sur smartphone : même réseau Wi-Fi, ouvrir `https://<ip-du-pc>:5173`, accepter le certificat
@@ -45,18 +82,36 @@ auto-signé. La caméra et WebXR exigent HTTPS.
 
 ## Organisation du code
 
+Monorepo npm workspaces (depuis la phase SaaS 1). Les commandes se lancent à la racine.
+
 ```
-src/app        shell, routes, layout, providers
-src/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist
-src/three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
-src/features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
-src/stores     stores zustand transverses (creations, gallery, prefs)
-src/lib        persistance IndexedDB, utilitaires navigateur
-src/ui         design system (Button, Sheet, NumberInputCm…)
+apps/web            application React : src/{app,features,three,stores,lib,ui}, tools/render-harness
+apps/api            Hono sur Cloudflare Workers
+packages/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist
+packages/contracts  schémas Zod partagés : API, puis jobs, EditPlan, RenderRecipe
+infra/db            Supabase : migrations SQL, politiques RLS, tests d'isolation pgTAP
+workers/cad         (phase 3) Python sur Modal : OpenCASCADE, contrôle dimensionnel
+workers/blender     (phases 3 et 5) Python sur Modal : scripts bpy versionnés
 ```
 
+Dans `apps/web/src` :
+
+```
+app        shell, routes, layout, providers
+three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
+features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
+           account | projects | client (cible saas seulement)
+stores     stores zustand transverses (creations, gallery, prefs)
+lib        persistance IndexedDB, utilitaires navigateur
+ui         design system (Button, Sheet, NumberInputCm…)
+```
+
+Imports : `@/…` désigne `apps/web/src` ; le cœur s'importe par `@spacefit/core/<module>`
+(alias Vite, Vitest et `paths` TypeScript vers `packages/core/src`).
+
 Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` utilisable partout.
-**`src/core` n'importe jamais React, R3F ni un fichier de `features`.**
+`contracts` ne dépend que de Zod ; `api` dépend de `core` et `contracts`, jamais de `web`.
+**`packages/core` n'importe jamais React, R3F, le DOM ni un fichier de `apps`.**
 
 ## Modèle de scène, CSG et historique
 
@@ -64,7 +119,7 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
   (`nodes: Record<NodeId, SceneNode>`), versionné (`schemaVersion`).
 - Nœuds : `primitive` | `group` | `boolean` (union/subtract/intersect) | `shell` (Vider).
   Couper / Vider / Attacher **ajoutent un nœud** : jamais de modification destructive.
-- Chemin de rendu unique : `src/three/buildSceneObject.ts` (document → graphe Three.js),
+- Chemin de rendu unique : `apps/web/src/three/buildSceneObject.ts` (document → graphe Three.js),
   utilisé par la visionneuse, les vignettes hors écran, et plus tard l'AR, les exports et
   la capture. Géométries (`getPrimitiveGeometry`) et matières (`getMaterial`) viennent de
   caches partagés : ne jamais les `dispose()` depuis un composant.
@@ -77,6 +132,9 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Les interactions continues (gizmo, slider) sont regroupées en **transaction**
   (`beginTransaction` / `commitTransaction`) = une seule entrée d'historique.
 - Sélection, caméra, outil actif : état UI, non historisé.
+- **À venir, document v2** (phase SaaS 3) : nœud `asset` (référence et empreinte d'un fichier
+  importé, jamais son contenu) et matières par pièce. Migration v1 → v2 pure et testée ; la v1
+  reste lisible (créations locales, liens partagés).
 
 ## Studio (Phase 2) — points d'attention
 
@@ -97,7 +155,7 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Qualité : `three/quality.ts` et `three/stage/ambiances.ts` n'importent pas Three.js
   (utilisés par l'interface) ; tout canvas 3D passe par `QualityCanvas` + `StudioStage`.
 - Persistance : `lib/persistence/creations.ts` (IndexedDB, sauvegarde automatique du Studio).
-- `tools/render-harness/` : banc de rendu de développement (visuels de maquette / README),
+- `apps/web/tools/render-harness/` : banc de rendu de développement (visuels de maquette / README),
   hors build.
 
 ## Lots 2 et 3 — points d'attention
@@ -152,6 +210,90 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 - Exports : `exportModel.ts` (USDZ pour AR Quick Look iOS, GLB). Les maillages multi-matières
   issus du CSG sont éclatés par matière avant export.
 
+## Environnements et parité dev / prod
+
+La même pile sert de la phase 0 à la phase 6 : on ne développe pas sur une technologie pour
+en déployer une autre.
+
+| Environnement | Front | API | Base et connexion | Fichiers | Calcul CAO et rendu |
+| --- | --- | --- | --- | --- | --- |
+| **Démo portfolio** | GitHub Pages, statique, publique, sans compte | aucune | aucune (IndexedDB) | aucun | aucun |
+| **Développement** | Vite local | `wrangler dev` | Supabase local (CLI, Docker) | simulé en local | mode simulé, puis Modal |
+| **Test / MVP** | hébergement HTTPS gratuit (Cloudflare Pages ou Workers ; Vercel possible) | Hono sur Workers, qui sert aussi de proxy vers l'API Claude | Supabase UE, offre Free | R2 UE | Modal |
+| **Production** | Cloudflare | Hono sur Cloudflare Workers | Supabase UE, offre Pro au passage en charge | Cloudflare R2 UE, liens signés de courte durée | Modal |
+
+- **Supabase (UE) de bout en bout** pour la base et la connexion : mêmes migrations, mêmes
+  politiques RLS et mêmes tests d'isolation dans tous les environnements. Les quatre
+  barrières (base, API, fichiers, workers) existent dès le développement.
+- **Modal est la seule cible de calcul** pour OpenCASCADE et Blender Cycles : conteneurs
+  isolés, sans réseau, coût nul au repos. **Aucun worker GPU local n'est requis** sur le poste
+  de développement. Phases 0 à 2 : mode simulé ou léger (`JOBS_MODE=mock`, réponses
+  enregistrées) derrière la même interface de job ; les jobs Modal réels s'activent en phase 3
+  (CAO) et en phase 5 (rendu).
+- **La démo portfolio n'est jamais utilisée pour le service commercial** (GitHub Pages
+  l'interdit). Elle reste publique, sans compte et sans appel serveur.
+- Un environnement ne lit jamais les données ni les secrets d'un autre. Le choix de la cible
+  se fait au build (`VITE_TARGET=demo | saas`), jamais par un test du nom de domaine.
+- Aucun compte, service payant ou projet cloud n'est créé sans l'accord de Rayen.
+
+## SaaS : données et sécurité
+
+- Chaque table porte `org_id` et une politique RLS, refus par défaut. **Toute migration ajoute
+  ou met à jour son test d'isolation entre deux organisations.**
+- L'API déduit l'`org_id` de l'adhésion en base, jamais de la requête.
+- Rôles à trois niveaux : plateforme (`super_admin`), organisation (`owner`, `member`), projet
+  (`client`). Un client final n'est jamais membre d'une organisation.
+- Fichiers : bucket privé, clés `org/{orgId}/…`, URL signées de courte durée.
+- Aucun secret dans le dépôt ni dans le bundle web. Aucun appel LLM depuis le navigateur.
+- Une `DocumentVersion` est immuable ; une approbation vise une version précise.
+- Pas de données de vrais clients avant les formalités INPDP (Tunisie), ni de clients UE avant
+  la conformité RGPD. En développement : données fictives uniquement.
+
+## Projets clients (phase SaaS 2) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.10.
+
+- **Le client final n'a aucune politique RLS sur les tables.** Il passe uniquement par les fonctions
+  `guest_*` de la base, qui vérifient son invitation pour un projet. Ne jamais lui ouvrir une table.
+- Version, invitation, commentaire, relevé et fabrication s'écrivent par des fonctions de la base, pas par
+  un `insert` direct : c'est elles qui tiennent l'enchaînement (EF-03, EF-06).
+- Les cotes d'une version sont mesurées par l'API sur le document lu en base, jamais reprises de la requête.
+- Toute longueur est en mètres dans la base, l'API et les contrats ; l'interface saisit en cm par
+  `features/projects/format.ts` (`fromField`, `toField`), qui passe par `core/units`.
+- Aucun prix sur les écrans du client tant que les devis ne sont pas spécifiés.
+- Le serveur de développement de Rayen tourne souvent déjà : `E2E_WEB_URL=http://localhost:5173 npm run test:e2e`.
+
+## SaaS : IA et workers
+
+- L'IA produit un `EditPlan` JSON validé, exécuté par les commandes de `core/commands`. Elle ne
+  modifie jamais le document ni la géométrie directement.
+- Changement de cotes par IA : **meubles paramétriques seulement**. Sur un fichier importé, l'IA
+  ne change que les matières.
+- Les longueurs venant de l'IA portent leur unité (`{ value, unit }`) ; `core/units` convertit.
+  Les cotes affichées sont mesurées sur le résultat, jamais reprises de la réponse.
+- Rendu : l'IA produit une `RenderRecipe`, lue par nos scripts `bpy`. **Aucun code généré n'est
+  exécuté**, sauf future voie expérimentale en microVM jetable, sans réseau ni secret.
+- Un fichier client est non fiable : conversion en bac à sable, scripts intégrés désactivés.
+- Tout job a une clé d'idempotence, une durée maximale et un quota réservé puis confirmé ou rendu.
+  **Un rendu ou une conversion en échec ne débite pas le quota** (EF-34).
+
+### API Claude : test et garde-fous
+
+- La clé vit **uniquement côté serveur** (secret Cloudflare, `.dev.vars` non commité en
+  local). **Jamais de variable `VITE_`**, jamais dans le bundle, jamais dans le dépôt. Le
+  navigateur appelle notre API, qui appelle Claude.
+- En test : crédits API mensuels inclus dans l'abonnement Max (100 $ par mois, vérifié le
+  24/12/2026). Ils sont distincts de l'usage de Claude Desktop et de Claude Code, se réclament
+  en liant une organisation Claude Console, ne se reportent pas d'un mois à l'autre, et les
+  appels s'arrêtent quand ils sont épuisés si aucun crédit n'a été acheté. Les conditions de
+  ces crédits (« Supplemental Credit Terms ») restent à lire avant d'y brancher de vrais
+  clients : en production, prévoir une organisation Console facturée à l'usage.
+- **Plafond avant revenus : 50 $ par mois**, appliqué deux fois : limite de dépense de
+  l'espace de travail dans la Console, et budget tenu par notre passerelle IA (refus poli une
+  fois atteint, par organisation et au total).
+- Plan d'édition structuré (`EditPlan`) uniquement : **aucune exécution de code arbitraire en
+  production**.
+
 ## Conventions TypeScript
 
 - `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`.
@@ -164,8 +306,15 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 
 ## Conventions 3D / R3F
 
-- Aucun asset externe (modèles, HDRI, textures distantes) : géométries et textures PBR
-  **procédurales** (canvas), générées une fois et mises en cache.
+- **Aucun asset non maîtrisé** (modèle, HDRI, texture ou police venant d'un CDN tiers).
+  Interface, catalogue et démo restent **procéduraux** (géométries et textures PBR canvas,
+  générées une fois et mises en cache). Un modèle client n'entre que par le pipeline d'import
+  et n'est lu que par URL signée.
+- **Nuance en mode SaaS** : les assets externes autorisés sont ceux de l'organisation, sortis
+  de notre pipeline. Ils passent par un cache borné (clé = empreinte du dérivé), et tout ce
+  qui en sort est libéré strictement (`dispose` des géométries, matières et textures) : un
+  GLB client peut peser 20 Mo, une fuite se paie sur mobile. Les caches partagés procéduraux
+  gardent leur règle : jamais de `dispose` depuis un composant.
 - Libérer géométries, matériaux et textures créés manuellement (`dispose`) au démontage.
 - Ne jamais créer d'objets Three dans le corps d'un rendu sans `useMemo`.
 - Pas de `setState` React dans `useFrame` : muter les refs.
@@ -181,21 +330,31 @@ Dépendances autorisées : `core` ← `three` ← `features` ← `app`, et `ui` 
 
 - Mobile-first pour l'AR et le catalogue, ergonomie desktop pour le Studio.
 - Langue de l'interface : **français**. Code, noms de variables et commits : anglais.
-- Tailwind v4, tokens dans `@theme` (`src/styles/index.css`) ; pas de couleurs en dur.
+- Tailwind v4, tokens dans `@theme` (`apps/web/src/styles/index.css`) ; pas de couleurs en dur.
+- Style validé le 28/12/2026 : fond de halos flous, verre, gris/blanc/noir et un seul accent orange,
+  Host Grotesk. Il vit dans `apps/web/src/styles/atmosphere.css` (classes `sf-*` : `sf-scene`,
+  `sf-glass`, `sf-glass-strong`, `sf-glass-dark`, `sf-card`, `sf-title`, `sf-rise`…) et le composant
+  `Halos`. Une grille de cartes répétées utilise `sf-card` (sans flou d'arrière-plan), le verre
+  flouté est réservé aux barres et aux panneaux : trop de surfaces floutées coûtent cher sur téléphone.
+- White-label : la marque d'une organisation surcharge les variables CSS à l'exécution, avec
+  contraste AA vérifié. Aucun CSS libre.
 - Accessibilité : boutons icône avec `aria-label`, focus visible, cibles tactiles ≥ 44 px.
 - Toujours gérer : permission caméra refusée, HTTPS absent, WebXR non supporté.
 
-## Hébergement : GitHub Pages
+## Hébergement de la démo : GitHub Pages
 
-L'application est un site 100 % statique publié sur GitHub Pages (HTTPS natif, requis pour
+Cette section ne concerne que la **démo**. GitHub Pages n'autorise pas un SaaS commercial : la
+cible `saas` est servie par Cloudflare, avec `BrowserRouter` et une préproduction.
+
+La démo est un site 100 % statique publié sur GitHub Pages (HTTPS natif, requis pour
 la caméra et WebXR sur smartphone).
 
 - **`base` Vite** : `/` en dev ; en build de production, `/<nom-du-dépôt>/`, déduit de
   `GITHUB_REPOSITORY` (CI) ou de `git remote get-url origin` (build local). `VITE_BASE`
-  permet de le forcer. Voir `resolveBase` dans `vite.config.ts`.
+  permet de le forcer. Voir `resolveBase` dans `apps/web/vite.config.ts`.
 - **Aucun chemin absolu** vers un asset dans le code (`/image.png` casserait sous
   `/<dépôt>/`) : importer l'asset ou utiliser `import.meta.env.BASE_URL`.
-- **Routage** : `HashRouter` uniquement (`/#/studio`). Jamais de `BrowserRouter` ni de route
+- **Routage (démo)** : `HashRouter` uniquement (`/#/studio`). Jamais de `BrowserRouter` ni de route
   qui dépende d'une réécriture serveur : un rafraîchissement donnerait un 404 sur Pages.
 - **Déploiement** : `.github/workflows/deploy.yml` (lint + tests + build puis
   `actions/deploy-pages`) se déclenche **uniquement sur un push vers `prod`**.
@@ -223,7 +382,7 @@ Règles de commit et de push :
 
 ## Workflow
 
-- Travail par phases (0 → 4). **À la fin de chaque phase : `npm run build` sans erreur
+- Phases 0 → 4 du portfolio, puis phases SaaS 0 → 6 (`docs/ARCHITECTURE.md` §10.6). **À la fin de chaque phase : `npm run build` sans erreur
   TypeScript, puis attendre la validation de Rayen avant la phase suivante.**
 - Toute logique du core est couverte par des tests Vitest (`*.test.ts` à côté du fichier).
 - Commits : Conventional Commits en anglais (`feat(studio): add hollow tool`).

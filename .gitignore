@@ -6,3 +6,8 @@ dist-ssr
 .DS_Store
 .vite
 coverage
+.dev.vars
+.wrangler
+dist-saas
+test-results
+playwright-report

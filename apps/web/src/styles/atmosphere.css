@@ -1,0 +1,179 @@
+/*
+ * Atmosphère commune à toute l'application : fond de halos flous animés, surfaces en verre,
+ * titres serrés, entrées animées. Importé dans la couche `components` : une classe utilitaire
+ * Tailwind posée sur le même élément garde le dernier mot.
+ * Les couleurs sont des variables, surchargeables par la marque d'une organisation.
+ */
+:root {
+  --sf-ink: #0e0e0e;
+  --sf-soft: #3a3c3f;
+  --sf-muted: #5b5e62;
+  --sf-ground: #e4e6e9;
+  --sf-signal: #c7420f;
+  --sf-star: #e8541a;
+  --sf-on-ink: #ffffff;
+  --sf-halo-1: #ffffff;
+  --sf-halo-2: #b9c6d8;
+  --sf-halo-3: #f3c7a6;
+  --sf-halo-4: #d7dccf;
+}
+
+.sf-scene {
+  position: relative;
+  isolation: isolate;
+  /* `clip` et non `hidden` : rien ne déborde sur le côté, et la barre du haut reste collante. */
+  overflow-x: clip;
+  min-height: 100dvh;
+  background: var(--sf-ground);
+  color: var(--sf-ink);
+}
+
+.sf-scene :focus-visible {
+  outline: 2px solid var(--sf-ink);
+  outline-offset: 3px;
+}
+
+/* ── Fond : quatre halos flous qui dérivent. Seul `transform` est animé (peu coûteux). ──
+   Le calque est fixe : les halos restent en place quand la page défile. Leur taille suit la
+   largeur de la fenêtre, pour que le fond ne paraisse pas uni sur un grand écran. */
+.sf-halos {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sf-halo {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  filter: blur(clamp(72px, 7.5vw, 120px));
+  will-change: transform;
+}
+.sf-halo-1 { width: clamp(300px, 46vw, 760px); left: -10%; top: -12%; background: var(--sf-halo-1); animation: sf-drift-a 19s ease-in-out infinite alternate; }
+.sf-halo-2 { width: clamp(280px, 38vw, 640px); right: -12%; top: 14%; background: var(--sf-halo-2); animation: sf-drift-b 23s ease-in-out infinite alternate; }
+.sf-halo-3 { width: clamp(230px, 30vw, 520px); left: -4%; bottom: 4%; background: var(--sf-halo-3); animation: sf-drift-c 21s ease-in-out infinite alternate; }
+.sf-halo-4 { width: clamp(260px, 36vw, 600px); right: 2%; bottom: -14%; background: var(--sf-halo-4); animation: sf-drift-a 27s ease-in-out infinite alternate-reverse; }
+
+/* ── Verre ─────────────────────────────────────────────────────────────────────────── */
+.sf-glass {
+  background: rgb(255 255 255 / 0.34);
+  border: 1px solid rgb(255 255 255 / 0.62);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.22),
+    0 14px 32px -18px rgb(20 22 28 / 0.32);
+}
+/* Verre plus opaque : barres de navigation et panneaux posés sur une image ou une vue 3D. */
+.sf-glass-strong {
+  background: rgb(255 255 255 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 14px 32px -18px rgb(20 22 28 / 0.32);
+}
+.sf-glass-dark {
+  background: rgb(14 14 14 / 0.88);
+  color: var(--sf-on-ink);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 16px 30px -16px rgb(0 0 0 / 0.5);
+}
+/* Carte répétée (grilles de meubles, listes) : même allure que le verre, sans flou
+   d'arrière-plan. Une grille entière de surfaces floutées coûte trop cher sur téléphone. */
+.sf-card {
+  background: rgb(255 255 255 / 0.46);
+  border: 1px solid rgb(255 255 255 / 0.66);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 14px 32px -18px rgb(20 22 28 / 0.32);
+}
+/* Carte d'une étape de compte : du verre à partir de la largeur d'un ordinateur, rien sur téléphone. */
+@media (min-width: 1024px) {
+  .lg\:sf-step-card {
+    background: rgb(255 255 255 / 0.34);
+    border: 1px solid rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 24px 60px -30px rgb(20 22 28 / 0.4);
+  }
+}
+/* Sans flou d'arrière-plan (anciens navigateurs) ou si l'utilisateur réduit la transparence :
+   surfaces presque opaques, le texte reste lisible. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sf-glass { background: rgb(255 255 255 / 0.86); }
+  .sf-glass-strong { background: rgb(255 255 255 / 0.94); }
+  .sf-glass-dark { background: var(--sf-ink); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sf-glass, .sf-glass-strong, .sf-card { background: rgb(255 255 255 / 0.94); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .sf-glass-dark { background: var(--sf-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Téléphones modestes : flou plus léger, halos moins étendus. */
+@media (max-resolution: 1.5dppx) and (max-width: 767px), (update: slow) {
+  .sf-glass, .sf-glass-strong, .sf-glass-dark { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .sf-halo { filter: blur(48px); }
+}
+
+/* ── Typographie ───────────────────────────────────────────────────────────────────── */
+.sf-wordmark { font-weight: 800; letter-spacing: -0.075em; line-height: 0.8; white-space: nowrap; font-size: clamp(4.5rem, 26.5vw, 6.5rem); }
+.sf-wordmark > span { display: inline-block; animation: sf-letter 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Très grand titre d'accueil : gras et serré, mais chaque lettre reste lisible. */
+.sf-display { font-weight: 800; letter-spacing: -0.04em; line-height: 0.86; }
+.sf-display > span { display: block; animation: sf-line 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sf-display > span:nth-child(2) { animation-delay: 0.12s; }
+.sf-display > span:nth-child(3) { animation-delay: 0.24s; }
+.sf-title { font-weight: 500; letter-spacing: -0.045em; line-height: 1.02; }
+.sf-title > span { display: block; animation: sf-line 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sf-title > span:nth-child(2) { animation-delay: 0.12s; }
+.sf-star { color: var(--sf-star); }
+
+/* ── Entrées ───────────────────────────────────────────────────────────────────────── */
+.sf-rise { animation: sf-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sf-settle { animation: sf-settle 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both; }
+.sf-fade { animation: sf-fade 0.6s ease-out both; }
+.sf-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 26%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); animation: sf-sheen 1.6s ease-out 1.2s both; pointer-events: none; }
+.sf-ping { animation: sf-ping 2.2s ease-out 1.2s infinite; }
+.sf-caret { animation: sf-blink 1.1s steps(1) infinite; }
+
+@keyframes sf-rise { from { opacity: 0; transform: translateY(22px) scale(0.97); } }
+@keyframes sf-settle { from { opacity: 0; transform: translateY(-26px) scale(1.04); } }
+@keyframes sf-fade { from { opacity: 0; } }
+@keyframes sf-letter { from { opacity: 0; transform: translateY(60%); filter: blur(10px); } }
+@keyframes sf-line { from { opacity: 0; transform: translateY(18px); filter: blur(8px); } }
+@keyframes sf-sheen { from { transform: translateX(-140%) skewX(-18deg); } to { transform: translateX(520%) skewX(-18deg); } }
+@keyframes sf-ping { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes sf-blink { 50% { opacity: 0; } }
+@keyframes sf-drift-a { to { transform: translate(90px, 70px) scale(1.2); } }
+@keyframes sf-drift-b { to { transform: translate(-110px, -60px) scale(0.85); } }
+@keyframes sf-drift-c { to { transform: translate(120px, -90px) scale(1.25); } }
+
+/* Animations réduites : rien ne reste caché le temps d'un délai d'entrée. */
+@media (prefers-reduced-motion: reduce) {
+  .sf-scene *,
+  .sf-scene *::before {
+    animation-delay: 0s !important;
+  }
+  .sf-halo,
+  .sf-ping,
+  .sf-sheen {
+    animation: none;
+  }
+}
+
+@media print {
+  .sf-halos {
+    display: none;
+  }
+  .sf-scene {
+    background: #ffffff;
+  }
+}

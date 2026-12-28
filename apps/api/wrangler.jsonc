@@ -1,0 +1,11 @@
+{
+  // API SpaceFit : Hono sur Cloudflare Workers. `npm run dev -w @spacefit/api` la lance en local,
+  // sans compte Cloudflare. Les secrets locaux vivent dans `.dev.vars` (voir `.dev.vars.example`).
+  "name": "spacefit-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "alias": {
+    "@spacefit/core": "../../packages/core/src"
+  },
+  "dev": { "port": 8787 }
+}

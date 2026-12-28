@@ -1,0 +1,4 @@
+# Copier en `.dev.vars` (jamais commité). Valeurs affichées par `npx supabase status --workdir infra/db`.
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_PUBLISHABLE_KEY=
+ALLOWED_ORIGINS=http://localhost:5173
