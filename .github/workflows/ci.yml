@@ -112,6 +112,8 @@ jobs:
   # ni `prod`. Inactif tant que Rayen n'a pas posé, dans Settings › Secrets and variables › Actions :
   #   variable DEPLOY_TEST = true
   #   secrets  CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID
+  #   secrets  VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY et VITE_API_URL (réglages du site de
+  #            test : le dépôt est public, ils n'y figurent pas)
   # Les migrations de la base de test ne sont PAS appliquées ici : elles restent une étape manuelle.
   deploy-test:
     name: Mise en ligne de la version de test
@@ -133,4 +135,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
           WRANGLER_SEND_METRICS: 'false'
