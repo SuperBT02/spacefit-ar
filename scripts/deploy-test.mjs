@@ -8,7 +8,7 @@
 // siennes dans `apps/web/.env.test.local` (ignoré par git, modèle : `.env.test.local.example`) ou
 // dans les variables d'environnement (intégration continue). L'API garde les siennes dans ses
 // secrets Cloudflare (voir `apps/api/wrangler.jsonc`). Prérequis, une fois : `npx wrangler login`.
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync } from 'node:fs';
 
 const WEB_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_API_URL'];
@@ -39,12 +39,49 @@ function webEnv() {
   return { VITE_MAX_ASSET_MB: '50', ...values };
 }
 
+/**
+ * En intégration continue, les journaux sont publics : toute adresse de l'environnement de test y
+ * est masquée (celles que `wrangler` affiche après une publication, et les réglages du front).
+ */
+const PUBLIC_LOGS = Boolean(process.env.CI);
+const hidden = new Set();
+
+function hide(value) {
+  if (!value) return;
+  hidden.add(value);
+  try {
+    hidden.add(new URL(value).host);
+  } catch {
+    // Pas une adresse (la clé publishable, par exemple) : la valeur entière suffit.
+  }
+}
+
+function redact(text) {
+  let out = text;
+  // Les plus longues d'abord, pour qu'une adresse complète ne laisse pas un reste lisible.
+  for (const value of [...hidden].sort((a, b) => b.length - a.length)) out = out.split(value).join('***');
+  return out.replace(/(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:workers\.dev|supabase\.co|modal\.run)\b[^\s"'<>)]*/gi, '***');
+}
+
 function run(command, cwd, env = {}) {
   console.log(`\n> ${command}  (${cwd})`);
-  execSync(command, { cwd, stdio: 'inherit', env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', ...env } });
+  const options = { cwd, env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', ...env } };
+  if (!PUBLIC_LOGS) {
+    execSync(command, { ...options, stdio: 'inherit' });
+    return;
+  }
+  const result = spawnSync(command, { ...options, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  process.stdout.write(redact(result.stdout ?? ''));
+  process.stderr.write(redact(result.stderr ?? ''));
+  if (result.status !== 0) {
+    console.error(`Échec de : ${command}`);
+    process.exit(result.status ?? 1);
+  }
 }
 
 const web = only === 'api' ? null : webEnv();
+if (web) for (const value of Object.values(web)) if (/^https?:|^sb_/.test(value)) hide(value);
+hide(process.env.CLOUDFLARE_ACCOUNT_ID);
 
 if (only !== 'web') run('npx wrangler deploy --env test', 'apps/api');
 
