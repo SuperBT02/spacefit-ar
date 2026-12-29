@@ -49,6 +49,13 @@ function accountRoutes(): ReactElement {
   const ImportPage = lazy(() => import('@/features/assets/ImportPage').then((module) => ({ default: module.ImportPage })));
   const AssetPage = lazy(() => import('@/features/assets/AssetPage').then((module) => ({ default: module.AssetPage })));
   const ClientProjectPage = lazy(() => import('@/features/client/ClientProjectPage').then((module) => ({ default: module.ClientProjectPage })));
+  // Espace admin de la plateforme (phase 4) : la base refuse tout compte qui n'est pas l'administrateur.
+  const AdminGate = lazy(() => import('@/features/admin/AdminGate').then((module) => ({ default: module.AdminGate })));
+  const OverviewPage = lazy(() => import('@/features/admin/OverviewPage').then((module) => ({ default: module.OverviewPage })));
+  const UsagePage = lazy(() => import('@/features/admin/UsagePage').then((module) => ({ default: module.UsagePage })));
+  const AccountsPage = lazy(() => import('@/features/admin/AccountsPage').then((module) => ({ default: module.AccountsPage })));
+  const OrganizationPage = lazy(() => import('@/features/admin/OrganizationPage').then((module) => ({ default: module.OrganizationPage })));
+  const LogPage = lazy(() => import('@/features/admin/LogPage').then((module) => ({ default: module.LogPage })));
   return (
     <Route
       element={
@@ -68,6 +75,13 @@ function accountRoutes(): ReactElement {
       <Route path="import" element={<ImportPage />} />
       <Route path="import/:assetId" element={<AssetPage />} />
       <Route path="client/:projectId" element={<ClientProjectPage />} />
+      <Route path="admin" element={<AdminGate />}>
+        <Route index element={<OverviewPage />} />
+        <Route path="consommation" element={<UsagePage />} />
+        <Route path="comptes" element={<AccountsPage />} />
+        <Route path="comptes/:orgId" element={<OrganizationPage />} />
+        <Route path="journal" element={<LogPage />} />
+      </Route>
     </Route>
   );
 }

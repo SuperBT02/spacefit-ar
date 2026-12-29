@@ -12,15 +12,13 @@ import {
   type InviteGuestResponse,
   type ProjectDetail,
 } from '@spacefit/contracts';
-import { computeExactBounds } from '@spacefit/core/csg';
 import { computeFitVerdict } from '@spacefit/core/fit';
-import { getAssetNodes } from '@spacefit/core/scene/queries';
-import { isSceneDocument } from '@spacefit/core/scene/validate';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { fail, readJson, type Env } from './http';
 import type { Mailer, MailOutcome } from './mailer';
-import type { Dimensions, ProjectFailure } from './ports';
+import { MEASURE_REFUSALS, measureCreation } from './measureCreation';
+import type { ProjectFailure } from './ports';
 
 const uuid = z.uuid();
 
@@ -37,15 +35,6 @@ const FAILURE_RESPONSES: Record<ProjectFailure, [404 | 409 | 400, ApiErrorCode, 
 function refuse(c: Context, reason: ProjectFailure): Response {
   const [status, code, message] = FAILURE_RESPONSES[reason];
   return fail(c, status, code, message);
-}
-
-/** Cotes hors-tout d'un document, au dixième de millimètre. `null` si le document est vide. */
-function measure(document: Parameters<typeof computeExactBounds>[0]): Dimensions | null {
-  if (document.rootIds.length === 0) return null;
-  const { size } = computeExactBounds(document);
-  const round = (value: number): number => Math.round(value * 10000) / 10000;
-  const dimensions = { width: round(size.width), depth: round(size.depth), height: round(size.height) };
-  return dimensions.width > 0 && dimensions.depth > 0 && dimensions.height > 0 ? dimensions : null;
 }
 
 /**
@@ -121,23 +110,12 @@ export function registerProjectRoutes(app: Hono<Env>, mail: { mailer: Mailer; we
     // Les cotes sont mesurées ICI, sur le document lu en base, jamais reprises de la requête.
     // La base refuse si la création a bougé entre la mesure et le gel : on remesure une fois.
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const creation = await data.getCreation(c.get('org').id, variant.creationId);
-      if (!creation || creation.deletedAt !== null) return refuse(c, 'creation_missing');
-      if (!isSceneDocument(creation.document)) return fail(c, 409, 'invalid_document', 'Cette création n’est pas un document SpaceFit valide.');
-      // Un fichier importé est décrit dans le document par l'appareil : on le confronte à la base
-      // avant de figer quoi que ce soit (cotes mesurées par la conversion, empreinte du modèle).
-      for (const node of getAssetNodes(creation.document)) {
-        const stored = await data.assets.get(c.get('org').id, node.assetId);
-        const model = stored?.asset.derivatives.find((derivative) => derivative.kind === 'web');
-        const size = stored?.asset.dimensions;
-        const sameSize = size !== null && size !== undefined && (['width', 'depth', 'height'] as const).every((axis) => Math.abs(size[axis] - node.size[axis]) < 1e-4);
-        if (stored?.asset.status !== 'ready' || model?.sha256 !== node.sha256 || !sameSize) {
-          return fail(c, 409, 'invalid_document', 'Cette création contient un fichier importé qui n’est plus à jour. Rouvrez-la, puis partagez à nouveau.');
-        }
+      const measured = await measureCreation(data, c.get('org').id, variant.creationId);
+      if (!measured.ok) {
+        const [status, code, message] = MEASURE_REFUSALS[measured.reason];
+        return fail(c, status, code, message);
       }
-      const dimensions = measure(creation.document);
-      if (!dimensions) return fail(c, 409, 'empty_document', 'Cette création est vide : rien à partager.');
-      const result = await data.projects.shareVersion(variant.id, creation.revision, body.data.note, dimensions);
+      const result = await data.projects.shareVersion(variant.id, measured.revision, body.data.note, measured.dimensions);
       if (result.ok) return c.json(result.value, 201);
       if (result.reason !== 'stale') return refuse(c, result.reason);
     }

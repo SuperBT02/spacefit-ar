@@ -82,12 +82,23 @@ $$;
 
 /* ── Administrateur de la plateforme ─────────────────────────────────────────────────── */
 
--- Vrai seulement pour un compte inscrit dans `platform_admins` ET dont la session porte la
--- deuxième preuve (`aal2`). La table ne s'écrit que par SQL, à la main.
+-- Deuxième preuve de la session : `aal2`, obtenue par un code d'application d'authentification
+-- (`totp`) saisi il y a moins d'une heure. Passé ce délai, le code est redemandé.
+create function private.has_fresh_second_factor()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select auth.jwt()) ->> 'aal', '') = 'aal2'
+     and exists (
+       select 1 from jsonb_array_elements(coalesce((select auth.jwt()) -> 'amr', '[]'::jsonb)) method
+       where method ->> 'method' = 'totp'
+         and to_timestamp((method ->> 'timestamp')::double precision) > now() - interval '1 hour');
+$$;
+
+-- Vrai seulement pour un compte inscrit dans `platform_admins` ET dont la session porte une
+-- deuxième preuve récente. La table ne s'écrit que par SQL, à la main.
 create function private.is_platform_admin()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.platform_admins a where a.user_id = (select auth.uid()))
-     and coalesce((select auth.jwt()) ->> 'aal', '') = 'aal2';
+     and private.has_fresh_second_factor();
 $$;
 
 create function private.require_admin()
@@ -104,7 +115,7 @@ create function public.admin_status()
 returns text language sql stable security definer set search_path = '' as $$
   select case
     when not exists (select 1 from public.platform_admins a where a.user_id = (select auth.uid())) then 'none'
-    when coalesce((select auth.jwt()) ->> 'aal', '') = 'aal2' then 'ok'
+    when private.has_fresh_second_factor() then 'ok'
     else 'needs_second_factor'
   end;
 $$;
@@ -669,7 +680,7 @@ revoke update on public.organizations from authenticated;
 grant update (name) on public.organizations to authenticated;
 
 revoke all on function
-  private.is_platform_admin(), private.require_admin(), private.forbid_change(),
+  private.has_fresh_second_factor(), private.is_platform_admin(), private.require_admin(), private.forbid_change(),
   private.audit(text, uuid, text, text), private.bump_activity(uuid, uuid, public.activity_kind, numeric),
   private.projects_before_insert(), private.org_admin_json(public.organizations),
   private.usage_rows(date, date, boolean), private.org_content_json(uuid),

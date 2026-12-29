@@ -1,18 +1,14 @@
 import {
   apiErrorSchema,
-  createOrganizationRequestSchema,
   creationConflictSchema,
   creationSchema,
   listCreationsResponseSchema,
   meResponseSchema,
   ORG_HEADER,
-  organizationSchema,
   type ApiErrorCode,
-  type CreateOrganizationRequest,
   type Creation,
   type CreationSummary,
   type MeResponse,
-  type Organization,
 } from '@spacefit/contracts';
 import type { z } from 'zod';
 import { readAccountEnv } from './env';
@@ -81,8 +77,12 @@ export function fetchMe(): Promise<MeResponse> {
   return request(meResponseSchema, '/v1/me', { method: 'GET' });
 }
 
-export function createOrganization(input: CreateOrganizationRequest): Promise<Organization> {
-  return request(organizationSchema, '/v1/organizations', { method: 'POST', body: createOrganizationRequestSchema.parse(input) });
+/**
+ * Compte une connexion ou une ouverture de l'AR pour l'atelier. Une mesure d'usage : son échec
+ * ne doit jamais gêner l'utilisateur, il est donc ignoré.
+ */
+export async function recordActivity(orgId: string, kind: 'sign_in' | 'ar_open'): Promise<void> {
+  await send('/v1/activity', { method: 'POST', orgId, body: { kind } }).catch(() => undefined);
 }
 
 /* ── Créations de l'atelier ──────────────────────────────────────────────────────────── */

@@ -1,4 +1,4 @@
-import type { Organization } from '@spacefit/contracts';
+import type { AdminStatus, Organization } from '@spacefit/contracts';
 import { create } from 'zustand';
 import { ApiRequestError, fetchMe } from './api';
 import { getSupabase } from './supabase';
@@ -8,10 +8,15 @@ export type SessionStatus = 'loading' | 'signed-out' | 'signed-in';
 interface SessionState {
   status: SessionStatus;
   email: string | null;
+  /** Ateliers ACTIFS de l'utilisateur : ceux où il peut travailler. */
   organizations: Organization[];
+  /** Tous ses ateliers, y compris en attente d'activation ou suspendus. */
+  allOrganizations: Organization[];
+  /** Administrateur de la plateforme : `none` pour tout le monde sauf lui. */
+  admin: AdminStatus;
   /** Charge la session enregistrée et suit ses changements. Sans effet au second appel. */
   start: () => void;
-  /** Relit le profil et les ateliers auprès de l'API. */
+  /** Relit le profil et les ateliers auprès de l'API. Rend tous les ateliers, quel que soit leur état. */
   refresh: () => Promise<Organization[]>;
   signOut: () => Promise<void>;
 }
@@ -23,6 +28,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   status: 'loading',
   email: null,
   organizations: [],
+  allOrganizations: [],
+  admin: 'none',
 
   start: () => {
     if (started) return;
@@ -34,7 +41,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
     supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
-        set({ status: 'signed-out', email: null, organizations: [] });
+        set({ status: 'signed-out', email: null, organizations: [], allOrganizations: [], admin: 'none' });
         return;
       }
       // Connecté dès que la session existe : une API momentanément injoignable ne déconnecte personne.
@@ -47,11 +54,17 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   refresh: async () => {
     try {
       const me = await fetchMe();
-      set({ status: 'signed-in', email: me.email, organizations: me.organizations });
+      set({
+        status: 'signed-in',
+        email: me.email,
+        organizations: me.organizations.filter((organization) => organization.status === 'active'),
+        allOrganizations: me.organizations,
+        admin: me.admin,
+      });
       return me.organizations;
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'unauthenticated') {
-        set({ status: 'signed-out', email: null, organizations: [] });
+        set({ status: 'signed-out', email: null, organizations: [], allOrganizations: [], admin: 'none' });
       }
       throw error;
     }
@@ -59,6 +72,6 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   signOut: async () => {
     await getSupabase()?.auth.signOut();
-    set({ status: 'signed-out', email: null, organizations: [] });
+    set({ status: 'signed-out', email: null, organizations: [], allOrganizations: [], admin: 'none' });
   },
 }));

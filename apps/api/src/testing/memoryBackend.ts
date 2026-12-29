@@ -1,7 +1,8 @@
 import type { AdminOrganization, AuditLine, Creation, CreationSummary, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
-import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, UserData, WorkerData } from '../ports';
-import { memoryAssets, memoryWorker, type AssetHost, type MemoryAsset } from './memoryAssets';
+import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
+import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
+import { memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
 
 interface StoredOrganization {
   id: string;
@@ -32,6 +33,9 @@ export class MemoryBackend implements Backend {
   readonly projects = new Map<string, MemoryProject>();
   readonly assets = new Map<string, MemoryAsset>();
   readonly jobs: AssetHost['jobs'] = new Map();
+  readonly showcaseItems = new Map<string, MemoryShowcaseItem>();
+  readonly quotes = new Map<string, MemoryQuote>();
+  readonly showcaseViews = new Map<string, number>();
   /** Conversions autorisées par organisation (50 dans la base). */
   conversionQuota = 50;
   /** Nombre de requêtes arrivées jusqu'à la base pour une organisation interdite. */
@@ -45,6 +49,28 @@ export class MemoryBackend implements Backend {
 
   private assetHost(memberOrg: (orgId: string) => unknown, now: () => string): AssetHost {
     return { assets: this.assets, jobs: this.jobs, projects: this.projects, memberOrg, now, time: () => this.clock, quota: this.conversionQuota };
+  }
+
+  private showcaseHost(memberOrg: ShowcaseHost['memberOrg'], now: () => string): ShowcaseHost {
+    return {
+      items: this.showcaseItems,
+      quotes: this.quotes,
+      organizations: this.organizations,
+      users: this.users,
+      projects: this.projects,
+      memberOrg,
+      now,
+      views: this.showcaseViews,
+      storedAsset: (orgId, assetId) => {
+        const stored = this.assets.get(assetId);
+        return stored && stored.orgId === orgId && stored.asset.status === 'ready' ? storedAsset(stored) : null;
+      },
+    };
+  }
+
+  /** Lecture publique : aucune session. */
+  get public(): PublicData {
+    return memoryPublic(this.showcaseHost(() => null, () => new Date((this.clock += 1000)).toISOString()));
   }
 
   /** Résultat d'un job : aucune session, le secret du job fait foi. */
@@ -285,6 +311,7 @@ export class MemoryBackend implements Backend {
       assets: memoryAssets(this.assetHost(memberOrg, now), user),
 
       admin: this.adminData(token),
+      showcase: memoryShowcase(this.showcaseHost(memberOrg, now)),
 
       listOrganizations: async (): Promise<Organization[]> =>
         [...this.organizations.values()].flatMap((organization) => {

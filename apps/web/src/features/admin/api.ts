@@ -1,0 +1,60 @@
+import {
+  adminContentSchema,
+  adminCreateOrganizationResponseSchema,
+  adminLogResponseSchema,
+  adminOrganizationDetailSchema,
+  adminOrganizationSchema,
+  adminOverviewSchema,
+  adminUsageResponseSchema,
+  type AdminContent,
+  type AdminCreateOrganizationRequest,
+  type AdminCreateOrganizationResponse,
+  type AdminOrganization,
+  type AdminOrganizationDetail,
+  type AdminOverview,
+  type AdminUsageResponse,
+  type AuditKind,
+  type AuditLine,
+  type OrgLimits,
+  type UsagePeriod,
+} from '@spacefit/contracts';
+import { z } from 'zod';
+import { request, send } from '@/features/account/api';
+
+/* Espace admin : chaque appel est vérifié par la base (compte inscrit, deux preuves récentes). */
+
+/** Inscrit la connexion au journal. Sans effet visible : un échec n'empêche pas d'entrer. */
+export async function recordAdminSignIn(): Promise<void> {
+  await send('/v1/admin/session', { method: 'POST' }).catch(() => undefined);
+}
+
+export const fetchOverview = (): Promise<AdminOverview> => request(adminOverviewSchema, '/v1/admin/overview', { method: 'GET' });
+
+export const fetchUsage = (period: UsagePeriod, offset: number): Promise<AdminUsageResponse> =>
+  request(adminUsageResponseSchema, `/v1/admin/usage?period=${period}&offset=${offset}`, { method: 'GET' });
+
+export async function fetchOrganizations(): Promise<AdminOrganization[]> {
+  return (await request(z.object({ organizations: z.array(adminOrganizationSchema) }), '/v1/admin/organizations', { method: 'GET' })).organizations;
+}
+
+export const fetchOrganization = (orgId: string): Promise<AdminOrganizationDetail> =>
+  request(adminOrganizationDetailSchema, `/v1/admin/organizations/${orgId}`, { method: 'GET' });
+
+export const createWorkshop = (body: AdminCreateOrganizationRequest): Promise<AdminCreateOrganizationResponse> =>
+  request(adminCreateOrganizationResponseSchema, '/v1/admin/organizations', { method: 'POST', body });
+
+export const setWorkshopStatus = (orgId: string, status: 'active' | 'suspended', reason: string): Promise<AdminCreateOrganizationResponse> =>
+  request(adminCreateOrganizationResponseSchema, `/v1/admin/organizations/${orgId}/status`, { method: 'POST', body: { status, reason } });
+
+export const setWorkshopLimits = (orgId: string, limits: OrgLimits): Promise<AdminOrganization> =>
+  request(adminOrganizationSchema, `/v1/admin/organizations/${orgId}/limits`, { method: 'PUT', body: limits });
+
+export const inviteToWorkshop = (orgId: string, email: string, role: 'owner' | 'member'): Promise<AdminCreateOrganizationResponse> =>
+  request(adminCreateOrganizationResponseSchema, `/v1/admin/organizations/${orgId}/invites`, { method: 'POST', body: { email, role } });
+
+export const openWorkshopContent = (orgId: string, reason: string): Promise<AdminContent> =>
+  request(adminContentSchema, `/v1/admin/organizations/${orgId}/content`, { method: 'POST', body: { reason } });
+
+export async function fetchLog(kind: AuditKind | null): Promise<AuditLine[]> {
+  return (await request(adminLogResponseSchema, `/v1/admin/log${kind ? `?kind=${kind}` : ''}`, { method: 'GET' })).lines;
+}

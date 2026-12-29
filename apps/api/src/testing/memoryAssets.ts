@@ -35,7 +35,7 @@ export interface AssetHost {
 const no = (reason: AssetFailure): { ok: false; reason: AssetFailure } => ({ ok: false, reason });
 const yes = <T>(value: T): AssetResult<T> => ({ ok: true, value });
 
-function stored(entry: MemoryAsset): StoredAsset {
+export function stored(entry: MemoryAsset): StoredAsset {
   const keys: Partial<Record<DerivativeKind, string>> = {};
   for (const derivative of entry.asset.derivatives) keys[derivative.kind] = derivativeKey(entry.orgId, entry.asset.id, derivative.kind);
   return { asset: structuredClone(entry.asset), originalKey: originalKey(entry.orgId, entry.asset.id, entry.asset.format), keys };

@@ -5,6 +5,7 @@ import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
 import { supabaseAdmin } from './supabaseAdmin';
 import { supabaseAssets, supabaseWorker } from './supabaseAssets';
 import { supabaseProjects } from './supabaseProjects';
+import { supabasePublic, supabaseShowcase } from './supabaseShowcase';
 
 export interface SupabaseConfig {
   url: string;
@@ -71,6 +72,7 @@ export function supabaseBackend(config: SupabaseConfig): Backend {
 
   return {
     worker: supabaseWorker(anonymous),
+    public: supabasePublic(anonymous),
 
     async authenticate(token): Promise<AuthUser | null> {
       const { data, error } = await anonymous.auth.getClaims(token);
@@ -95,6 +97,7 @@ function userData(client: SupabaseClient): UserData {
     projects: supabaseProjects(client),
     assets: supabaseAssets(client),
     admin: supabaseAdmin(client),
+    showcase: supabaseShowcase(client),
 
     async listOrganizations(): Promise<Organization[]> {
       // La fonction rattache d'abord les invitations qui attendaient cette adresse confirmée.

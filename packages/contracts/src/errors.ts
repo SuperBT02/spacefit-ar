@@ -28,6 +28,7 @@ export const API_ERROR_CODES = [
   // Plateforme (phase 4)
   'organization_inactive',
   'reason_required',
+  'too_many_requests',
   'internal',
 ] as const;
 

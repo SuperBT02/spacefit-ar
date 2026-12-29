@@ -1,46 +1,45 @@
-import { createOrganizationRequestSchema } from '@spacefit/contracts';
-import { Link2, ShieldCheck, Store } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { ApiRequestError, createOrganization } from './api';
+import { Clock, Lock, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { AccountScreen } from './components/AccountScreen';
 import { PrimaryAction } from './components/PrimaryAction';
 import { StepHeader } from './components/StepHeader';
-import { ACCOUNT_TEXT as T, accountError, type AccountErrorKey } from './messages';
+import { ACCOUNT_TEXT as T } from './messages';
 import { routeAfterSignIn } from './reprise';
 import { useSessionStore } from './sessionStore';
-import { toWorkshopSlug } from './slug';
 
-const FIELD = 'sf-glass sf-rise flex min-h-15 items-center gap-2.5 rounded-full px-2';
-const ICON = 'grid size-11 shrink-0 place-items-center rounded-full bg-white/70';
-const INPUT = 'h-11 min-w-0 flex-1 rounded-full bg-transparent pr-3 text-[0.9375rem] font-medium placeholder:font-normal placeholder:text-[var(--sf-muted)]';
-
-/** Deuxième étape : l'artisan nomme son atelier (son organisation) et choisit son adresse. */
+/**
+ * Où en est le compte quand aucun atelier n'est utilisable. Pendant la phase de test, un
+ * atelier n'est créé et activé que par l'administrateur de la plateforme : cet écran n'offre
+ * donc rien à créer, il dit ce qui manque.
+ */
 export function WorkshopPage() {
   const navigate = useNavigate();
   const status = useSessionStore((state) => state.status);
+  const organizations = useSessionStore((state) => state.allOrganizations);
+  const admin = useSessionStore((state) => state.admin);
   const refresh = useSessionStore((state) => state.refresh);
-  const [name, setName] = useState('');
-  const [slug, setSlug] = useState('');
-  const [slugEdited, setSlugEdited] = useState(false);
+  const signOut = useSessionStore((state) => state.signOut);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<AccountErrorKey | null>(null);
 
   if (status === 'signed-out') return <Navigate to="/connexion" replace />;
+  if (organizations.some((organization) => organization.status === 'active')) return <Navigate to="/atelier/creations" replace />;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const input = createOrganizationRequestSchema.safeParse({ name, slug });
-    if (!input.success) {
-      return setError(input.error.issues.some((issue) => issue.path[0] === 'name') ? 'name_invalid' : 'slug_invalid');
-    }
+  const waiting = organizations.find((organization) => organization.status === 'pending');
+  const frozen = organizations.find((organization) => organization.status === 'suspended');
+  const view: { icon: LucideIcon; title: readonly [string, string]; intro: string } = waiting
+    ? { icon: Clock, title: T.pendingTitle, intro: T.pendingIntro(waiting.name) }
+    : frozen
+      ? { icon: Lock, title: T.suspendedTitle, intro: T.suspendedIntro(frozen.name) }
+      : { icon: Lock, title: T.noWorkshopTitle, intro: T.noWorkshopIntro };
+  const Icon = view.icon;
+
+  const check = async () => {
     setBusy(true);
-    setError(null);
     try {
-      await createOrganization(input.data);
-      navigate(await routeAfterSignIn(await refresh()), { replace: true });
-    } catch (cause) {
-      setError(cause instanceof ApiRequestError ? cause.code : 'internal');
+      navigate(await routeAfterSignIn(await refresh(), useSessionStore.getState().admin), { replace: true });
+    } catch {
+      // L'API n'a pas répondu : l'écran reste, le bouton peut être repris.
     } finally {
       setBusy(false);
     }
@@ -48,81 +47,48 @@ export function WorkshopPage() {
 
   return (
     <AccountScreen>
-      <StepHeader current={2} total={3} closeTo="/" />
-      <form onSubmit={(event) => void submit(event)} className="flex flex-1 flex-col gap-4 pt-2" noValidate>
+      <StepHeader current={2} total={2} closeTo="/" />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void check();
+        }}
+        className="flex flex-1 flex-col gap-4 pt-2"
+      >
+        <span aria-hidden className="sf-glass-dark sf-rise grid size-14 place-items-center rounded-3xl">
+          <Icon size={22} />
+        </span>
         <div className="flex flex-col gap-2">
           <h1 className="sf-title text-[2rem]">
-            <span>{T.workshopTitle[0]}</span>
-            <span>{T.workshopTitle[1]}</span>
+            <span>{view.title[0]}</span>
+            <span>{view.title[1]}</span>
           </h1>
-          <p className="text-sm leading-normal text-[var(--sf-muted)]">{T.workshopIntro}</p>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="sf-org-name" className="pl-1.5 text-[0.8125rem] font-semibold text-[var(--sf-soft)]">
-            {T.workshopName}
-          </label>
-          <div className={FIELD} style={{ animationDelay: '0.15s' }}>
-            <span aria-hidden className={ICON}>
-              <Store size={18} />
-            </span>
-            <input
-              id="sf-org-name"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                if (!slugEdited) setSlug(toWorkshopSlug(event.target.value));
-              }}
-              placeholder={T.workshopNamePlaceholder}
-              aria-invalid={error === 'name_invalid'}
-              autoComplete="organization"
-              maxLength={80}
-              className={INPUT}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="sf-org-slug" className="pl-1.5 text-[0.8125rem] font-semibold text-[var(--sf-soft)]">
-            {T.workshopSlug}
-          </label>
-          <div className={FIELD} style={{ animationDelay: '0.25s' }}>
-            <span aria-hidden className={ICON}>
-              <Link2 size={18} />
-            </span>
-            <input
-              id="sf-org-slug"
-              value={slug}
-              onChange={(event) => {
-                setSlugEdited(true);
-                setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
-              }}
-              aria-invalid={error === 'slug_invalid' || error === 'slug_taken'}
-              aria-describedby="sf-org-slug-hint"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={40}
-              className={INPUT}
-            />
-          </div>
-          <p id="sf-org-slug-hint" className="pl-1.5 text-[0.8125rem] text-[var(--sf-muted)]">
-            {T.workshopSlugHint}
+          <p role="status" className="text-sm leading-normal text-[var(--sf-soft)]">
+            {view.intro}
           </p>
         </div>
 
-        <p role="alert" className="min-h-5 px-1.5 text-sm font-medium text-[var(--sf-signal)]">
-          {error ? accountError(error) : ''}
-        </p>
-
-        <div className="sf-glass sf-rise flex items-center gap-3 rounded-3xl px-4 py-3.5" style={{ animationDelay: '0.35s' }}>
+        <div className="sf-glass sf-rise flex items-center gap-3 rounded-3xl px-4 py-3.5" style={{ animationDelay: '0.3s' }}>
           <span aria-hidden className="sf-glass-dark grid size-10.5 shrink-0 place-items-center rounded-full">
             <ShieldCheck size={18} />
           </span>
-          <span className="text-[0.8125rem] leading-snug text-[var(--sf-soft)]">{T.workshopPrivacy}</span>
+          <span className="text-[0.8125rem] leading-snug text-[var(--sf-soft)]">{waiting || frozen ? T.workshopPrivacy : T.clientHint}</span>
         </div>
 
         <div className="flex-1" />
-        <PrimaryAction busy={busy}>{busy ? T.creating : T.createWorkshop}</PrimaryAction>
+        {admin === 'none' ? null : (
+          <Link to="/admin" className="inline-flex min-h-11 items-center self-center text-sm font-medium underline underline-offset-4">
+            {T.openAdmin}
+          </Link>
+        )}
+        <PrimaryAction busy={busy}>{busy ? T.checking : T.checkAgain}</PrimaryAction>
+        <button
+          type="button"
+          onClick={() => void signOut().then(() => navigate('/connexion', { replace: true }))}
+          className="inline-flex min-h-11 items-center self-center text-[0.8125rem] font-medium underline underline-offset-4"
+        >
+          {T.useAnotherAddress}
+        </button>
       </form>
     </AccountScreen>
   );

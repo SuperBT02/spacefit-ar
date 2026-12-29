@@ -30,7 +30,8 @@ function failure(operation: string, error: DbError): { ok: false; reason: AssetF
 const iso = (value: string): string => new Date(value).toISOString();
 
 /** Ligne rendue par `private.asset_json` : le fichier, plus ses clés de stockage. */
-const storedRow = z
+/** Exporté pour la vitrine publique, qui sert les modèles d'un meuble publié. */
+export const storedAssetRow = z
   .object({
     originalKey: z.string(),
     derivatives: z.array(z.object({ kind: derivativeKindSchema, key: z.string() }).loose()),
@@ -57,7 +58,7 @@ const jobRow = z
   .object({ id: z.string(), kind: z.enum(['cad_analysis', 'cad_conversion']), secret: z.string(), deadlineAt: z.string() })
   .transform((row): LaunchedJob => ({ ...row, deadlineAt: iso(row.deadlineAt) }));
 
-const stepRow = z.object({ asset: storedRow, job: jobRow.nullable() }).transform((row): AssetStep => ({ stored: row.asset, job: row.job }));
+const stepRow = z.object({ asset: storedAssetRow, job: jobRow.nullable() }).transform((row): AssetStep => ({ stored: row.asset, job: row.job }));
 
 const ok = <T>(value: T): AssetResult<T> => ({ ok: true, value });
 
@@ -68,7 +69,7 @@ export function supabaseAssets(client: SupabaseClient): AssetData {
       if (assets.error) throw new Error(`asset_list: ${assets.error.message}`);
       if (usage.error) throw new Error(`asset_usage: ${usage.error.message}`);
       return {
-        assets: z.array(storedRow).parse(assets.data),
+        assets: z.array(storedAssetRow).parse(assets.data),
         usage: z.object({ used: z.number(), limit: z.number() }).parse(usage.data ?? { used: 0, limit: 0 }),
       };
     },
@@ -76,12 +77,12 @@ export function supabaseAssets(client: SupabaseClient): AssetData {
     async get(orgId, assetId) {
       const { data, error } = await client.rpc('asset_detail', { target_org: orgId, target_asset: assetId });
       if (error) throw new Error(`asset_detail: ${error.message}`);
-      return data === null ? null : storedRow.parse(data);
+      return data === null ? null : storedAssetRow.parse(data);
     },
 
     async create(orgId, input) {
       const { data, error } = await client.rpc('create_asset', { target_org: orgId, file_name: input.name, file_format: input.format, file_size: input.sizeBytes });
-      return error ? failure('create_asset', error) : ok(storedRow.parse(data));
+      return error ? failure('create_asset', error) : ok(storedAssetRow.parse(data));
     },
 
     async uploaded(assetId, idempotencyKey) {
@@ -106,7 +107,7 @@ export function supabaseAssets(client: SupabaseClient): AssetData {
     async guestAsset(projectId, assetId) {
       const { data, error } = await client.rpc('guest_asset', { target_project: projectId, target_asset: assetId });
       if (error) throw new Error(`guest_asset: ${error.message}`);
-      return data === null ? null : storedRow.parse(data);
+      return data === null ? null : storedAssetRow.parse(data);
     },
   };
 }

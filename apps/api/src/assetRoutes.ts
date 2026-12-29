@@ -12,6 +12,7 @@ import {
   type CreateAssetResponse,
   type JobPayload,
   type ListAssetsResponse,
+  orgSlugSchema,
 } from '@spacefit/contracts';
 import { scaledSize, scaleFromKnownDimension, sourceAxis, UNIT_TO_METERS } from '@spacefit/core/import';
 import type { Context, Hono } from 'hono';
@@ -304,6 +305,20 @@ export function registerAssetRoutes(app: Hono<Env>, backend: Backend, options: A
     const kind = c.req.param('kind');
     if (!ids.success || kind === 'preview') return missing(c);
     const stored = await c.get('data').assets.guestAsset(ids.data.projectId, ids.data.assetId);
+    return stored ? fileLink(c, stored, kind, false) : missing(c);
+  });
+
+  /* ── Visiteur de la vitrine ────────────────────────────────────────────────────────── */
+
+  // Sans session : seulement les modèles convertis d'un fichier contenu dans un meuble PUBLIÉ
+  // par un atelier actif. Ni l'original ni l'aperçu d'analyse.
+  app.get('/public/showcases/:slug/items/:itemId/assets/:assetId/files/:kind', async (c) => {
+    const ids = z
+      .object({ slug: orgSlugSchema, itemId: uuid, assetId: uuid })
+      .safeParse({ slug: c.req.param('slug'), itemId: c.req.param('itemId'), assetId: c.req.param('assetId') });
+    const kind = c.req.param('kind');
+    if (!ids.success || kind === 'preview') return missing(c);
+    const stored = await backend.public.asset(ids.data.slug, ids.data.itemId, ids.data.assetId);
     return stored ? fileLink(c, stored, kind, false) : missing(c);
   });
 }

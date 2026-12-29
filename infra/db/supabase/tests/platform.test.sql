@@ -3,7 +3,7 @@
 -- Lancement : `npm run db:test` (Supabase local, pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(47);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@atelier-a.test', now()),
@@ -15,7 +15,12 @@ insert into public.platform_admins (user_id) values ('99999999-0000-0000-0000-00
 create function pg_temp.login(user_id uuid, level text default 'aal1') returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', user_id, 'role', 'authenticated', 'aal', level)::text, true);
+  -- `aal2` : le code de l'application vient d'être saisi ; `stale` : il l'a été il y a deux heures.
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', user_id, 'role', 'authenticated', 'aal', case level when 'stale' then 'aal2' else level end,
+    'amr', case when level = 'aal1' then '[]'::json else json_build_array(json_build_object(
+      'method', 'totp', 'timestamp', extract(epoch from now() - case level when 'stale' then interval '2 hours' else interval '1 minute' end)::bigint)) end
+  )::text, true);
 end $$;
 create function pg_temp.logout() returns void language plpgsql as $$
 begin
@@ -59,6 +64,9 @@ select throws_ok(
 select pg_temp.login('99999999-0000-0000-0000-000000000009', 'aal1');
 select is(public.admin_status(), 'needs_second_factor', 'sans deuxième preuve, l''administrateur est invité à la donner');
 select throws_ok($$select public.admin_organizations()$$, 'SF404', null, 'sans deuxième preuve, aucune fonction admin ne répond');
+select pg_temp.login('99999999-0000-0000-0000-000000000009', 'stale');
+select is(public.admin_status(), 'needs_second_factor', 'une deuxième preuve de plus d''une heure est redemandée');
+select throws_ok($$select public.admin_organizations()$$, 'SF404', null, 'et aucune fonction admin ne répond d''ici là');
 
 /* ── L'administrateur avec ses deux preuves ──────────────────────────────────────────── */
 

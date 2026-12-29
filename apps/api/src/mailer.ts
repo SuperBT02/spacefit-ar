@@ -27,12 +27,41 @@ export interface WorkshopReady {
   idempotencyKey: string;
 }
 
+/** « Nouvelle demande de devis » : envoyé aux propriétaires de l'atelier. */
+export interface QuoteNotice {
+  to: string;
+  workshop: string;
+  requesterName: string;
+  itemName: string;
+  /** Écran des demandes de l'atelier. Construit par l'API. */
+  link: string;
+  idempotencyKey: string;
+}
+
+/** « Votre devis » : la réponse de l'atelier, envoyée au demandeur. Aucun montant dans l'e-mail : il se lit sur la page. */
+export interface QuoteReply {
+  to: string;
+  requesterName: string;
+  workshop: string;
+  itemName: string;
+  /** Page du devis, ouverte par un jeton. Construit par l'API. */
+  link: string;
+  idempotencyKey: string;
+}
+
 export interface Mailer {
   sendInvitation(invitation: Invitation): Promise<MailOutcome>;
   sendWorkshopReady(message: WorkshopReady): Promise<MailOutcome>;
+  sendQuoteNotice(message: QuoteNotice): Promise<MailOutcome>;
+  sendQuoteReply(message: QuoteReply): Promise<MailOutcome>;
 }
 
-export const noMailer: Mailer = { sendInvitation: async () => 'skipped', sendWorkshopReady: async () => 'skipped' };
+export const noMailer: Mailer = {
+  sendInvitation: async () => 'skipped',
+  sendWorkshopReady: async () => 'skipped',
+  sendQuoteNotice: async () => 'skipped',
+  sendQuoteReply: async () => 'skipped',
+};
 
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
@@ -82,6 +111,49 @@ export function workshopReadyMessage(message: WorkshopReady): { subject: string;
   };
 }
 
+interface Composed {
+  subject: string;
+  text: string;
+  html: string;
+}
+
+function compose(subject: string, greeting: string, lines: string[], link: string, linkLabel: string, footer: string): Composed {
+  return {
+    subject,
+    text: [greeting, '', ...lines, '', link, '', footer].join('\n'),
+    html: [
+      `<p>${escapeHtml(greeting)}</p>`,
+      ...lines.map((line) => `<p>${escapeHtml(line)}</p>`),
+      `<p><a href="${escapeHtml(link)}">${escapeHtml(linkLabel)}</a></p>`,
+      `<p style="color:#5b5e62;font-size:13px">${escapeHtml(footer)}</p>`,
+    ].join(''),
+  };
+}
+
+export function quoteNoticeMessage(message: QuoteNotice): Composed {
+  const item = oneLine(message.itemName);
+  return compose(
+    `Nouvelle demande de devis : ${item}`,
+    'Bonjour,',
+    [`${oneLine(message.requesterName)} demande un devis pour « ${item} » depuis la vitrine de ${oneLine(message.workshop)}.`, 'Ouvrez vos demandes pour lire son message et lui répondre.'],
+    message.link,
+    'Voir la demande',
+    'Vous recevez ce message parce que vous êtes propriétaire de cet atelier sur SpaceFit.',
+  );
+}
+
+export function quoteReplyMessage(message: QuoteReply): Composed {
+  const workshop = oneLine(message.workshop);
+  return compose(
+    `${workshop} a répondu à votre demande de devis`,
+    message.requesterName ? `Bonjour ${oneLine(message.requesterName)},` : 'Bonjour,',
+    [`${workshop} a répondu à votre demande pour « ${oneLine(message.itemName)} ».`, 'Ouvrez le lien ci-dessous pour lire sa réponse. Aucun compte n’est nécessaire.'],
+    message.link,
+    'Lire la réponse',
+    'Ce lien est personnel : il ouvre votre demande et la réponse de l’atelier. Si vous n’attendiez pas ce message, ignorez-le.',
+  );
+}
+
 export interface ResendConfig {
   apiKey: string;
   /** Expéditeur, sur un domaine vérifié chez Resend : `Atelier <projets@exemple.com>`. */
@@ -109,5 +181,7 @@ export function resendMailer(config: ResendConfig): Mailer {
   return {
     sendInvitation: (invitation) => deliver(invitation.to, invitation.idempotencyKey, invitationMessage(invitation)),
     sendWorkshopReady: (message) => deliver(message.to, message.idempotencyKey, workshopReadyMessage(message)),
+    sendQuoteNotice: (message) => deliver(message.to, message.idempotencyKey, quoteNoticeMessage(message)),
+    sendQuoteReply: (message) => deliver(message.to, message.idempotencyKey, quoteReplyMessage(message)),
   };
 }

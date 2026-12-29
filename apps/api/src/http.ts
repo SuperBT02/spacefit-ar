@@ -12,7 +12,7 @@ export interface Env {
   };
 }
 
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 500 | 503;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 500 | 503;
 
 export function fail(c: Context, status: ErrorStatus, code: ApiErrorCode, message: string): Response {
   return c.json({ error: { code, message } } satisfies ApiError, status);

@@ -1,8 +1,8 @@
 import { ArrowUpRight, Mail } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import heroChair from '@/features/catalog/thumbnails/fauteuil-coque.webp';
-import { ApiRequestError } from './api';
+import { ApiRequestError, recordActivity } from './api';
 import { AccountScreen } from './components/AccountScreen';
 import { CodeField } from './components/CodeField';
 import { PrimaryAction } from './components/PrimaryAction';
@@ -19,8 +19,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function SignInPage() {
   const navigate = useNavigate();
   const refresh = useSessionStore((state) => state.refresh);
+  const [params] = useSearchParams();
   const [step, setStep] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
+  // L'e-mail « Votre atelier est prêt » amène ici avec l'adresse invitée déjà saisie.
+  const [email, setEmail] = useState(() => params.get('e') ?? '');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AccountErrorKey | null>(null);
@@ -42,7 +44,8 @@ export function SignInPage() {
     setError(null);
     const { error: failure } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (failure) return setError(failure.status === 429 ? 'rate_limited' : 'send_failed');
+    // Inscription fermée : le serveur ne crée un compte que pour une adresse invitée.
+    if (failure) return setError(/signup_closed/.test(failure.message) ? 'signup_closed' : failure.status === 429 ? 'rate_limited' : 'send_failed');
     setEmail(address);
     setCode('');
     setWait(RESEND_DELAY_S);
@@ -64,7 +67,9 @@ export function SignInPage() {
     }
     try {
       const organizations = await refresh();
-      navigate(await routeAfterSignIn(organizations), { replace: true });
+      const active = organizations.find((organization) => organization.status === 'active');
+      if (active) void recordActivity(active.id, 'sign_in');
+      navigate(await routeAfterSignIn(organizations, useSessionStore.getState().admin), { replace: true });
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? cause.code : 'internal');
     } finally {

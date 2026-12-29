@@ -1,0 +1,236 @@
+import type { Creation, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
+import type { AuthUser, PublicData, ShowcaseData, ShowcaseResult, StoredAsset } from '../ports';
+
+export interface MemoryShowcaseItem {
+  orgId: string;
+  item: ShowcaseItem;
+  document: Record<string, unknown>;
+  schemaVersion: number;
+}
+
+export interface MemoryQuote {
+  orgId: string;
+  quote: Quote;
+  token: string;
+}
+
+interface Org {
+  id: string;
+  name: string;
+  slug: string;
+  status: OrgStatus;
+  limits: { showcase: number };
+  creations: Map<string, Creation>;
+  members: Map<string, string>;
+}
+
+export interface ShowcaseHost {
+  items: Map<string, MemoryShowcaseItem>;
+  quotes: Map<string, MemoryQuote>;
+  organizations: Map<string, Org>;
+  users: Map<string, AuthUser>;
+  projects: Map<string, { orgId: string }>;
+  /** Organisation dont l'appelant est membre actif, ou `null`. */
+  memberOrg(orgId: string): Org | null;
+  now(): string;
+  /** Vues de vitrine comptées par atelier. */
+  views: Map<string, number>;
+  /** Modèle converti d'un fichier importé, s'il existe dans cet atelier. */
+  storedAsset(orgId: string, assetId: string): StoredAsset | null;
+}
+
+const notFound = { ok: false, reason: 'not_found' } as const;
+const ok = <T>(value: T): ShowcaseResult<T> => ({ ok: true, value });
+let secrets = 0;
+const newToken = (): string => `token-${(secrets += 1)}-${crypto.randomUUID()}`;
+
+const publicItem = (stored: MemoryShowcaseItem): PublicShowcaseItem => ({
+  id: stored.item.id,
+  name: stored.item.name,
+  description: stored.item.description,
+  dimensions: stored.item.showDimensions ? stored.item.dimensions : null,
+  materialOptions: stored.item.materialOptions,
+  acceptQuotes: stored.item.acceptQuotes,
+  publishedAt: stored.item.publishedAt ?? '',
+  schemaVersion: stored.schemaVersion,
+  document: stored.document,
+});
+
+function assetIds(document: Record<string, unknown>): string[] {
+  const nodes = (document.nodes ?? {}) as Record<string, { kind?: string; assetId?: string }>;
+  return Object.values(nodes).flatMap((node) => (node.kind === 'asset' && node.assetId ? [node.assetId] : []));
+}
+
+/** Vitrine de l'atelier : mêmes règles que les fonctions de la base. */
+export function memoryShowcase(host: ShowcaseHost): ShowcaseData {
+  const memberItem = (itemId: string): MemoryShowcaseItem | null => {
+    const stored = host.items.get(itemId);
+    return stored && host.memberOrg(stored.orgId) ? stored : null;
+  };
+  const memberQuote = (quoteId: string): MemoryQuote | null => {
+    const stored = host.quotes.get(quoteId);
+    return stored && host.memberOrg(stored.orgId) ? stored : null;
+  };
+  const withCount = (stored: MemoryShowcaseItem): ShowcaseItem => ({
+    ...stored.item,
+    newQuotes: [...host.quotes.values()].filter((entry) => entry.quote.itemId === stored.item.id && entry.quote.status === 'new').length,
+  });
+
+  return {
+    list: async (orgId) => {
+      const organization = host.memberOrg(orgId);
+      if (!organization) return null;
+      return {
+        limit: organization.limits.showcase,
+        slug: organization.slug,
+        items: [...host.items.values()].filter((stored) => stored.orgId === orgId).map(withCount),
+      };
+    },
+    publish: async (orgId, publication) => {
+      const organization = host.memberOrg(orgId);
+      if (!organization) return notFound;
+      const creation = organization.creations.get(publication.creationId);
+      if (!creation || creation.deletedAt !== null) return { ok: false, reason: 'creation_missing' };
+      if (creation.revision !== publication.expectedRevision) return { ok: false, reason: 'stale' };
+      const existing = [...host.items.values()].find((stored) => stored.orgId === orgId && stored.item.creationId === publication.creationId);
+      const published = [...host.items.values()].filter((stored) => stored.orgId === orgId && stored.item.publishedAt !== null).length;
+      if ((!existing || existing.item.publishedAt === null) && published >= organization.limits.showcase) return { ok: false, reason: 'limit_reached' };
+      const stamp = host.now();
+      const stored: MemoryShowcaseItem = {
+        orgId,
+        document: creation.document,
+        schemaVersion: creation.schemaVersion,
+        item: {
+          id: existing?.item.id ?? crypto.randomUUID(),
+          creationId: publication.creationId,
+          name: publication.name,
+          description: publication.description,
+          dimensions: publication.dimensions,
+          materialOptions: publication.materialOptions,
+          showDimensions: publication.showDimensions,
+          acceptQuotes: publication.acceptQuotes,
+          publishedAt: existing?.item.publishedAt ?? stamp,
+          creationRevision: creation.revision,
+          updatedAt: stamp,
+          newQuotes: 0,
+        },
+      };
+      host.items.set(stored.item.id, stored);
+      return ok(withCount(stored));
+    },
+    unpublish: async (itemId) => {
+      const stored = memberItem(itemId);
+      if (!stored) return notFound;
+      stored.item = { ...stored.item, publishedAt: null, updatedAt: host.now() };
+      return ok(withCount(stored));
+    },
+    quotes: async (orgId) =>
+      host.memberOrg(orgId) === null
+        ? null
+        : [...host.quotes.values()]
+            .filter((stored) => stored.orgId === orgId)
+            .map((stored) => stored.quote)
+            .reverse(),
+    reply: async (quoteId, reply) => {
+      const stored = memberQuote(quoteId);
+      if (!stored) return notFound;
+      if (reply.message.trim().length === 0) return { ok: false, reason: 'invalid' };
+      stored.token = newToken();
+      stored.quote = { ...stored.quote, status: 'answered', reply: { ...reply, repliedAt: host.now() } };
+      return ok({ quote: stored.quote, token: stored.token, workshop: host.organizations.get(stored.orgId)?.name ?? '' });
+    },
+    updateQuote: async (quoteId, change) => {
+      const stored = memberQuote(quoteId);
+      if (!stored) return notFound;
+      if (change.projectId !== null && host.projects.get(change.projectId)?.orgId !== stored.orgId) return notFound;
+      stored.quote = { ...stored.quote, status: change.archive ? 'archived' : stored.quote.status, projectId: change.projectId ?? stored.quote.projectId };
+      return ok(stored.quote);
+    },
+  };
+}
+
+/** Lecture publique : aucune session, seulement ce qui est publié par un atelier actif. */
+export function memoryPublic(host: ShowcaseHost): PublicData {
+  const activeOrg = (slug: string): Org | null => [...host.organizations.values()].find((organization) => organization.slug === slug.toLowerCase() && organization.status === 'active') ?? null;
+  const publishedItem = (organization: Org, itemId: string): MemoryShowcaseItem | null => {
+    const stored = host.items.get(itemId);
+    return stored && stored.orgId === organization.id && stored.item.publishedAt !== null ? stored : null;
+  };
+  const resolve = (options: MaterialOptions, selection: Record<string, number>): Quote['materialSelection'] | null => {
+    const resolved: Quote['materialSelection'] = {};
+    for (const [part, index] of Object.entries(selection)) {
+      const option = options[part]?.options[index];
+      if (!option) return null;
+      resolved[part] = option;
+    }
+    return resolved;
+  };
+
+  return {
+    showcase: async (slug) => {
+      const organization = activeOrg(slug);
+      if (!organization) return null;
+      return {
+        slug: organization.slug,
+        name: organization.name,
+        items: [...host.items.values()].filter((stored) => stored.orgId === organization.id && stored.item.publishedAt !== null).map(publicItem),
+      };
+    },
+    item: async (slug, itemId) => {
+      const organization = activeOrg(slug);
+      const stored = organization ? publishedItem(organization, itemId) : null;
+      if (!organization || !stored) return null;
+      host.views.set(organization.id, (host.views.get(organization.id) ?? 0) + 1);
+      return { slug: organization.slug, workshop: organization.name, item: publicItem(stored) };
+    },
+    asset: async (slug, itemId, assetId) => {
+      const organization = activeOrg(slug);
+      const stored = organization ? publishedItem(organization, itemId) : null;
+      if (!organization || !stored || !assetIds(stored.document).includes(assetId)) return null;
+      return host.storedAsset(organization.id, assetId);
+    },
+    requestQuote: async (slug, itemId, input) => {
+      const organization = activeOrg(slug);
+      const stored = organization ? publishedItem(organization, itemId) : null;
+      if (!organization || !stored || !stored.item.acceptQuotes) return notFound;
+      const email = input.email.toLowerCase();
+      if ([...host.quotes.values()].filter((entry) => entry.orgId === organization.id && entry.quote.email === email).length >= 5) return { ok: false, reason: 'too_many' };
+      const materialSelection = resolve(stored.item.materialOptions, input.selection);
+      if (!materialSelection) return { ok: false, reason: 'invalid' };
+      const id = crypto.randomUUID();
+      const token = newToken();
+      host.quotes.set(id, {
+        orgId: organization.id,
+        token,
+        quote: {
+          id,
+          itemId,
+          itemName: stored.item.name,
+          itemDimensions: stored.item.dimensions,
+          creationId: stored.item.creationId,
+          name: input.name,
+          email,
+          message: input.message,
+          space: input.space,
+          materialSelection,
+          status: 'new',
+          createdAt: host.now(),
+          reply: null,
+          projectId: null,
+        },
+      });
+      const ownerEmails = [...organization.members]
+        .filter(([, role]) => role === 'owner')
+        .flatMap(([userId]) => [...host.users.values()].filter((user) => user.id === userId && user.email).map((user) => user.email ?? ''));
+      return ok({ id, token, workshop: organization.name, item: stored.item.name, ownerEmails });
+    },
+    quote: async (token) => {
+      const stored = [...host.quotes.values()].find((entry) => entry.token === token);
+      const organization = stored ? host.organizations.get(stored.orgId) : undefined;
+      if (!stored || organization?.status !== 'active') return null;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- l'adresse et la création ne sortent pas par le lien public
+      const { email, creationId, ...rest } = stored.quote;
+      return { ...rest, slug: organization.slug, workshop: organization.name };
+    },
+  };
+}

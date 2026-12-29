@@ -54,6 +54,8 @@ beforeEach(() => {
     now: () => new Date('2026-12-29T10:00:00Z'),
     mailer: {
       sendInvitation: async () => 'skipped',
+      sendQuoteNotice: async () => 'skipped',
+      sendQuoteReply: async () => 'skipped',
       sendWorkshopReady: async (message) => {
         mails.push(message);
         return 'sent';

@@ -17,6 +17,7 @@ import { noMailer, type Mailer } from './mailer';
 import { registerAdminRoutes } from './adminRoutes';
 import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
 import { registerProjectRoutes } from './projectRoutes';
+import { registerShowcaseRoutes } from './showcaseRoutes';
 
 export interface AppOptions {
   /** Origines autorisées à appeler l'API depuis un navigateur. Aucune par défaut. */
@@ -88,7 +89,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   /* ── Organisation active ───────────────────────────────────────────────────────────── */
 
   // Phase de test : aucune route ne crée d'atelier hors de l'espace admin (`/v1/admin/organizations`).
-  const ORG_PATHS = ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*', '/v1/activity', '/v1/workshop/*'];
+  const ORG_PATHS = ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*', '/v1/activity', '/v1/workshop/*', '/v1/showcase', '/v1/showcase/*', '/v1/quotes', '/v1/quotes/*'];
   for (const path of ORG_PATHS) app.use(path, requireOrganization);
 
   async function requireOrganization(c: Context<Env>, next: () => Promise<void>): Promise<Response | void> {
@@ -193,6 +194,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
 
   registerProjectRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
   registerAdminRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl, ...(options.now ? { now: options.now } : {}) });
+  registerShowcaseRoutes(app, backend, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
   registerAssetRoutes(app, backend, options.assets);
 
   return app;

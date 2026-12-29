@@ -31,6 +31,8 @@ beforeEach(() => {
       return invitation.to.startsWith('refuse') ? ('failed' as const) : ('sent' as const);
     },
     sendWorkshopReady: async () => 'skipped' as const,
+    sendQuoteNotice: async () => 'skipped' as const,
+    sendQuoteReply: async () => 'skipped' as const,
   };
   const app = createApp(backend, { allowedOrigins: [], mailer, webUrl: 'https://app.example.test/' });
   call = (method, path, token, body, headers = {}) =>

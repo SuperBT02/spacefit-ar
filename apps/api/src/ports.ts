@@ -9,6 +9,14 @@ import type {
   OrgLimits,
   OrgRole,
   UsageRow,
+  MaterialOptions,
+  MaterialSelection,
+  PublicQuote,
+  PublicShowcase,
+  PublicShowcaseItemResponse,
+  Quote,
+  ShowcaseItem,
+  ShowcaseListResponse,
   Approval,
   Asset,
   AssetFormat,
@@ -57,6 +65,7 @@ export interface UserData {
   /** Accès de l'administrateur au contenu de l'atelier (EF-44). `null` si l'appelant n'en est pas propriétaire. */
   contentAccessLog(orgId: string): Promise<{ at: string; detail: string; reason: string }[] | null>;
   admin: AdminData;
+  showcase: ShowcaseData;
   listCreations(orgId: string): Promise<CreationSummary[]>;
   getCreation(orgId: string, id: string): Promise<Creation | null>;
   /** `'exists'` si une création porte déjà cet identifiant dans l'organisation. */
@@ -182,6 +191,82 @@ export interface WorkerData {
   reportJob(jobId: string, secret: string, succeeded: boolean, result: Record<string, unknown>): Promise<JobReportOutcome>;
 }
 
+/* ── Vitrine publique et demandes de devis (phase 4) ─────────────────────────────────── */
+
+export type ShowcaseFailure =
+  | 'not_found'
+  | 'creation_missing'
+  /** La création a changé depuis qu'elle a été mesurée. */
+  | 'stale'
+  /** Limite de meubles publiés de l'atelier. */
+  | 'limit_reached'
+  /** Trop de demandes de devis depuis cette adresse ou vers cet atelier. */
+  | 'too_many'
+  | 'invalid';
+
+export type ShowcaseResult<T> = { ok: true; value: T } | { ok: false; reason: ShowcaseFailure };
+
+export interface ShowcasePublication {
+  creationId: string;
+  /** Révision de la création sur laquelle l'API a mesuré les cotes. */
+  expectedRevision: number;
+  name: string;
+  description: string;
+  dimensions: Dimensions;
+  materialOptions: MaterialOptions;
+  showDimensions: boolean;
+  acceptQuotes: boolean;
+}
+
+/** Jeton du lien de suivi : rendu une fois par la base, qui n'en garde que l'empreinte. */
+export interface QuoteReplyResult {
+  quote: Quote;
+  token: string;
+  workshop: string;
+}
+
+/** Vitrine de l'atelier, par la session d'un membre. */
+export interface ShowcaseData {
+  list(orgId: string): Promise<ShowcaseListResponse | null>;
+  publish(orgId: string, publication: ShowcasePublication): Promise<ShowcaseResult<ShowcaseItem>>;
+  unpublish(itemId: string): Promise<ShowcaseResult<ShowcaseItem>>;
+  quotes(orgId: string): Promise<Quote[] | null>;
+  reply(quoteId: string, reply: { message: string; amount: string; leadTime: string; validUntil: string | null }): Promise<ShowcaseResult<QuoteReplyResult>>;
+  /** Classe la demande, ou la rattache au projet ouvert pour ce client. */
+  updateQuote(quoteId: string, change: { archive: boolean; projectId: string | null }): Promise<ShowcaseResult<Quote>>;
+}
+
+export interface QuoteRequestInput {
+  name: string;
+  email: string;
+  message: string;
+  space: Dimensions | null;
+  selection: MaterialSelection;
+}
+
+export interface QuoteRequestReceipt {
+  id: string;
+  token: string;
+  workshop: string;
+  item: string;
+  /** Propriétaires de l'atelier, à prévenir. Ne sort jamais de l'API. */
+  ownerEmails: string[];
+}
+
+/**
+ * Ce qu'un visiteur sans compte peut lire et faire : la vitrine d'un atelier actif, ses
+ * meubles publiés, une demande de devis, et sa propre demande par le jeton de son lien.
+ * Aucune session : ces méthodes appellent les fonctions `public_*` de la base.
+ */
+export interface PublicData {
+  showcase(slug: string): Promise<PublicShowcase | null>;
+  item(slug: string, itemId: string): Promise<PublicShowcaseItemResponse | null>;
+  /** Fichier importé d'un meuble publié. L'API n'en sert que les modèles convertis. */
+  asset(slug: string, itemId: string, assetId: string): Promise<StoredAsset | null>;
+  requestQuote(slug: string, itemId: string, input: QuoteRequestInput): Promise<ShowcaseResult<QuoteRequestReceipt>>;
+  quote(token: string): Promise<PublicQuote | null>;
+}
+
 /* ── Administrateur de la plateforme (phase 4) ───────────────────────────────────────── */
 
 export type AdminFailure = 'not_found' | 'slug_taken' | 'invalid';
@@ -211,6 +296,7 @@ export interface AdminData {
 
 export interface Backend {
   worker: WorkerData;
+  public: PublicData;
   /** Vérifie le jeton de session. `null` s'il est absent, expiré ou falsifié. */
   authenticate(token: string): Promise<AuthUser | null>;
   forUser(token: string, user: AuthUser): UserData;
