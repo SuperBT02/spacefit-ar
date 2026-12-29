@@ -23,6 +23,7 @@
     "db:start:full": "supabase start --workdir infra/db -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,realtime,postgres-meta,supavisor",
     "test:integration": "node scripts/test-integration.mjs",
     "env:local": "node scripts/write-local-env.mjs",
+    "admin:local": "node scripts/admin-local.mjs",
     "deploy:test": "node scripts/deploy-test.mjs",
     "test:e2e": "playwright test",
     "worker:cad:setup": "node scripts/worker-cad.mjs setup",

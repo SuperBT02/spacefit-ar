@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inviteWorkshop } from './support';
 
 const MAILBOX = 'http://127.0.0.1:54324';
 const API = 'http://127.0.0.1:8787';
@@ -21,17 +22,14 @@ async function readCode(page: Page, email: string): Promise<string> {
 
 async function signUp(page: Page, label: string, workshop: string): Promise<void> {
   const email = `${label}-${run}@spacefit.test`;
+  // L'atelier est créé par l'administrateur ; son propriétaire y entre à sa première connexion.
+  await inviteWorkshop(email, workshop);
   await page.goto('/#/connexion');
   await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(email);
   await page.getByRole('button', { name: 'Recevoir mon code' }).click();
   await expect(page.getByRole('heading', { name: /Saisissez/ })).toBeVisible();
   await page.getByRole('textbox', { name: 'Code à 6 chiffres' }).fill(await readCode(page, email));
   await page.getByRole('button', { name: 'Continuer' }).click();
-
-  await expect(page.getByRole('heading', { name: /Créez/ })).toBeVisible();
-  await page.getByLabel('Nom de l’atelier').fill(workshop);
-  await expect(page.getByLabel('Adresse de votre espace')).not.toHaveValue('');
-  await page.getByRole('button', { name: 'Créer mon atelier' }).click();
   await expect(page.getByRole('heading', { name: /Mes créations/ })).toBeVisible();
 }
 
@@ -60,13 +58,22 @@ async function addRemoteCreation(page: Page, name: string): Promise<number> {
   );
 }
 
-test('an artisan signs up with an e-mail code and creates a workshop', async ({ page }) => {
+test('an invited artisan signs in with an e-mail code and lands in the workshop', async ({ page }) => {
   await signUp(page, 'karim', `Menuiserie Test ${run}`);
   await expect(page.getByText('Aucune création pour l’instant')).toBeVisible();
 });
 
+test('creates no account for an address nobody invited', async ({ page }) => {
+  await page.goto('/#/connexion');
+  await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(`inconnu-${run}@spacefit.test`);
+  await page.getByRole('button', { name: 'Recevoir mon code' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Aucun atelier n’est ouvert pour cette adresse' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Saisissez/ })).toHaveCount(0);
+});
+
 test('rejects a wrong code without signing in', async ({ page }) => {
   const email = `faux-${run}@spacefit.test`;
+  await inviteWorkshop(email, `Atelier Faux ${run}`);
   await page.goto('/#/connexion');
   await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(email);
   await page.getByRole('button', { name: 'Recevoir mon code' }).click();

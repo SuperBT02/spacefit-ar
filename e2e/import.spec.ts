@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inviteWorkshop } from './support';
 
 /**
  * Import d'un fichier CAO, côté atelier (EF-20 à EF-24), avec le convertisseur SIMULÉ de l'API
@@ -36,16 +37,14 @@ async function readCode(page: Page, email: string): Promise<string> {
 }
 
 async function signUpWorkshop(page: Page, email: string, workshop: string): Promise<void> {
+  // L'atelier est créé par l'administrateur ; son propriétaire y entre à sa première connexion.
+  await inviteWorkshop(email, workshop);
   await page.goto('/#/connexion');
   await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(email);
   await page.getByRole('button', { name: 'Recevoir mon code' }).click();
   await expect(page.getByRole('heading', { name: /Saisissez/ })).toBeVisible();
   await page.getByRole('textbox', { name: 'Code à 6 chiffres' }).fill(await readCode(page, email));
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('heading', { name: /Créez/ })).toBeVisible();
-  await page.getByLabel('Nom de l’atelier').fill(workshop);
-  await expect(page.getByLabel('Adresse de votre espace')).not.toHaveValue('');
-  await page.getByRole('button', { name: 'Créer mon atelier' }).click();
   await expect(page.getByRole('heading', { name: /Mes créations/ })).toBeVisible();
 }
 

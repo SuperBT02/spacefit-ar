@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inviteWorkshop } from './support';
 
 const MAILBOX = 'http://127.0.0.1:54324';
 const API = 'http://127.0.0.1:8787';
@@ -36,16 +37,14 @@ async function readCode(page: Page, email: string, previous = ''): Promise<strin
 }
 
 async function signUpWorkshop(page: Page, email: string, workshop: string): Promise<void> {
+  // L'atelier est créé par l'administrateur ; son propriétaire y entre à sa première connexion.
+  await inviteWorkshop(email, workshop);
   await page.goto('/#/connexion');
   await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(email);
   await page.getByRole('button', { name: 'Recevoir mon code' }).click();
   await expect(page.getByRole('heading', { name: /Saisissez/ })).toBeVisible();
   await page.getByRole('textbox', { name: 'Code à 6 chiffres' }).fill(await readCode(page, email));
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('heading', { name: /Créez/ })).toBeVisible();
-  await page.getByLabel('Nom de l’atelier').fill(workshop);
-  await expect(page.getByLabel('Adresse de votre espace')).not.toHaveValue('');
-  await page.getByRole('button', { name: 'Créer mon atelier' }).click();
   await expect(page.getByRole('heading', { name: /Mes créations/ })).toBeVisible();
 }
 
@@ -138,8 +137,9 @@ test('a client approves a piece of furniture from a phone, then the workshop con
 
   // ── Une autre adresse, même avec le lien, ne voit rien (EF-04).
   const stranger = await (await browser.newContext()).newPage();
-  await enterAsClient(stranger, `/#/client/${projectId}?e=${encodeURIComponent(strangerEmail)}`, strangerEmail);
-  await expect(stranger.getByRole('heading', { name: /plus valable/ })).toBeVisible();
+  // Une adresse que personne n'a invitée ne reçoit même pas de code : aucun compte n'est créé pour elle.
+  await stranger.goto(`/#/client/${projectId}?e=${encodeURIComponent(strangerEmail)}`);
+  await expect(stranger.getByRole('alert').filter({ hasText: 'n’est pas ouvert pour cette adresse' })).toBeVisible();
   await expect(stranger.getByText('Bibliothèque du salon')).toHaveCount(0);
   await shot(stranger, '5b-lien-refuse');
 

@@ -1133,3 +1133,122 @@ phase de 10.6 (« le jeu de fichiers réels passe sous la tolérance ») reste o
 - Pas de suppression d'un fichier importé, ni de fiche de débit pour un meuble importé (l'original
   reste la référence de fabrication). Le choix de matière se fait par groupe de pièces de même nom.
 - Non vérifié sur un vrai téléphone : l'affichage et l'essai en AR d'un meuble importé.
+
+### 10.12 Phase 4 : ce qui est en place
+
+État au 2026-12-29, sur la branche `claude/project-thread-khoc3v`. Tout tourne en local, avec des
+ateliers et des clients fictifs. Rien n'a été déployé sur la version de test en ligne pour cette phase.
+
+**Décisions de produit** (Rayen, 29/12/2026).
+
+- **Phase de test : aucune offre d'abonnement.** Ni formule, ni prix, ni paiement. EF-43 (« un premier
+  abonnement payé sans intervention ») est reportée. Vérifié ce jour-là pour plus tard : Stripe n'ouvre
+  pas de compte en Tunisie ; Paddle ne liste pas la Tunisie parmi les pays refusés, sans confirmer le
+  versement ; Polar la liste parmi ses pays de versement.
+- **Les ateliers sont créés et activés par l'administrateur.** L'inscription libre est fermée.
+- **Trois niveaux d'accès** dans la cible saas : le visiteur sans compte voit les meubles en 3D, change de
+  matière, saisit ses cotes pour le verdict et peut demander un devis ; le client invité a en plus l'essai
+  à taille réelle, les photos, les variantes et l'approbation ; l'artisan a les outils de métier. La démo
+  du portfolio garde tout.
+- **Aucun prix fixe.** Le seul montant que voit un client est celui que l'artisan écrit dans son devis.
+- **Accès admin** : code e-mail, puis code d'une application d'authentification (TOTP).
+
+**Base** (`infra/db/supabase/migrations/2026122912…` à `…19…`).
+
+| Migration | Contenu |
+| --- | --- |
+| `platform` | État d'un atelier (`pending`, `active`, `suspended`), limites par atelier, invitations, crochet d'inscription, fonctions `admin_*`, journal en ajout seul, accès motivé au contenu, compteurs d'activité par jour |
+| `showcase` | Meubles publiés (copie figée), demandes de devis, fonctions `public_*` |
+| `branding` | Deux couleurs et clé du logo, marque jointe à tout ce que lit un visiteur |
+| `domains` | Domaine propre demandé par le propriétaire, mis en service par l'administrateur |
+
+- **Inscription fermée, côté serveur.** `create_organization` n'est plus appelable par un utilisateur. Le
+  crochet `hook_before_user_created` de Supabase Auth ne laisse naître un compte que pour une adresse
+  connue : propriétaire ou membre invité par l'administrateur, client invité à un projet, ou adresse posée
+  à la main dans `private.signup_allowlist`. L'adhésion d'un invité naît à sa première connexion, dans
+  `my_organizations`, une fois son adresse confirmée.
+- **Un atelier en attente ou suspendu ne donne aucun droit** : `private.is_org_member` l'exclut, donc
+  toutes les politiques et toutes les fonctions d'un coup. Le client invité et la vitrine suivent. Rien
+  n'est supprimé.
+- **Administrateur** : inscrit à la main dans `platform_admins` ; chaque fonction `admin_*` exige aussi une
+  session `aal2` dont le code d'application date de moins d'une heure (`private.has_fresh_second_factor`).
+  Pour tout autre appelant, la réponse est « introuvable ». L'API n'a toujours aucune clé de service.
+- **Journal** (`admin_audit_log`) : ajout seul, déclencheurs contre la modification, la suppression et le
+  vidage. Ouvrir le contenu d'un atelier exige un motif, dure 30 minutes, ne rend que des listes (noms,
+  états, tailles : ni document ni fichier) et s'inscrit au journal, que le propriétaire lit par
+  `content_access_log` (EF-44).
+- **Limites** réglées à la main : conversions par mois, stockage, meubles publiés, projets actifs. Une
+  limite atteinte bloque l'action (`SF010`, `SF011`) ; une conversion en échec ne compte pas (EF-34).
+- **Vitrine** : `anon` n'a toujours aucun droit sur une table. Il appelle `public_showcase`,
+  `public_showcase_item`, `public_showcase_asset`, `public_request_quote`, `public_quote`,
+  `public_showcase_logo` et `public_showcase_host`, qui ne rendent que ce qu'un atelier actif a publié.
+  Un meuble publié est une copie figée du document, avec son empreinte et ses cotes mesurées par l'API.
+- **Devis** : la demande enregistre la matière RÉSOLUE par partie, pas un indice ; cinq demandes par
+  adresse et par jour, deux cents par atelier. Le demandeur relit sa demande par un jeton dont la base ne
+  garde que l'empreinte, renouvelé à chaque réponse.
+- **Domaine propre** : il s'ajoute au sous-domaine et ne le remplace jamais. Un propriétaire le demande ;
+  seul l'administrateur le met en service. `public_showcase_host` ne répond que pour un domaine en service.
+
+**Mesures.** Conversions, durée de calcul, stockage, projets et invités viennent des tables métier, depuis
+le premier jour. Connexions, ouvertures de l'AR, vues de vitrine et demandes de devis sont comptées par
+jour dans `activity_daily` : leur historique commence avec cette migration. Les connexions et l'AR sont
+déclarées par l'application (`POST /v1/activity`), donc indicatives. Le coût estimé est un calcul de
+l'écran admin à partir de ces compteurs et des tarifs du cahier des charges, pas une facture.
+
+**API.**
+
+| Routes | Rôle |
+| --- | --- |
+| `GET /v1/me` | Ateliers de l'utilisateur avec leur état, et sa situation d'administrateur |
+| `/v1/admin/…` | Vue d'ensemble, consommation par jour, semaine ou mois, ateliers, limites, états, invitations, contenu motivé, journal, domaines |
+| `/v1/showcase`, `/v1/quotes` | Publication, retrait, demandes reçues, réponse par un devis, invitation |
+| `/v1/workshop/…` | Marque, logo, adresse, lecture du DNS, journal des accès au contenu |
+| `/public/…` | Vitrine, meuble, modèles d'un fichier importé publié, logo, demande de devis, devis par jeton, atelier d'un nom d'hôte. Sans session |
+
+- La réponse par un devis peut inviter le demandeur : projet à son nom, variante sur la création du meuble,
+  première version figée, invitation de 30 jours, par les mêmes fonctions que l'écran des projets.
+- Logo : PNG, JPEG ou WebP reconnus à leurs octets, 512 ko au plus, pas de SVG. Sa clé est calculée par la
+  base ; il est servi par une redirection vers un lien signé.
+- DNS : lu à l'instant par DNS sur HTTPS (`domainRoutes.ts`). La lecture informe, elle ne décide rien.
+- E-mails nouveaux, par le port `Mailer` : « Votre atelier est prêt », « Nouvelle demande de devis »,
+  « Votre devis ». Aucun montant dans un e-mail.
+
+**Cœur.** `packages/core/src/brand` : contraste WCAG et correction d'une teinte (EF-41). Une teinte trop
+peu contrastée est gardée pour les aplats ; une version plus sombre de la même nuance sert au texte.
+
+**Écrans** (cible saas). `features/admin` : `/admin`, `/admin/consommation`, `/admin/comptes`,
+`/admin/comptes/:orgId`, `/admin/journal`. `features/showcase` : `/vitrine`, `/demandes`,
+`/atelier/marque` pour l'atelier ; `/v/:slug`, `/v/:slug/:itemId`, `/devis/:token` pour tous. `/atelier`
+n'offre plus de créer un atelier : il dit ce qui manque. `stores/accessStore` et `app/RequireAccess`
+portent la répartition des accès ; ils ne protègent aucune donnée, la base et l'API le font.
+
+**Preuves.**
+
+| Niveau | Outil | Commande |
+| --- | --- | --- |
+| Base seule | pgTAP, 106 assertions de plus (`platform`, `showcase`) | `npm run db:test` |
+| API avec base simulée | Vitest : `admin`, `showcase`, `brand`, `domains` | `npm run test` |
+| API sur Supabase local, avec un vrai code TOTP | Vitest | `npm run test:integration` |
+| Cœur : contraste | Vitest | `npm run test` |
+
+Essayé dans un vrai navigateur sur la pile locale, par un script hors dépôt : l'espace admin, puis le
+parcours complet vitrine, demande de devis, réponse avec invitation, lecture du devis, marque et logo.
+
+**Écarts et restes.**
+
+- **Parcours Playwright** (`e2e/`) : adaptés à l'inscription sur invitation, **non relancés**. La boîte
+  d'e-mails locale n'a pas pu démarrer sur le poste de développement (port 54324 refusé par Windows).
+- **Sous-domaines et domaines propres** : la résolution par nom d'hôte, la demande, la lecture du DNS et
+  la mise en service sont codées et testées, mais rien n'est servi sous un vrai nom tant que la plateforme
+  n'a pas de nom de domaine (`VITE_BASE_DOMAIN`, `BASE_DOMAIN`, `DOMAIN_CNAME_TARGET`) ni Cloudflare for SaaS.
+  D'ici là, une vitrine s'ouvre par `/#/v/<identifiant>`.
+- **E-mails** : sans domaine vérifié, Resend n'envoie qu'à l'adresse de son compte. Un artisan créé par
+  l'administrateur ne reçoit donc ni invitation ni code. L'écran rend le lien à transmettre soi-même.
+- **Contrôle anti-robots** (Turnstile) : pas encore branché. La demande de devis a un champ piège et des
+  plafonds par jour.
+- **Marque** : appliquée à la vitrine, au meuble et au devis. Pas encore à l'espace du client invité ni aux e-mails.
+- **Matières** : le client choisit parmi les options de l'artisan, prises pour l'instant dans les dix
+  matières du moteur. La palette de l'atelier et les nouvelles matières sont un autre travail.
+- Vignettes de la vitrine : un meuble fait d'un fichier importé y apparaît par sa boîte ; sa fiche, elle, charge le modèle.
+- Version de test en ligne : ni les migrations, ni le crochet d'inscription, ni le TOTP n'y sont posés.
+

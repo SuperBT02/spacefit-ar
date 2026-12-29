@@ -72,6 +72,7 @@ export const CLIENT_TEXT = {
     code_invalid: 'Ce code est incorrect ou a expiré. Demandez-en un nouveau.',
     email_invalid: 'Cette adresse e-mail ne semble pas valide.',
     send_failed: 'Le code n’a pas pu être envoyé. Réessayez dans un instant.',
+    not_invited: 'Ce lien n’est pas ouvert pour cette adresse. Utilisez l’adresse à laquelle votre artisan a envoyé l’invitation.',
     rate_limited: 'Trop de demandes. Patientez une minute avant de réessayer.',
     superseded: 'Votre artisan vient de partager une version plus récente. Rechargez la page pour la voir.',
     not_ready: 'Ce projet n’attend plus de réponse.',

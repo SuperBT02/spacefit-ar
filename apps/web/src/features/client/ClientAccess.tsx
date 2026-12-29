@@ -45,7 +45,8 @@ export function ClientAccess({ invitedEmail }: ClientAccessProps) {
     setError(null);
     const { error: failure } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (failure) return setError(failure.status === 429 ? 'rate_limited' : 'send_failed');
+    // Inscription fermée : le serveur n'envoie un code qu'à une adresse invitée à un projet.
+    if (failure) return setError(/signup_closed/.test(failure.message) ? 'not_invited' : failure.status === 429 ? 'rate_limited' : 'send_failed');
     setEmail(address);
     setCode('');
     setWait(RESEND_DELAY_S);

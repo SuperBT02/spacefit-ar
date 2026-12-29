@@ -72,6 +72,7 @@ npm run db:reset     # rejoue toutes les migrations sur une base vide
 npm run db:stop
 npm run db:start:full    # base + connexion + REST, pour l'API et les parcours
 npm run env:local        # écrit les réglages locaux (ignorés par git)
+npm run admin:local -- adresse   # désigne l'administrateur de la plateforme, sur la base locale
 npm run test:integration # API sur Supabase local, deux ateliers
 npm run test:e2e         # parcours Playwright de la cible saas
 npm run dev:saas -w @spacefit/web   # front avec comptes ; API : npm run dev -w @spacefit/api
@@ -91,7 +92,7 @@ Monorepo npm workspaces (depuis la phase SaaS 1). Les commandes se lancent à la
 ```
 apps/web            application React : src/{app,features,three,stores,lib,ui}, tools/render-harness
 apps/api            Hono sur Cloudflare Workers
-packages/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist, import
+packages/core       TypeScript pur, sans React : units, scene, commands, history, csg, geometry, fit, cutlist, import, brand
 packages/contracts  schémas Zod partagés : API, puis jobs, EditPlan, RenderRecipe
 infra/db            Supabase : migrations SQL, politiques RLS, tests d'isolation pgTAP
 workers/cad         Python : OpenCASCADE et trimesh, conversion et remesure (local ; Modal quand l'API sera en ligne)
@@ -104,7 +105,7 @@ Dans `apps/web/src` :
 app        shell, routes, layout, providers
 three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
 features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
-           account | projects | client | assets (cible saas seulement)
+           account | projects | client | assets | showcase | admin (cible saas seulement)
 stores     stores zustand transverses (creations, gallery, prefs)
 lib        persistance IndexedDB, utilitaires navigateur
 ui         design system (Button, Sheet, NumberInputCm…)
@@ -294,6 +295,35 @@ en déployer une autre.
   envoyée ; aucun fichier tiers dans le dépôt (les tests fabriquent les leurs).
 - En développement : `JOBS_MODE=mock` (défaut de `npm run env:local`) ou `JOBS_MODE=http` avec
   `npm run worker:cad`. Après un changement de `.dev.vars`, relancer l'API.
+
+## Plateforme, vitrine et marque (phase SaaS 4) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.12.
+
+- **Phase de test : aucune offre d'abonnement, aucun prix fixe.** Ni formule ni paiement à l'écran. Le seul
+  montant qu'un client voit est celui que l'artisan écrit dans son devis.
+- **L'inscription libre est fermée.** Un atelier n'existe que par `admin_create_organization` ; un compte ne
+  naît que pour une adresse invitée (`hook_before_user_created`). Dans un test, poser l'atelier directement
+  (`seedOrganization`, `orgFor`, `inviteWorkshop`, `pg_temp.make_org`), jamais par une route publique.
+- **Trois niveaux d'accès** (`stores/accessStore`, `app/RequireAccess`) : visiteur (3D, verdict, devis),
+  client invité (en plus : AR, photos), artisan (outils de métier). Ils n'ont rien d'une barrière : la
+  base et l'API en restent les seules. La démo garde tout.
+- **Administrateur** : inscrit à la main dans `platform_admins` (`npm run admin:local -- adresse` en local),
+  jamais par un écran. Toute fonction `admin_*` vérifie la table ET une deuxième preuve de moins d'une heure.
+- **L'espace admin ne montre que des compteurs.** Tout accès au contenu d'un atelier passe par
+  `admin_open_content` : motif, 30 minutes, lecture seule, journal (EF-44). Ne jamais ajouter une fonction
+  admin qui rend un document ou un fichier.
+- **Le rôle `anon` n'a aucun droit sur une table** : un visiteur passe par les fonctions `public_*`, qui ne
+  rendent que ce qu'un atelier ACTIF a publié. Toute nouvelle fonction publique se teste dans `showcase.test.sql`.
+- **Un atelier en attente ou suspendu** est exclu par `private.is_org_member` : ne pas contourner cette
+  fonction par un test direct sur `memberships`.
+- Marque : deux couleurs `#rrggbb` et un logo matriciel, rien d'autre. Le contraste se calcule dans
+  `core/brand`, à l'affichage ; aucune valeur CSS venue d'un atelier n'atteint la page.
+- Matières d'un meuble publié : `materialOptionsSchema` (`packages/contracts/src/materials.ts`). Une demande
+  de devis enregistre la matière résolue, pas un indice.
+- Le domaine propre s'ajoute au sous-domaine, il ne le remplace jamais (EF-42). Seul l'administrateur le met en service.
+- Local : le crochet d'inscription et le TOTP sont réglés dans `infra/db/supabase/config.jsonc` ; après un
+  changement, `npm run db:stop` puis `npm run db:start:full`.
 
 ## Version de test en ligne (depuis le 29/12/2026) — points d'attention
 
