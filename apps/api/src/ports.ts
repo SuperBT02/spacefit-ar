@@ -33,6 +33,8 @@ import type {
   Door,
   Guest,
   GuestProject,
+  GuideState,
+  GuideUpdateRequest,
   Organization,
   ProjectComment,
   ProjectDetail,
@@ -70,6 +72,7 @@ export interface UserData {
   /** Accès de l'administrateur au contenu de l'atelier (EF-44). `null` si l'appelant n'en est pas propriétaire. */
   contentAccessLog(orgId: string): Promise<{ at: string; detail: string; reason: string }[] | null>;
   admin: AdminData;
+  guide: GuideData;
   showcase: ShowcaseData;
   branding: BrandingData;
   listCreations(orgId: string): Promise<CreationSummary[]>;
@@ -133,6 +136,14 @@ export interface ProjectData {
   guestProject(projectId: string): Promise<GuestProject | null>;
   guestComment(projectId: string, versionId: string | null, body: string): Promise<ProjectResult<ProjectComment>>;
   guestDecide(projectId: string, versionId: string, decision: Decision, comment: string): Promise<ProjectResult<Approval>>;
+  /** Carte d'accueil du client : déjà vue ? Avec `mark`, elle est notée vue. `null` sans invitation valide. */
+  guestGuide(projectId: string, mark: boolean): Promise<boolean | null>;
+}
+
+/** Guide de première connexion de l'utilisateur, dans un atelier. `null` s'il n'en est pas membre. */
+export interface GuideData {
+  get(orgId: string): Promise<GuideState | null>;
+  update(orgId: string, request: GuideUpdateRequest): Promise<GuideState | null>;
 }
 
 /* ── Fichiers importés (phase 3) ─────────────────────────────────────────────────────── */

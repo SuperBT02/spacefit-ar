@@ -8,3 +8,4 @@ export * from './brand';
 export * from './domains';
 export * from './materials';
 export * from './showcase';
+export * from './guide';

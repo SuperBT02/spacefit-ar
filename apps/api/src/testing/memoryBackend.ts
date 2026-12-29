@@ -1,4 +1,4 @@
-import type { AdminOrganization, AuditLine, Creation, CreationSummary, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
+import type { AdminOrganization, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
@@ -38,6 +38,9 @@ export class MemoryBackend implements Backend {
   readonly showcaseItems = new Map<string, MemoryShowcaseItem>();
   readonly quotes = new Map<string, MemoryQuote>();
   readonly showcaseViews = new Map<string, number>();
+  /** Guide de première connexion : `atelier/utilisateur` → état. */
+  readonly guides = new Map<string, GuideState>();
+  readonly guestGuides = new Set<string>();
   /** Conversions autorisées par organisation (50 dans la base). */
   conversionQuota = 50;
   /** Nombre de requêtes arrivées jusqu'à la base pour une organisation interdite. */
@@ -331,10 +334,23 @@ export class MemoryBackend implements Backend {
     const now = (): string => new Date((this.clock += 1000)).toISOString();
 
     return {
-      projects: memoryProjects({ projects: this.projects, memberOrg, now }, user),
+      projects: memoryProjects({ projects: this.projects, memberOrg, now, guestGuides: this.guestGuides }, user),
       assets: memoryAssets(this.assetHost(memberOrg, now), user),
 
       admin: this.adminData(token),
+      guide: {
+        get: async (orgId) => (memberOrg(orgId) ? structuredClone(this.guides.get(`${orgId}/${user.id}`) ?? { seen: [], stopped: false }) : null),
+        update: async (orgId, request) => {
+          if (!memberOrg(orgId)) return null;
+          const key = `${orgId}/${user.id}`;
+          const state = this.guides.get(key) ?? { seen: [], stopped: false };
+          if (request.action === 'seen' && !state.seen.includes(request.page)) state.seen.push(request.page);
+          if (request.action === 'stop') state.stopped = true;
+          if (request.action === 'restart') Object.assign(state, { seen: [], stopped: false });
+          this.guides.set(key, state);
+          return structuredClone(state);
+        },
+      },
       showcase: memoryShowcase(this.showcaseHost(memberOrg, now)),
       branding: memoryBranding(this.showcaseHost(memberOrg, now), user),
 

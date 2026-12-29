@@ -5,6 +5,7 @@ import { ApiRequestError } from '@/features/account/api';
 import { AccountScreen } from '@/features/account/components/AccountScreen';
 import { useSessionStore } from '@/features/account/sessionStore';
 import { announceGuestProject } from '@/features/assets/assetSource';
+import { GuestGuide } from '@/features/guide/GuestGuide';
 import { addGuestComment, getGuestProject, sendDecision } from '@/features/projects/api';
 import { ClientAccess } from './ClientAccess';
 import { ClientDecision } from './ClientDecision';
@@ -156,6 +157,10 @@ export function ClientProjectPage() {
   return view === 'decision' ? (
     <ClientDecision project={project} selected={selected} onBack={() => setView('furniture')} onDecide={decide} error={error} />
   ) : (
-    <ClientFurniture project={project} variants={variants} selected={selected} onSelect={setSelectedId} onAnswer={() => setView('decision')} onComment={comment} />
+    <>
+      <ClientFurniture project={project} variants={variants} selected={selected} onSelect={setSelectedId} onAnswer={() => setView('decision')} onComment={comment} />
+      {/* Première ouverture : une carte dit au client ce qu'il peut faire, une seule fois. */}
+      <GuestGuide projectId={projectId} />
+    </>
   );
 }

@@ -3,8 +3,10 @@ import {
   MAX_DOCUMENT_BYTES,
   ORG_HEADER,
   putCreationRequestSchema,
+  guideUpdateRequestSchema,
   recordActivityRequestSchema,
   type CreationConflict,
+  type GuideState,
   type ListCreationsResponse,
   type MeResponse,
 } from '@spacefit/contracts';
@@ -135,6 +137,21 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   app.get('/v1/workshop/content-access', async (c) => {
     const lines = await c.get('data').contentAccessLog(c.get('org').id);
     return lines ? c.json({ lines }) : fail(c, 403, 'forbidden', 'Réservé au propriétaire de l’atelier.');
+  });
+
+  /* ── Guide de première connexion ───────────────────────────────────────────────────── */
+
+  app.get('/v1/workshop/guide', async (c) => {
+    const state = await c.get('data').guide.get(c.get('org').id);
+    return state ? c.json(state satisfies GuideState) : fail(c, 403, 'forbidden', 'Organisation inaccessible.');
+  });
+
+  /** Note une page vue ou ignorée, arrête le guide, ou le relance (« Revoir le guide »). */
+  app.post('/v1/workshop/guide', async (c) => {
+    const body = guideUpdateRequestSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Action de guide inconnue.');
+    const state = await c.get('data').guide.update(c.get('org').id, body.data);
+    return state ? c.json(state satisfies GuideState) : fail(c, 403, 'forbidden', 'Organisation inaccessible.');
   });
 
   /* ── Créations ─────────────────────────────────────────────────────────────────────── */

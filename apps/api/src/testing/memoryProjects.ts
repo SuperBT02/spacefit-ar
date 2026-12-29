@@ -13,6 +13,8 @@ interface Host {
   /** Organisation dont l'utilisateur est membre, sinon `null` (comme la RLS). */
   memberOrg(orgId: string): { name: string; creations: Map<string, Creation>; limits?: { projects: number } } | null;
   now(): string;
+  /** Cartes d'accueil déjà vues : `projet/adresse`. */
+  guestGuides: Set<string>;
 }
 
 const no = (reason: ProjectFailure): { ok: false; reason: ProjectFailure } => ({ ok: false, reason });
@@ -219,6 +221,15 @@ export function memoryProjects(host: Host, user: AuthUser): ProjectData {
         comments,
         decision: last ? { versionId: last.versionId, decision: last.decision, decidedAt: last.decidedAt } : null,
       });
+    },
+
+    guestGuide: async (projectId, mark) => {
+      const project = invited(projectId);
+      const email = user.email?.toLowerCase();
+      if (!project || !email) return null;
+      const key = `${projectId}/${email}`;
+      if (mark) host.guestGuides.add(key);
+      return host.guestGuides.has(key);
     },
 
     guestComment: async (projectId, versionId, body) => {

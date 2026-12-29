@@ -199,6 +199,15 @@ export function supabaseProjects(client: SupabaseClient): ProjectData {
       return data === null ? null : guestProjectSchema.parse(data);
     },
 
+    async guestGuide(projectId, mark) {
+      const { data, error } = await client.rpc('guest_guide', { target_project: projectId, mark });
+      if (error) {
+        if (error.code === '22P02') return null;
+        throw new Error(`guest_guide: ${error.code} ${error.message}`);
+      }
+      return typeof data === 'boolean' ? data : null;
+    },
+
     async guestComment(projectId, versionId, body) {
       const { data, error } = await client.rpc('guest_add_comment', { target_project: projectId, target_version: versionId, comment_body: body });
       return error ? failure('guest_add_comment', error) : ok(commentSchema.parse(data));

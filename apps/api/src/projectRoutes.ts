@@ -9,6 +9,7 @@ import {
   surveyRequestSchema,
   updateProjectRequestSchema,
   type ApiErrorCode,
+  type GuestGuideResponse,
   type InviteGuestResponse,
   type ProjectDetail,
 } from '@spacefit/contracts';
@@ -206,6 +207,19 @@ export function registerProjectRoutes(app: Hono<Env>, mail: { mailer: Mailer; we
     const id = uuid.safeParse(c.req.param('projectId'));
     const project = id.success ? await c.get('data').projects.guestProject(id.data) : null;
     return project ? c.json(project) : closed(c);
+  });
+
+  /** Carte d'accueil du client : lue à l'ouverture du projet, notée vue une fois fermée. */
+  app.get('/v1/guest/projects/:projectId/guide', async (c) => {
+    const id = uuid.safeParse(c.req.param('projectId'));
+    const seen = id.success ? await c.get('data').projects.guestGuide(id.data, false) : null;
+    return seen === null ? closed(c) : c.json({ seen } satisfies GuestGuideResponse);
+  });
+
+  app.post('/v1/guest/projects/:projectId/guide', async (c) => {
+    const id = uuid.safeParse(c.req.param('projectId'));
+    const seen = id.success ? await c.get('data').projects.guestGuide(id.data, true) : null;
+    return seen === null ? closed(c) : c.json({ seen } satisfies GuestGuideResponse);
   });
 
   app.post('/v1/guest/projects/:projectId/comments', async (c) => {

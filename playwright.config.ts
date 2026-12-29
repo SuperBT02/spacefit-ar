@@ -17,7 +17,13 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: WEB, trace: 'off' },
+  use: {
+    baseURL: WEB,
+    trace: 'off',
+    // Le guide de première connexion est coupé sur cet « appareil » : les parcours n'ont pas à le
+    // fermer à chaque page. Son propre parcours (`account.spec.ts`) ouvre un contexte sans ce réglage.
+    storageState: { cookies: [], origins: [{ origin: WEB, localStorage: [{ name: 'spacefit.guide', value: 'off' }] }] },
+  },
   projects: [{ name: 'mobile', use: { ...devices['Pixel 7'], ...(process.env.CI ? {} : { channel: 'chrome' }) } }],
   webServer: [
     { command: 'npm run dev -w @spacefit/api', url: 'http://127.0.0.1:8787/v1/health', reuseExistingServer: true, timeout: 90_000 },

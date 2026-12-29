@@ -5,6 +5,7 @@ import { formatDimensions } from '@spacefit/core/units';
 import { cn } from '@/lib/cn';
 import { listCreations, type StoredCreation } from '@/lib/persistence/creations';
 import { listConflictCopies, listDeviceOnly, listForeignIds, listMetas } from '@/lib/sync/syncStorage';
+import { ReplayGuideButton } from '@/features/guide/ReplayGuideButton';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { AccountScreen } from './components/AccountScreen';
 import { CreationThumb } from './components/CreationThumb';
@@ -106,10 +107,13 @@ export function WorkshopCreationsPage() {
         </span>
       </h1>
 
-      <Link to="/import" className="sf-glass sf-rise inline-flex min-h-13 items-center gap-2.5 self-start rounded-full px-5 text-[0.9375rem] font-medium" style={{ animationDelay: '0.2s' }}>
-        <FileUp size={18} aria-hidden />
-        {T.importFile}
-      </Link>
+      <div className="sf-rise flex flex-wrap items-center gap-2.5" style={{ animationDelay: '0.2s' }}>
+        <Link to="/import" className="sf-glass inline-flex min-h-13 items-center gap-2.5 rounded-full px-5 text-[0.9375rem] font-medium">
+          <FileUp size={18} aria-hidden />
+          {T.importFile}
+        </Link>
+        <ReplayGuideButton />
+      </div>
 
       <div role="group" aria-label="Filtrer" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1">
         {FILTERS.map((item) => (

@@ -377,6 +377,20 @@ Offres gratuites, comptes fictifs seulement, séparée de la démo publique. Non
   domaine vérifié, les codes n'arrivent qu'à l'adresse du compte Resend).
 - Toute requête du convertisseur vers l'API porte un `user-agent` : Cloudflare refuse celui d'urllib (erreur 1010).
 
+## Guide de première connexion (depuis le 29/12/2026) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.14.
+
+- `features/guide`, cible saas seulement. L'état (pages vues, guide arrêté) suit le compte : table
+  `guide_states`, écrite par `update_guide` seulement ; la carte du client invité par `guest_guide`.
+- Tous les textes sont dans `features/guide/content.ts`. Une étape montre un élément par un sélecteur CSS
+  sur ce que la page expose déjà (rôle, libellé, lien) : après avoir renommé un `aria-label` ou déplacé un
+  lien d'une page guidée, relire son guide.
+- Une page nouvelle n'a un guide que si sa clé est ajoutée à `GUIDE_PAGES` (contrats), à `pages.ts` et à
+  `PAGE_GUIDES`.
+- L'essai à la caméra passe par `GuideGate` : le guide s'affiche avant que la caméra démarre, jamais dessus.
+- Les parcours Playwright coupent le guide (`spacefit.guide = off` dans `playwright.config.ts`).
+
 ## SaaS : IA et workers
 
 - L'IA produit un `EditPlan` JSON validé, exécuté par les commandes de `core/commands`. Elle ne

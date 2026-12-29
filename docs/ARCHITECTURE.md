@@ -1300,3 +1300,61 @@ des tissus. `GLTFExporter` écrit tout. L'affichage réel dans Scene Viewer (And
   peu visible sous l'éclairage actuel.
 - Parcours Playwright de la palette et du zoom ; essai sur téléphone réel.
 - Finition et teinte par option dans l'écran de publication (le contrat les porte déjà).
+
+### 10.14 Guide de première connexion : ce qui est en place
+
+État au 2026-12-29, sur la branche `claude/project-thread-khoc3v`. Maquettes et textes validés par
+Rayen le même jour. Cible saas seulement : la démo n'a pas de compte, donc pas de guide.
+
+**Parcours.** À la première connexion d'un artisan, un accueil liste les pages de l'atelier. La page
+qu'il choisit s'ouvre et montre ce qu'elle contient, en 2 à 4 étapes courtes, avant qu'il s'en serve.
+Chaque autre page fait de même à sa première ouverture, même des jours plus tard. « Ignorer », la croix
+et Échap ferment le guide de la page ; « Ne plus afficher le guide » l'arrête partout ; « Revoir le
+guide », dans les créations de l'atelier, le relance depuis l'accueil. Le client invité a une seule
+carte, à sa première ouverture du projet.
+
+**Base** (`20261229230000_guide.sql`, test `guide.test.sql`, 24 assertions).
+
+- `guide_states (org_id, user_id, seen, stopped)` : l'état suit l'adhésion, donc le compte, sur tous ses
+  appareils. Chacun ne lit que sa ligne ; elle ne s'écrit que par `update_guide` (`seen`, `stop`,
+  `restart`). `my_guide` la lit. La base tient la forme d'une clé ; la liste des pages est dans les
+  contrats (`GUIDE_PAGES`).
+- Les adhésions qui existaient à la migration reçoivent un guide arrêté : un compte déjà créé ne le voit pas.
+- Client invité : `project_guests.guide_seen_at`, lu et écrit par `guest_guide`, qui vérifie l'invitation
+  comme les autres fonctions `guest_*`.
+
+**API.** `GET` et `POST /v1/workshop/guide` ; `GET` et `POST /v1/guest/projects/:id/guide`.
+
+**Écrans** (`apps/web/src/features/guide`).
+
+| Fichier | Rôle |
+| --- | --- |
+| `content.ts` | Tous les textes, et pour chaque étape l'élément qu'elle montre |
+| `pages.ts` | Adresse → guide de la page, et ce qu'il faut montrer (`guideToShow`), fonctions pures |
+| `placement.ts` | Place de la carte : en bas sur téléphone, à côté de l'élément sur ordinateur |
+| `guideStore.ts` | État lu une fois par session ; l'écran change tout de suite, l'envoi suit |
+| `GuideHost.tsx` | Monté une fois au-dessus des routes : accueil ou guide de la page ouverte |
+| `GuideGate.tsx` | Essai à la caméra : le guide s'affiche AVANT que la page, donc la caméra, démarre |
+| `StepGuide.tsx`, `WelcomeGuide.tsx`, `GuestGuide.tsx` | Les trois boîtes de dialogue |
+
+- Une étape désigne son élément par un sélecteur CSS sur ce que la page expose déjà (rôle, libellé, lien).
+  Les pages ne portent aucun marqueur du guide. Si rien ne correspond, l'étape s'affiche sans rien entourer.
+- La carte attend que l'élément soit affiché (2,5 s au plus), par `setTimeout` et événements.
+- Clavier : le focus entre dans la carte et y reste, les flèches changent d'étape, Échap ignore, le focus
+  revient à la page. Animations réduites : pas de défilement doux, entrées neutralisées par la règle globale.
+- Dans le doute (API injoignable), le guide ne s'affiche pas.
+- `localStorage['spacefit.guide'] = 'off'` coupe le guide sur un appareil. Les parcours Playwright le
+  posent (`playwright.config.ts`), sauf celui du guide lui-même.
+
+**Preuves.** pgTAP entre deux ateliers et un client ; tests de l'API en mémoire (`guide.test.ts`) et sur
+Supabase local ; tests purs des pages et du placement ; essai dans Chrome, téléphone et ordinateur, avec
+un compte fictif local : accueil, choix d'une page, étapes, Échap, flèches, piège à Tab, rechargement,
+second appareil, arrêt, reprise, passage avant la caméra.
+
+**Ce qui reste.**
+
+- Le parcours Playwright du guide est écrit mais n'a pas tourné sur ce poste (boîte d'e-mails locale
+  indisponible) : la CI le dira.
+- La carte du client invité n'a pas été vue à l'écran, seulement testée par l'API et la base.
+- Essai sur un vrai téléphone, et avec un lecteur d'écran.
+- Les pages « Demandes », « Marque » et les détails d'un projet ou d'un fichier n'ont pas de guide.

@@ -1,4 +1,4 @@
-import { creationSchema, creationSummarySchema, organizationSchema, type Creation, type CreationSummary, type Organization } from '@spacefit/contracts';
+import { creationSchema, creationSummarySchema, guideStateSchema, organizationSchema, type Creation, type CreationSummary, type Organization } from '@spacefit/contracts';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
@@ -97,6 +97,23 @@ function userData(client: SupabaseClient): UserData {
     projects: supabaseProjects(client),
     assets: supabaseAssets(client),
     admin: supabaseAdmin(client),
+    guide: {
+      async get(orgId) {
+        const { data, error } = await client.rpc('my_guide', { target_org: orgId });
+        if (error) throw new DatabaseError('my_guide', error);
+        return data === null ? null : guideStateSchema.parse(data);
+      },
+      async update(orgId, request) {
+        const { data, error } = await client.rpc('update_guide', {
+          target_org: orgId,
+          what: request.action,
+          page: request.action === 'seen' ? request.page : null,
+        });
+        if (error?.code === 'SF404') return null;
+        if (error) throw new DatabaseError('update_guide', error);
+        return guideStateSchema.parse(data);
+      },
+    },
     showcase: supabaseShowcase(client),
     branding: supabaseBranding(client),
 

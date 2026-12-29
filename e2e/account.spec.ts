@@ -63,6 +63,30 @@ test('an invited artisan signs in with an e-mail code and lands in the workshop'
   await expect(page.getByText('Aucune création pour l’instant')).toBeVisible();
 });
 
+test('a new artisan is welcomed once, then guided on the page they pick', async ({ browser }) => {
+  // Un appareil neuf, sans le réglage qui coupe le guide dans les autres parcours.
+  const page = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await signUp(page, 'guide', `Atelier Guide ${run}`);
+
+  const welcome = page.getByRole('dialog', { name: 'Bienvenue dans votre atelier' });
+  await expect(welcome).toBeVisible();
+  await welcome.getByRole('link', { name: /Projets clients/ }).click();
+  await expect(page).toHaveURL(/#\/projets$/);
+
+  // La page choisie montre ce qu'elle contient avant qu'on s'en serve ; Échap l'ignore.
+  const guide = page.getByRole('dialog', { name: 'Guide de la page Projets clients' });
+  await expect(guide.getByRole('heading', { name: 'Un projet par client' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Suivant' }).click();
+  await expect(guide.getByRole('heading', { name: 'Invitez votre client' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Vu ou ignoré, il ne revient pas : l'état est gardé avec le compte.
+  await page.reload();
+  await expect(page.getByRole('link', { name: /Nouveau projet/ })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('creates no account for an address nobody invited', async ({ page }) => {
   await page.goto('/#/connexion');
   await page.getByRole('textbox', { name: /adresse e-mail/i }).fill(`inconnu-${run}@spacefit.test`);

@@ -1,4 +1,4 @@
-import { creationConflictSchema, creationSchema, listCreationsResponseSchema, meResponseSchema, ORG_HEADER } from '@spacefit/contracts';
+import { creationConflictSchema, creationSchema, guideStateSchema, listCreationsResponseSchema, meResponseSchema, ORG_HEADER } from '@spacefit/contracts';
 import { createClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
@@ -74,6 +74,20 @@ describe('API on local Supabase: two isolated organizations', () => {
       org_slug: `copie-${run}`,
     });
     expect(direct.error?.code).toBe('42501');
+  });
+
+  it('keeps the first sign-in guide with the account, sealed from the other workshop', async () => {
+    const state = async (response: Response) => guideStateSchema.parse(await response.json());
+    expect(await state(await call('GET', '/v1/workshop/guide', alice))).toEqual({ seen: [], stopped: false });
+    expect(await state(await call('POST', '/v1/workshop/guide', alice, { action: 'seen', page: 'welcome' }))).toEqual({ seen: ['welcome'], stopped: false });
+    expect(await state(await call('POST', '/v1/workshop/guide', alice, { action: 'stop' }))).toEqual({ seen: ['welcome'], stopped: true });
+    expect((await call('POST', '/v1/workshop/guide', bob, { action: 'restart' }, { [ORG_HEADER]: orgA })).status).toBe(403);
+    expect(await state(await call('GET', '/v1/workshop/guide', bob))).toEqual({ seen: [], stopped: false });
+    // Autour de l'API : la base refuse seule, et ne montre à Bob aucune ligne d'Alice.
+    const direct = createClient(url, publishableKey, { auth, global: { headers: { Authorization: `Bearer ${bob}` } } });
+    expect((await direct.rpc('update_guide', { target_org: orgA, what: 'restart' })).error?.code).toBe('SF404');
+    expect((await direct.from('guide_states').select('org_id')).data).toEqual([]);
+    expect(await state(await call('POST', '/v1/workshop/guide', alice, { action: 'restart' }))).toEqual({ seen: [], stopped: false });
   });
 
   it('syncs a creation with revisions and conflicts', async () => {

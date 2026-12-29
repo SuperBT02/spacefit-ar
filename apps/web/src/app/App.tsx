@@ -119,6 +119,15 @@ function tenantHome(): ReactElement | null {
   );
 }
 const TENANT_HOME = import.meta.env.VITE_TARGET === 'saas' ? tenantHome() : null;
+
+/** Guide de première connexion : il suit le compte, donc la cible saas seulement. */
+function guideParts() {
+  return {
+    Host: lazy(() => import('@/features/guide/GuideHost').then((module) => ({ default: module.GuideHost }))),
+    Gate: lazy(() => import('@/features/guide/GuideGate').then((module) => ({ default: module.GuideGate }))),
+  };
+}
+const GUIDE = import.meta.env.VITE_TARGET === 'saas' ? guideParts() : null;
 // Fichiers importés : le moteur 3D apprend où lire leurs modèles. La démo n'en a pas.
 if (import.meta.env.VITE_TARGET === 'saas') void import('@/features/assets/assetSource').then((module) => module.connectAssetSource());
 // La session est suivie dès l'ouverture : elle dit qui regarde (visiteur, client invité, artisan).
@@ -138,7 +147,14 @@ export function App() {
             element={
               <Suspense fallback={<div className="fixed inset-0 bg-ink" role="status" aria-label="Chargement" />}>
                 <RequireAccess need="guest">
-                  <ArPage />
+                  {/* Un artisan qui n'a jamais ouvert l'essai lit son guide AVANT que la caméra démarre. */}
+                  {GUIDE ? (
+                    <GUIDE.Gate page="ar">
+                      <ArPage />
+                    </GUIDE.Gate>
+                  ) : (
+                    <ArPage />
+                  )}
                 </RequireAccess>
               </Suspense>
             }
@@ -157,6 +173,11 @@ export function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
+        {GUIDE ? (
+          <Suspense fallback={null}>
+            <GUIDE.Host />
+          </Suspense>
+        ) : null}
       </HashRouter>
     </ErrorBoundary>
   );
