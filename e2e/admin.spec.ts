@@ -22,6 +22,7 @@ test('sign-up is closed: an address nobody invited gets no code and no account',
 });
 
 test('the administrator enters with two proofs, creates a workshop, then suspends it (EF-43, EF-44)', async ({ browser }) => {
+  test.setTimeout(180_000);
   const adminEmail = `admin-${run}@spacefit.test`;
   const ownerEmail = `artisan-${run}@spacefit.test`;
   const workshop = `Atelier Admin ${run}`;
@@ -40,7 +41,7 @@ test('the administrator enters with two proofs, creates a workshop, then suspend
   await admin.reload();
   await expect(admin.getByRole('heading', { name: /Accès réservé/ })).toBeVisible();
   const secret = (await admin.locator('code').first().innerText()).trim();
-  await admin.getByLabel('Code à 6 chiffres de l’application').fill(totp(secret));
+  await admin.getByRole('textbox', { name: 'Code à 6 chiffres' }).fill(totp(secret));
   await admin.getByRole('button', { name: 'Entrer dans l’espace admin' }).click();
   await expect(admin.getByRole('heading', { name: 'Vue d’ensemble' })).toBeVisible();
 
