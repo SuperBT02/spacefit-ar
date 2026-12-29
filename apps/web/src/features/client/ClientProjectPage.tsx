@@ -1,4 +1,4 @@
-import type { Decision, GuestProject } from '@spacefit/contracts';
+import type { Brand, Decision, GuestProject } from '@spacefit/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { ApiRequestError } from '@/features/account/api';
@@ -7,6 +7,7 @@ import { useSessionStore } from '@/features/account/sessionStore';
 import { announceGuestProject } from '@/features/assets/assetSource';
 import { GuestGuide } from '@/features/guide/GuestGuide';
 import { addGuestComment, getGuestProject, sendDecision } from '@/features/projects/api';
+import { brandStyle } from '@/features/showcase/brand';
 import { ClientAccess } from './ClientAccess';
 import { ClientDecision } from './ClientDecision';
 import { ClientFurniture } from './ClientFurniture';
@@ -16,14 +17,14 @@ import { shownVariants } from './shared';
 type Load = { state: 'loading' } | { state: 'closed' } | { state: 'error' } | { state: 'ready'; project: GuestProject };
 type View = 'furniture' | 'decision' | { done: Decision; number: number };
 
-function Message({ title, children }: { title: readonly [string, string]; children: React.ReactNode }) {
+function Message({ title, brand, children }: { title: readonly [string, string]; brand?: Brand; children: React.ReactNode }) {
   return (
-    <AccountScreen>
+    <AccountScreen {...(brand ? { style: brandStyle(brand) } : {})}>
       <h1 className="sf-title pt-6 text-[2.375rem]">
         <span>{title[0]}</span>
         <span>
           {title[1]}
-          <span aria-hidden className="sf-star">
+          <span aria-hidden className="sf-brand-star">
             *
           </span>
         </span>
@@ -108,7 +109,7 @@ export function ClientProjectPage() {
 
   if (!selected) {
     return (
-      <AccountScreen>
+      <AccountScreen style={brandStyle(project.organization.brand)}>
         <p className="pt-6 text-lg font-semibold tracking-tight">{project.project.title}</p>
         <p className="text-[0.9375rem] leading-normal text-[var(--sf-soft)]">{T.nothingShared}</p>
       </AccountScreen>
@@ -118,7 +119,7 @@ export function ClientProjectPage() {
   if (typeof view === 'object') {
     const approved = view.done === 'approved';
     return (
-      <Message title={approved ? T.doneApproved : T.doneChanges}>
+      <Message title={approved ? T.doneApproved : T.doneChanges} brand={project.organization.brand}>
         <p role="status" className="text-[0.9375rem] leading-normal text-[var(--sf-soft)]">
           {approved ? T.doneApprovedDetail(view.number) : T.doneChangesDetail}
         </p>
