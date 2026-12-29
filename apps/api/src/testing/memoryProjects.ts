@@ -10,6 +10,8 @@ export interface MemoryProject {
 
 interface Host {
   projects: Map<string, MemoryProject>;
+  /** Ce qu'un client invité voit de l'atelier : son nom, son adresse et sa marque. */
+  guestOrg(orgId: string): GuestProject['organization'] | null;
   /** Organisation dont l'utilisateur est membre, sinon `null` (comme la RLS). */
   memberOrg(orgId: string): { name: string; creations: Map<string, Creation>; limits?: { projects: number } } | null;
   now(): string;
@@ -212,7 +214,7 @@ export function memoryProjects(host: Host, user: AuthUser): ProjectData {
       const last = approvals[0];
       return structuredClone({
         project: { id, title, status, approvedVersionId, space, door },
-        organization: { name: project.orgName },
+        organization: host.guestOrg(project.orgId) ?? { name: project.orgName, slug: 'atelier', brand: { primary: null, accent: null, logoVersion: null } },
         guest: { email: guest.email, name: guest.name, expiresAt: guest.expiresAt },
         variants: variants.flatMap((variant) => {
           const version = variant.versions[0] ? project.documents.get(variant.versions[0].id) : undefined;

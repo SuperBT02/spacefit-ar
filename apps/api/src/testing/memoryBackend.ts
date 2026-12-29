@@ -2,7 +2,7 @@ import type { AdminOrganization, AuditLine, Creation, CreationSummary, GuideStat
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
-import { domainOf, memoryBranding, memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
+import { brandOf, domainOf, memoryBranding, memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
 
 interface StoredOrganization {
   id: string;
@@ -334,7 +334,19 @@ export class MemoryBackend implements Backend {
     const now = (): string => new Date((this.clock += 1000)).toISOString();
 
     return {
-      projects: memoryProjects({ projects: this.projects, memberOrg, now, guestGuides: this.guestGuides }, user),
+      projects: memoryProjects(
+        {
+          projects: this.projects,
+          memberOrg,
+          now,
+          guestGuides: this.guestGuides,
+          guestOrg: (orgId) => {
+            const organization = this.showcaseHost(memberOrg, now).organizations.get(orgId);
+            return organization ? { name: organization.name, slug: organization.slug, brand: brandOf(organization) } : null;
+          },
+        },
+        user,
+      ),
       assets: memoryAssets(this.assetHost(memberOrg, now), user),
 
       admin: this.adminData(token),

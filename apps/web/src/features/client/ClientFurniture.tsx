@@ -7,12 +7,14 @@ import { ProductViewer } from '@/features/catalog/components/ProductViewer';
 import { CommentThread } from '@/features/projects/components/CommentThread';
 import { VerdictPill } from '@/features/projects/components/VerdictPill';
 import { formatSpace, longDate, shortDate } from '@/features/projects/format';
+import { brandStyle } from '@/features/showcase/brand';
+import { WorkshopMark } from '@/features/showcase/components/WorkshopMark';
 import { projectVerdict } from '@/features/projects/verdict';
 import { cn } from '@/lib/cn';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { Halos } from '@/ui';
 import { CLIENT_TEXT as T } from './messages';
-import { awaitsDecision, initials, type ShownVariant } from './shared';
+import { awaitsDecision, type ShownVariant } from './shared';
 import { VersionThumb } from './VersionThumb';
 
 interface ClientFurnitureProps {
@@ -44,16 +46,15 @@ export function ClientFurniture({ project, variants, selected, onSelect, onAnswe
   const space = formatSpace(project.project.space, unit);
   const numbers = new Map(variants.map((variant) => [variant.version.id, variant.version.number] as const));
   const state = banner(project, selected);
+  const { organization } = project;
 
   return (
-    <div className="sf-scene">
+    <div className="sf-scene" style={brandStyle(organization.brand)}>
       <Halos />
       <div className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col gap-4 px-4 pt-4 pb-5 lg:gap-6 lg:px-10 lg:pt-7 lg:pb-10">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span aria-hidden className="sf-glass-dark grid size-11.5 shrink-0 place-items-center rounded-2xl text-[0.8125rem] font-semibold">
-              {initials(project.organization.name)}
-            </span>
+            <WorkshopMark workshop={organization.name} slug={organization.slug} brand={organization.brand} />
             <span className="flex flex-col gap-px">
               <span className="text-[0.9375rem] font-semibold tracking-tight">{project.organization.name}</span>
               <span className="text-xs text-[var(--sf-muted)]">{T.presents}</span>
@@ -77,7 +78,7 @@ export function ClientFurniture({ project, variants, selected, onSelect, onAnswe
             <h1 className="sf-title text-[1.75rem] lg:text-[2.875rem]">
               <span>
                 {project.project.title}
-                <span aria-hidden className="sf-star">
+                <span aria-hidden className="sf-brand-star">
                   *
                 </span>
               </span>
@@ -141,7 +142,7 @@ export function ClientFurniture({ project, variants, selected, onSelect, onAnswe
               </Link>
               <p className="text-center text-xs text-[var(--sf-muted)]">{T.seeAtHomeHint}</p>
               {awaitsDecision(project) ? (
-                <button type="button" onClick={onAnswer} className="sf-glass-dark relative inline-flex min-h-14 items-center justify-center overflow-hidden rounded-full px-6 text-base font-medium">
+                <button type="button" onClick={onAnswer} className="sf-brand-solid relative inline-flex min-h-14 items-center justify-center overflow-hidden rounded-full px-6 text-base font-medium">
                   <span aria-hidden className="sf-sheen" />
                   {T.answer}
                 </button>

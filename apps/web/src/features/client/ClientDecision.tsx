@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { formatDimensions } from '@spacefit/core/units';
 import { AccountScreen } from '@/features/account/components/AccountScreen';
 import { shortDate, shortHash } from '@/features/projects/format';
+import { brandStyle } from '@/features/showcase/brand';
 import { renderDocumentCanvas } from '@/three/thumbnails';
 import { usePrefsStore } from '@/stores/prefsStore';
 import { CLIENT_TEXT as T } from './messages';
@@ -63,7 +64,7 @@ export function ClientDecision({ project, selected, onBack, onDecide, error }: C
   };
 
   return (
-    <AccountScreen className="gap-3 lg:gap-4">
+    <AccountScreen className="gap-3 lg:gap-4" style={brandStyle(project.organization.brand)}>
       <div className="flex items-center justify-between">
         <button type="button" onClick={onBack} aria-label={T.back} className="sf-glass grid size-11.5 place-items-center rounded-2xl">
           <ChevronLeft size={20} aria-hidden />
@@ -74,7 +75,7 @@ export function ClientDecision({ project, selected, onBack, onDecide, error }: C
       <h1 className="sf-title text-[2.125rem]">
         <span>
           {T.decisionTitle}
-          <span aria-hidden className="sf-star">
+          <span aria-hidden className="sf-brand-star">
             *
           </span>
         </span>
@@ -106,7 +107,7 @@ export function ClientDecision({ project, selected, onBack, onDecide, error }: C
             autoFocus
             className="sf-glass w-full rounded-3xl px-4.5 py-3.5 text-[0.9375rem] leading-snug placeholder:text-[var(--sf-muted)]"
           />
-          <button type="submit" disabled={busy || comment.trim() === ''} className="sf-glass-dark inline-flex min-h-14 items-center justify-center rounded-full px-6 text-base font-medium disabled:opacity-60">
+          <button type="submit" disabled={busy || comment.trim() === ''} className="sf-brand-solid inline-flex min-h-14 items-center justify-center rounded-full px-6 text-base font-medium disabled:opacity-60">
             {busy ? T.approving : T.sendChange}
           </button>
           <button type="button" onClick={() => setAsking(false)} className="min-h-11 self-center text-[0.8125rem] font-medium underline underline-offset-4">
@@ -116,10 +117,10 @@ export function ClientDecision({ project, selected, onBack, onDecide, error }: C
       ) : (
         <>
           <label className="flex min-h-11 items-center gap-2.5 text-sm leading-snug">
-            <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} className="size-5.5 shrink-0 accent-[var(--sf-ink)]" />
+            <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} className="size-5.5 shrink-0 accent-[var(--sf-brand)]" />
             <span>{T.checked}</span>
           </label>
-          <button type="button" onClick={() => void decide('approved', '')} disabled={!checked || busy} className="sf-glass-dark relative inline-flex min-h-14 items-center justify-center gap-2.5 overflow-hidden rounded-full px-6 text-base font-medium disabled:opacity-60">
+          <button type="button" onClick={() => void decide('approved', '')} disabled={!checked || busy} className="sf-brand-solid relative inline-flex min-h-14 items-center justify-center gap-2.5 overflow-hidden rounded-full px-6 text-base font-medium disabled:opacity-60">
             <span aria-hidden className="sf-sheen" />
             <Check size={19} aria-hidden />
             {busy ? T.approving : T.approve}

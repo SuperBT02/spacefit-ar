@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { brandSchema } from './brand';
 import { creationIdSchema } from './creations';
+import { orgSlugSchema } from './organizations';
 
 /**
  * Projets clients (phase SaaS 2). Toutes les longueurs sont en MÈTRES, comme partout hors de
@@ -205,7 +207,8 @@ export const guestProjectSchema = z.object({
     space: spaceSchema.nullable(),
     door: doorSchema.nullable(),
   }),
-  organization: z.object({ name: z.string() }),
+  /** L'atelier, tel qu'il se présente : son nom, son adresse et sa marque (EF-41). */
+  organization: z.object({ name: z.string(), slug: orgSlugSchema, brand: brandSchema }),
   guest: z.object({ email: z.string(), name: z.string(), expiresAt: timestamp }),
   /** Dernière version figée de chaque variante partagée. */
   variants: z.array(guestVariantSchema),

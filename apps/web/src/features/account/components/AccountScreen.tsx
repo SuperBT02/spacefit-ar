@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Halos } from '@/ui';
 
@@ -14,6 +14,8 @@ interface AccountScreenProps {
    */
   layout?: Layout;
   className?: string;
+  /** Variables de la marque d'un atelier, pour l'espace de son client invité. */
+  style?: CSSProperties;
 }
 
 const MAIN: Record<Layout, string> = {
@@ -23,9 +25,9 @@ const MAIN: Record<Layout, string> = {
 };
 
 /** Cadre commun des écrans de compte : fond flou animé, colonne mobile, mise en page large. */
-export function AccountScreen({ children, layout = 'step', className }: AccountScreenProps) {
+export function AccountScreen({ children, layout = 'step', className, style }: AccountScreenProps) {
   return (
-    <div className={cn('sf-scene', layout === 'step' && 'lg:grid lg:place-items-center lg:p-10')}>
+    <div className={cn('sf-scene', layout === 'step' && 'lg:grid lg:place-items-center lg:p-10')} {...(style ? { style } : {})}>
       <Halos />
       <main className={cn('mx-auto flex min-h-dvh w-full flex-col gap-4 px-5 pb-6 pt-5', MAIN[layout], className)}>{children}</main>
     </div>

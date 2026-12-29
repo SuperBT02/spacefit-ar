@@ -30,7 +30,7 @@ interface Org {
 
 export const domainOf = (organization: Org): WorkshopDomain => ({ slug: organization.slug, allowed: organization.domainAllowed ?? false, domain: organization.domain ?? null });
 
-const brandOf = (organization: Org): Brand => ({
+export const brandOf = (organization: Pick<Org, 'brand'>): Brand => ({
   primary: organization.brand?.primary ?? null,
   accent: organization.brand?.accent ?? null,
   logoVersion: organization.brand?.logo ? String(organization.brand.logo.version) : null,

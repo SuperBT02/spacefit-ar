@@ -3,7 +3,7 @@
 -- Lancement : `npm run db:test` (Supabase local, pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(46);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@atelier-a.test', now()),
@@ -51,6 +51,8 @@ with p as (insert into public.projects (org_id, title, client_name, space_width_
 with v as (insert into public.variants (org_id, project_id, label, creation_id)
   values (pg_temp.ref('org_a'), pg_temp.ref('project_a'), 'Chêne', 'c_biblio') returning id)
   insert into ctx select 'variant_a', id from v;
+
+select public.set_branding(pg_temp.ref('org_a'), '#1F4A3D', null);
 
 select pg_temp.login('bbbbbbbb-0000-0000-0000-000000000002');
 insert into ctx select 'org_b', pg_temp.make_org('Atelier B', 'atelier-b');
@@ -122,6 +124,11 @@ select is((select count(*)::int from public.projects), 0, 'le client ne lit aucu
 select is((select count(*)::int from public.document_versions), 0, 'le client ne lit aucune version directement');
 select is(public.guest_project(pg_temp.ref('project_a')) #>> '{project,title}', 'Salon de A', 'le client ouvre son projet');
 select is(public.guest_project(pg_temp.ref('project_a')) #>> '{variants,0,version,number}', '2', 'il voit la dernière version figée');
+-- La marque de l'atelier habille l'espace du client (EF-41) : son adresse, deux couleurs, la version du logo.
+select is(public.guest_project(pg_temp.ref('project_a')) #>> '{organization,slug}', 'atelier-a', 'il voit l''adresse de son atelier');
+select is(public.guest_project(pg_temp.ref('project_a')) #>> '{organization,brand,primary}', '#1f4a3d', 'et la couleur de sa marque');
+select is((select array_agg(k order by k) from jsonb_object_keys(public.guest_project(pg_temp.ref('project_a')) -> 'organization') k),
+  array['brand', 'name', 'slug'], 'rien d''autre de l''atelier ne lui est rendu');
 select is(public.guest_project(pg_temp.ref('project_b')), null, 'le client de A n''ouvre pas le projet de B');
 select throws_ok($$select public.guest_decide(pg_temp.ref('project_b'), pg_temp.ref('version_b'), 'approved', '')$$, 'SF404', null, 'il n''approuve rien chez B');
 select throws_ok($$select public.guest_add_comment(pg_temp.ref('project_b'), null, 'coucou')$$, 'SF404', null, 'il ne commente pas chez B');
