@@ -1230,16 +1230,19 @@ portent la répartition des accès ; ils ne protègent aucune donnée, la base e
 | API avec base simulée | Vitest : `admin`, `showcase`, `brand`, `domains` | `npm run test` |
 | API sur Supabase local, avec un vrai code TOTP | Vitest | `npm run test:integration` |
 | Cœur : contraste | Vitest | `npm run test` |
-| Navigateur : comptes sur invitation, projets, import | Playwright, 7 parcours, en CI | `npm run test:e2e` |
+| Navigateur : comptes sur invitation, projets, import, espace admin, vitrine et devis | Playwright, 11 parcours, en CI | `npm run test:e2e` |
 
 Essayé dans un vrai navigateur sur la pile locale, par un script hors dépôt : l'espace admin, puis le
 parcours complet vitrine, demande de devis, réponse avec invitation, lecture du devis, marque et logo.
 
 **Écarts et restes.**
 
-- **Parcours Playwright** (`e2e/`) : adaptés à l'inscription sur invitation ; les 7 passent en CI. Ils
-  n'ont pas pu tourner sur le poste de développement, où la boîte d'e-mails locale ne démarrait pas (port
-  54324 refusé par Windows). Aucun parcours Playwright ne couvre encore l'espace admin ni la vitrine.
+- **Parcours Playwright** (`e2e/`) : 11 parcours, tous verts en CI. `admin.spec.ts` couvre l'inscription
+  fermée, l'entrée de l'administrateur avec ses deux preuves (vrai code TOTP), la création d'un atelier et
+  sa suspension ; `showcase.spec.ts` la publication, la demande de devis d'un visiteur, la réponse avec
+  invitation et l'espace du client aux couleurs de l'atelier. Ils ne tournent pas sur le poste de
+  développement tant que Windows y réserve le port 54324 de la boîte d'e-mails locale
+  (`E2E_MAILBOX_URL` la déplace pour les deux nouveaux fichiers).
 - **Sous-domaines et domaines propres** : la résolution par nom d'hôte, la demande, la lecture du DNS et
   la mise en service sont codées et testées, mais rien n'est servi sous un vrai nom tant que la plateforme
   n'a pas de nom de domaine (`VITE_BASE_DOMAIN`, `BASE_DOMAIN`, `DOMAIN_CNAME_TARGET`) ni Cloudflare for SaaS.
@@ -1248,7 +1251,8 @@ parcours complet vitrine, demande de devis, réponse avec invitation, lecture du
   l'administrateur ne reçoit donc ni invitation ni code. L'écran rend le lien à transmettre soi-même.
 - **Contrôle anti-robots** (Turnstile) : pas encore branché. La demande de devis a un champ piège et des
   plafonds par jour.
-- **Marque** : appliquée à la vitrine, au meuble et au devis. Pas encore à l'espace du client invité ni aux e-mails.
+- **Marque** : appliquée à la vitrine, au meuble, au devis et à l'espace du client invité (`guest_project`
+  rend l'adresse et la marque de l'atelier, migration `20261230100000_guest_brand`). Pas encore aux e-mails.
 - **Matières** : le client choisit parmi les options de l'artisan, prises pour l'instant dans les dix
   matières du moteur. La palette de l'atelier et les nouvelles matières sont un autre travail.
 - Vignettes de la vitrine : un meuble fait d'un fichier importé y apparaît par sa boîte ; sa fiche, elle, charge le modèle.
