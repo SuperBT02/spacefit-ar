@@ -1,9 +1,9 @@
 import {
-  createOrganizationRequestSchema,
   creationIdSchema,
   MAX_DOCUMENT_BYTES,
   ORG_HEADER,
   putCreationRequestSchema,
+  recordActivityRequestSchema,
   type CreationConflict,
   type ListCreationsResponse,
   type MeResponse,
@@ -14,6 +14,7 @@ import { cors } from 'hono/cors';
 import { fail, readJson, type Env } from './http';
 import type { Backend, CreationWrite } from './ports';
 import { noMailer, type Mailer } from './mailer';
+import { registerAdminRoutes } from './adminRoutes';
 import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
 import { registerProjectRoutes } from './projectRoutes';
 
@@ -26,6 +27,8 @@ export interface AppOptions {
   webUrl?: string;
   /** Stockage et convertisseur des fichiers importés. Absents : l'import est fermé (503). */
   assets?: AssetOptions;
+  /** Horloge de l'espace admin, remplaçable dans les tests. */
+  now?: () => Date;
 }
 
 const encoder = new TextEncoder();
@@ -72,33 +75,29 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
     return next();
   });
 
-  app.get('/v1/me', (c) => {
+  app.get('/v1/me', async (c) => {
     const user = c.get('user');
-    return c.json({ userId: user.id, email: user.email, organizations: c.get('organizations') } satisfies MeResponse);
-  });
-
-  app.post('/v1/organizations', async (c) => {
-    const body = createOrganizationRequestSchema.safeParse(await readJson(c));
-    if (!body.success) return fail(c, 400, 'invalid_request', 'Nom ou identifiant d’organisation invalide.');
-    const result = await c.get('data').createOrganization(body.data);
-    if (!result.ok) {
-      return result.reason === 'slug_taken'
-        ? fail(c, 409, 'slug_taken', 'Cet identifiant est déjà utilisé.')
-        : fail(c, 403, 'limit_reached', 'Nombre maximal d’organisations atteint.');
-    }
-    return c.json(result.organization, 201);
+    return c.json({
+      userId: user.id,
+      email: user.email,
+      organizations: c.get('organizations'),
+      admin: await c.get('data').admin.status(),
+    } satisfies MeResponse);
   });
 
   /* ── Organisation active ───────────────────────────────────────────────────────────── */
 
-  for (const path of ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*']) app.use(path, requireOrganization);
+  // Phase de test : aucune route ne crée d'atelier hors de l'espace admin (`/v1/admin/organizations`).
+  const ORG_PATHS = ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*', '/v1/activity', '/v1/workshop/*'];
+  for (const path of ORG_PATHS) app.use(path, requireOrganization);
 
   async function requireOrganization(c: Context<Env>, next: () => Promise<void>): Promise<Response | void> {
     const organizations = c.get('organizations');
     if (organizations.length === 0) return fail(c, 403, 'no_organization', 'Aucune organisation pour ce compte.');
     const requested = c.req.header(ORG_HEADER);
     if (requested === undefined) {
-      const only = organizations.length === 1 ? organizations[0] : undefined;
+      const usable = organizations.filter((organization) => organization.status === 'active');
+      const only = usable.length === 1 ? usable[0] : organizations.length === 1 ? organizations[0] : undefined;
       if (!only) return fail(c, 400, 'organization_required', 'Précisez l’organisation active.');
       c.set('org', only);
     } else {
@@ -107,8 +106,31 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
       if (!match) return fail(c, 403, 'forbidden', 'Organisation inaccessible.');
       c.set('org', match);
     }
+    // En attente d'activation ou suspendu : la base refuserait de toute façon chaque écriture.
+    if (c.get('org').status !== 'active') {
+      return fail(
+        c,
+        403,
+        'organization_inactive',
+        c.get('org').status === 'pending' ? 'Cet atelier attend son activation.' : 'Cet atelier est suspendu.',
+      );
+    }
     return next();
   }
+
+  /* ── Activité et journal de l'atelier ──────────────────────────────────────────────── */
+
+  app.post('/v1/activity', async (c) => {
+    const body = recordActivityRequestSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Activité inconnue.');
+    await c.get('data').recordActivity(c.get('org').id, body.data.kind);
+    return c.body(null, 204);
+  });
+
+  app.get('/v1/workshop/content-access', async (c) => {
+    const lines = await c.get('data').contentAccessLog(c.get('org').id);
+    return lines ? c.json({ lines }) : fail(c, 403, 'forbidden', 'Réservé au propriétaire de l’atelier.');
+  });
 
   /* ── Créations ─────────────────────────────────────────────────────────────────────── */
 
@@ -170,6 +192,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   });
 
   registerProjectRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
+  registerAdminRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl, ...(options.now ? { now: options.now } : {}) });
   registerAssetRoutes(app, backend, options.assets);
 
   return app;

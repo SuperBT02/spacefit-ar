@@ -1,10 +1,11 @@
-import { assetFileResponseSchema, assetSchema, createAssetResponseSchema, listAssetsResponseSchema, organizationSchema, type JobPayload } from '@spacefit/contracts';
+import { assetFileResponseSchema, assetSchema, createAssetResponseSchema, listAssetsResponseSchema, type JobPayload } from '@spacefit/contracts';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { MemoryBucket, signedFileStore } from '../src/files';
 import type { JobLauncher, JobRequest } from '../src/jobs';
 import { supabaseBackend } from '../src/supabaseBackend';
+import { orgFor } from './support';
 
 /**
  * Fichiers importés de bout en bout : vraie session Supabase, vraie RLS, vraies fonctions de la
@@ -53,10 +54,9 @@ function setup(launcher: JobLauncher | 'mock') {
   return { bucket, files, call, upload };
 }
 
-async function workshop(call: ReturnType<typeof setup>['call'], label: string): Promise<{ token: string; orgId: string }> {
+async function workshop(label: string): Promise<{ token: string; orgId: string }> {
   const token = await signUp(label);
-  const created = await call('POST', '/v1/organizations', token, { name: `Atelier ${label}`, slug: `${label}-${run}` });
-  return { token, orgId: organizationSchema.parse(await created.json()).id };
+  return { token, orgId: await orgFor(token, `Atelier ${label}`, `${label}-${run}`) };
 }
 
 const confirmMm = { scale: { mode: 'unit', unit: 'mm' }, front: 'front', furnitureKind: 'buffet' };
@@ -64,7 +64,7 @@ const confirmMm = { scale: { mode: 'unit', unit: 'mm' }, front: 'front', furnitu
 describe('imported files on local Supabase', () => {
   it('goes from upload to a ready model, with keys computed by the database (EF-21, EF-22, EF-24)', async () => {
     const { bucket, call, upload } = setup('mock');
-    const alice = await workshop(call, 'p3-flow');
+    const alice = await workshop('p3-flow');
 
     const analysed = await upload(alice.token, 'buffet.step');
     expect(analysed.status).toBe('needs_confirmation');
@@ -97,7 +97,7 @@ describe('imported files on local Supabase', () => {
   it('keeps files, jobs and quota sealed from another workshop, even around the API (EF-40)', async () => {
     const requests: JobRequest[] = [];
     const { call, upload } = setup({ launch: async (request) => (requests.push(request), true) });
-    const [alice, bob] = await Promise.all([workshop(call, 'p3-alice'), workshop(call, 'p3-bob')]);
+    const [alice, bob] = await Promise.all([workshop('p3-alice'), workshop('p3-bob')]);
     const asset = await upload(alice.token, 'buffet.step');
     const job = requests.at(-1)?.payload as JobPayload;
 

@@ -120,6 +120,7 @@ export function supabaseProjects(client: SupabaseClient): ProjectData {
 
     async create(orgId, input) {
       const { data, error } = await client.from('projects').insert({ org_id: orgId, ...columns(input) }).select('id').single();
+      if (error?.code === 'SF010') return 'limit_reached';
       if (error) throw new Error(`createProject: ${error.code} ${error.message}`);
       return z.object({ id: z.string() }).parse(data).id;
     },

@@ -1,4 +1,4 @@
-import { approvalSchema, guestProjectSchema, organizationSchema, projectDetailSchema, versionSummarySchema, type ProjectDetail } from '@spacefit/contracts';
+import { approvalSchema, guestProjectSchema, projectDetailSchema, versionSummarySchema, type ProjectDetail } from '@spacefit/contracts';
 import { DocBuilder } from '@spacefit/core/scene/builder';
 import { expect } from 'vitest';
 
@@ -25,11 +25,8 @@ export interface Seed {
   creationId: string;
 }
 
-/** Atelier, création synchronisée, projet avec son emplacement et une variante. */
-export async function seedProject(call: Call, token: string, slug: string, creationId = 'c_bibliotheque'): Promise<Seed> {
-  const organization = await call('POST', '/v1/organizations', token, { name: `Atelier ${slug}`, slug });
-  expect(organization.status).toBe(201);
-  const orgId = organizationSchema.parse(await organization.json()).id;
+/** Dans l'atelier `orgId` du porteur du jeton : création synchronisée, projet avec son emplacement et une variante. */
+export async function seedProject(call: Call, token: string, orgId: string, creationId = 'c_bibliotheque'): Promise<Seed> {
   expect((await call('PUT', `/v1/creations/${creationId}`, token, { baseRevision: 0, document: bookcase(creationId) })).status).toBe(201);
   const created = await call('POST', '/v1/projects', token, {
     title: 'Bibliothèque du salon',

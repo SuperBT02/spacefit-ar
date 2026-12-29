@@ -1,8 +1,9 @@
-import { creationConflictSchema, creationSchema, listCreationsResponseSchema, meResponseSchema, ORG_HEADER, organizationSchema } from '@spacefit/contracts';
+import { creationConflictSchema, creationSchema, listCreationsResponseSchema, meResponseSchema, ORG_HEADER } from '@spacefit/contracts';
 import { createClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { supabaseBackend } from '../src/supabaseBackend';
+import { orgFor } from './support';
 
 /**
  * Isolation de bout en bout : vraie session Supabase, vraie RLS, vraie API.
@@ -51,11 +52,8 @@ describe('API on local Supabase: two isolated organizations', () => {
 
   beforeAll(async () => {
     [alice, bob] = await Promise.all([signUp('alice'), signUp('bob')]);
-    const a = await call('POST', '/v1/organizations', alice, { name: 'Atelier A', slug: `atelier-a-${run}` });
-    const b = await call('POST', '/v1/organizations', bob, { name: 'Atelier B', slug: `atelier-b-${run}` });
-    expect([a.status, b.status]).toEqual([201, 201]);
-    orgA = organizationSchema.parse(await a.json()).id;
-    orgB = organizationSchema.parse(await b.json()).id;
+    orgA = await orgFor(alice, 'Atelier A', `atelier-a-${run}`);
+    orgB = await orgFor(bob, 'Atelier B', `atelier-b-${run}`);
   });
 
   it('rejects a forged or anonymous token', async () => {
@@ -69,8 +67,13 @@ describe('API on local Supabase: two isolated organizations', () => {
     expect(me.organizations[0]?.role).toBe('owner');
   });
 
-  it('refuses a slug already taken', async () => {
-    expect((await call('POST', '/v1/organizations', bob, { name: 'Copie', slug: `atelier-a-${run}` })).status).toBe(409);
+  it('no longer lets a signed-in artisan create a workshop', async () => {
+    expect((await call('POST', '/v1/organizations', bob, { name: 'Copie', slug: `copie-${run}` })).status).toBe(404);
+    const direct = await createClient(url, publishableKey, { auth, global: { headers: { Authorization: `Bearer ${bob}` } } }).rpc('create_organization', {
+      org_name: 'Copie',
+      org_slug: `copie-${run}`,
+    });
+    expect(direct.error?.code).toBe('42501');
   });
 
   it('syncs a creation with revisions and conflicts', async () => {

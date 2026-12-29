@@ -30,8 +30,19 @@ create function pg_temp.ref(key text) returns uuid language sql as $$ select id 
 
 /* ── Jeu d'essai : un projet par atelier ─────────────────────────────────────────────── */
 
+-- L'inscription libre est fermée (phase 4) : le jeu d'essai crée ses ateliers comme le fait
+-- `admin_create_organization`, sans passer par l'administrateur.
+create function pg_temp.make_org(org_name text, org_slug text) returns uuid
+language plpgsql security definer as $$
+declare created uuid;
+begin
+  insert into public.organizations (name, slug) values (org_name, org_slug) returning id into created;
+  insert into public.memberships (org_id, user_id, role) values (created, auth.uid(), 'owner');
+  return created;
+end $$;
+
 select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
-insert into ctx select 'org_a', (public.create_organization('Atelier A', 'atelier-a')).id;
+insert into ctx select 'org_a', pg_temp.make_org('Atelier A', 'atelier-a');
 insert into public.creations (org_id, id, name, schema_version, document)
   values (pg_temp.ref('org_a'), 'c_biblio', 'Bibliothèque', 1, '{"secret":"A","v":1}');
 with p as (insert into public.projects (org_id, title, client_name, space_width_m, space_depth_m, space_height_m)
@@ -42,7 +53,7 @@ with v as (insert into public.variants (org_id, project_id, label, creation_id)
   insert into ctx select 'variant_a', id from v;
 
 select pg_temp.login('bbbbbbbb-0000-0000-0000-000000000002');
-insert into ctx select 'org_b', (public.create_organization('Atelier B', 'atelier-b')).id;
+insert into ctx select 'org_b', pg_temp.make_org('Atelier B', 'atelier-b');
 insert into public.creations (org_id, id, name, schema_version, document)
   values (pg_temp.ref('org_b'), 'c_biblio', 'Buffet', 1, '{"secret":"B"}');
 with p as (insert into public.projects (org_id, title) values (pg_temp.ref('org_b'), 'Entrée de B') returning id)

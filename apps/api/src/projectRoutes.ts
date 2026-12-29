@@ -69,6 +69,7 @@ export function registerProjectRoutes(app: Hono<Env>, mail: { mailer: Mailer; we
     const projects = c.get('data').projects;
     const { space, door, ...rest } = body.data;
     const id = await projects.create(c.get('org').id, { ...rest, ...(space ? { space } : {}), ...(door ? { door } : {}) });
+    if (id === 'limit_reached') return fail(c, 403, 'limit_reached', 'Nombre maximal de projets actifs atteint pour cet atelier.');
     const created = await projects.get(c.get('org').id, id);
     return created ? c.json(created, 201) : missing(c);
   });

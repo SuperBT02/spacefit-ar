@@ -51,10 +51,21 @@ end $$;
 create temp table ctx (name text primary key, org_id uuid) on commit drop;
 grant all on ctx to authenticated;
 
+-- L'inscription libre est fermée (phase 4) : le jeu d'essai crée ses ateliers comme le fait
+-- `admin_create_organization`, sans passer par l'administrateur.
+create function pg_temp.make_org(org_name text, org_slug text) returns uuid
+language plpgsql security definer as $$
+declare created uuid;
+begin
+  insert into public.organizations (name, slug) values (org_name, org_slug) returning id into created;
+  insert into public.memberships (org_id, user_id, role) values (created, auth.uid(), 'owner');
+  return created;
+end $$;
+
 select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
-insert into ctx select 'a', (public.create_organization('Atelier A', 'atelier-a')).id;
+insert into ctx select 'a', pg_temp.make_org('Atelier A', 'atelier-a');
 select pg_temp.login('bbbbbbbb-0000-0000-0000-000000000002');
-insert into ctx select 'b', (public.create_organization('Atelier B', 'atelier-b')).id;
+insert into ctx select 'b', pg_temp.make_org('Atelier B', 'atelier-b');
 
 insert into public.creations (org_id, id, name, schema_version, document)
   select org_id, 'c_shared_id', 'Table de B', 1, '{"secret":"B"}' from ctx where name = 'b';
@@ -98,7 +109,7 @@ select throws_ok(
 
 select throws_ok(
   $$insert into public.organizations (name, slug) values ('Pirate', 'pirate')$$,
-  '42501', null, 'une organisation ne se crée que par create_organization');
+  '42501', null, 'une organisation ne se crée pas par une écriture directe');
 
 select is_empty(
   $$update public.organizations set name = 'Renommée par A'
@@ -121,8 +132,8 @@ select is((select updated_by from public.creations), 'aaaaaaaa-0000-0000-0000-00
   'l''auteur de la modification est déduit de la session');
 
 select throws_ok(
-  $$select public.create_organization('Autre atelier', 'atelier-b')$$,
-  '23505', null, 'un identifiant d''organisation déjà pris est refusé');
+  $$select public.create_organization('Autre atelier', 'atelier-c')$$,
+  '42501', null, 'un artisan ne crée plus d''organisation lui-même');
 
 /* ── Bob (organisation B) : rien n'a bougé ───────────────────────────────────────────── */
 

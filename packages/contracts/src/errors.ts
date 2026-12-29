@@ -25,6 +25,9 @@ export const API_ERROR_CODES = [
   'upload_missing',
   'quota_reached',
   'converter_unavailable',
+  // Plateforme (phase 4)
+  'organization_inactive',
+  'reason_required',
   'internal',
 ] as const;
 

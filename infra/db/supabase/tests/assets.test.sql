@@ -53,12 +53,23 @@ $$;
 
 /* ── Jeu d'essai : un fichier par atelier ────────────────────────────────────────────── */
 
+-- L'inscription libre est fermée (phase 4) : le jeu d'essai crée ses ateliers comme le fait
+-- `admin_create_organization`, sans passer par l'administrateur.
+create function pg_temp.make_org(org_name text, org_slug text) returns uuid
+language plpgsql security definer as $$
+declare created uuid;
+begin
+  insert into public.organizations (name, slug) values (org_name, org_slug) returning id into created;
+  insert into public.memberships (org_id, user_id, role) values (created, auth.uid(), 'owner');
+  return created;
+end $$;
+
 select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
-insert into ctx select 'org_a', (public.create_organization('Atelier A', 'atelier-a')).id;
+insert into ctx select 'org_a', pg_temp.make_org('Atelier A', 'atelier-a');
 insert into ctx select 'asset_a', (public.create_asset(pg_temp.ref('org_a'), 'buffet.step', 'step', 4800000) ->> 'id')::uuid;
 
 select pg_temp.login('bbbbbbbb-0000-0000-0000-000000000002');
-insert into ctx select 'org_b', (public.create_organization('Atelier B', 'atelier-b')).id;
+insert into ctx select 'org_b', pg_temp.make_org('Atelier B', 'atelier-b');
 insert into ctx select 'asset_b', (public.create_asset(pg_temp.ref('org_b'), 'table.glb', 'glb', 11200000) ->> 'id')::uuid;
 select pg_temp.keep_job('analysis_b', public.asset_uploaded(pg_temp.ref('asset_b'), 'analysis/b/1'));
 

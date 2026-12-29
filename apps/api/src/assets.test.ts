@@ -4,7 +4,6 @@ import {
   createAssetResponseSchema,
   listAssetsResponseSchema,
   ORG_HEADER,
-  organizationSchema,
   type Asset,
   type JobPayload,
 } from '@spacefit/contracts';
@@ -48,8 +47,9 @@ function put(url: string, bytes: Uint8Array<ArrayBuffer>): Promise<Response> {
 const fileBytes = (size: number): Uint8Array<ArrayBuffer> => new Uint8Array(size).fill(7);
 
 async function createOrg(token: string, slug: string): Promise<string> {
-  const response = await call('POST', '/v1/organizations', token, { name: `Atelier ${slug}`, slug });
-  return organizationSchema.parse(await response.json()).id;
+  const owner = backend.users.get(token);
+  if (!owner) throw new Error(`unknown token ${token}`);
+  return backend.seedOrganization(owner, `Atelier ${slug}`, slug);
 }
 
 /** Déclare un fichier, l'envoie, signale la fin de l'envoi. Rend le fichier tel que l'API le décrit ensuite. */

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { supabaseBackend } from '../src/supabaseBackend';
 import { expectSealed, runApprovalFlow, seedProject, type Call } from '../src/testing/projectFlow';
+import { orgFor } from './support';
 
 /**
  * Projets clients de bout en bout : vraie session Supabase, vraie RLS, vraies fonctions de la base.
@@ -42,14 +43,14 @@ describe('client projects on local Supabase', () => {
 
   it('goes from a first version to production, refusing every shortcut (EF-03, EF-05, EF-06)', async () => {
     const [artisan, client] = await Promise.all([signUp('p2-artisan'), signUp('p2-client')]);
-    const seed = await seedProject(call, artisan.token, `p2-flow-${run}`);
+    const seed = await seedProject(call, artisan.token, await orgFor(artisan.token, 'Atelier', `p2-flow-${run}`));
     await runApprovalFlow(call, artisan.token, client, seed);
   });
 
   it('keeps a project sealed from another workshop and from another project’s client (EF-04, EF-40)', async () => {
     const [alice, bob, hedi] = await Promise.all([signUp('p2-alice'), signUp('p2-bob'), signUp('p2-hedi')]);
-    const a = await seedProject(call, alice.token, `p2-a-${run}`);
-    const b = await seedProject(call, bob.token, `p2-b-${run}`);
+    const a = await seedProject(call, alice.token, await orgFor(alice.token, 'Atelier', `p2-a-${run}`));
+    const b = await seedProject(call, bob.token, await orgFor(bob.token, 'Atelier', `p2-b-${run}`));
     expect((await call('POST', `/v1/projects/${b.projectId}/guests`, bob.token, { email: hedi.email })).status).toBe(201);
     const shared = await call('POST', `/v1/projects/${a.projectId}/variants/${a.variantId}/versions`, alice.token, {});
     const versionId = versionSummarySchema.parse(await shared.json()).id;

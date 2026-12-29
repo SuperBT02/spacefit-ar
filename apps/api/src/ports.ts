@@ -1,4 +1,14 @@
 import type {
+  AdminContent,
+  AdminOrganization,
+  AdminOrganizationDetail,
+  AdminOverview,
+  AdminStatus,
+  AuditKind,
+  AuditLine,
+  OrgLimits,
+  OrgRole,
+  UsageRow,
   Approval,
   Asset,
   AssetFormat,
@@ -37,14 +47,16 @@ export interface CreationWrite {
   deleted: boolean;
 }
 
-export type CreateOrganizationResult =
-  | { ok: true; organization: Organization }
-  | { ok: false; reason: 'slug_taken' | 'limit_reached' };
 
 /** Accès aux données AU NOM d'un utilisateur : chaque requête passe par la RLS avec sa session. */
 export interface UserData {
+  /** Ateliers de l'utilisateur, quel que soit leur état ; rattache au passage ses invitations en attente. */
   listOrganizations(): Promise<Organization[]>;
-  createOrganization(input: { name: string; slug: string }): Promise<CreateOrganizationResult>;
+  /** Compte une connexion ou une ouverture de l'AR pour l'atelier actif. */
+  recordActivity(orgId: string, kind: 'sign_in' | 'ar_open' | 'email_sent'): Promise<void>;
+  /** Accès de l'administrateur au contenu de l'atelier (EF-44). `null` si l'appelant n'en est pas propriétaire. */
+  contentAccessLog(orgId: string): Promise<{ at: string; detail: string; reason: string }[] | null>;
+  admin: AdminData;
   listCreations(orgId: string): Promise<CreationSummary[]>;
   getCreation(orgId: string, id: string): Promise<Creation | null>;
   /** `'exists'` si une création porte déjà cet identifiant dans l'organisation. */
@@ -91,8 +103,8 @@ export interface Dimensions {
 export interface ProjectData {
   list(orgId: string): Promise<ProjectSummary[]>;
   get(orgId: string, projectId: string): Promise<ProjectDetail | null>;
-  /** Rend l'identifiant du projet créé. */
-  create(orgId: string, input: Required<Pick<ProjectWrite, 'title' | 'clientName'>> & ProjectWrite): Promise<string>;
+  /** Rend l'identifiant du projet créé, ou `limit_reached` si l'atelier a atteint sa limite de projets actifs. */
+  create(orgId: string, input: Required<Pick<ProjectWrite, 'title' | 'clientName'>> & ProjectWrite): Promise<string | 'limit_reached'>;
   update(orgId: string, projectId: string, patch: ProjectWrite): Promise<ProjectResult<null>>;
   addVariant(orgId: string, projectId: string, input: { label: string; creationId: string }): Promise<ProjectResult<null>>;
   /** Fige la création de la variante, mesurée à `expectedRevision`, en une nouvelle version. */
@@ -168,6 +180,33 @@ export type JobReportOutcome = 'recorded' | 'duplicate' | 'expired' | 'not_found
  */
 export interface WorkerData {
   reportJob(jobId: string, secret: string, succeeded: boolean, result: Record<string, unknown>): Promise<JobReportOutcome>;
+}
+
+/* ── Administrateur de la plateforme (phase 4) ───────────────────────────────────────── */
+
+export type AdminFailure = 'not_found' | 'slug_taken' | 'invalid';
+export type AdminResult<T> = { ok: true; value: T } | { ok: false; reason: AdminFailure };
+
+/**
+ * Espace admin. Chaque méthode appelle une fonction `admin_*` de la base avec la session de
+ * l'appelant : c'est la base qui vérifie qu'il est administrateur ET que sa session porte les
+ * deux preuves. Pour tout autre compte, la réponse est `not_found`.
+ */
+export interface AdminData {
+  status(): Promise<AdminStatus>;
+  recordSignIn(): Promise<AdminResult<null>>;
+  overview(days: number): Promise<AdminResult<AdminOverview>>;
+  /** Bornes incluses, au format `AAAA-MM-JJ`. */
+  usage(from: string, to: string): Promise<AdminResult<{ organizations: UsageRow[]; users: UsageRow[] }>>;
+  organizations(): Promise<AdminResult<AdminOrganization[]>>;
+  organization(orgId: string): Promise<AdminResult<AdminOrganizationDetail>>;
+  create(input: { name: string; slug: string; ownerEmail: string; activate: boolean; limits: OrgLimits }): Promise<AdminResult<AdminOrganization>>;
+  setStatus(orgId: string, status: 'active' | 'suspended', reason: string): Promise<AdminResult<AdminOrganization>>;
+  setLimits(orgId: string, limits: OrgLimits): Promise<AdminResult<AdminOrganization>>;
+  invite(orgId: string, email: string, role: OrgRole): Promise<AdminResult<AdminOrganization>>;
+  openContent(orgId: string, reason: string): Promise<AdminResult<AdminContent>>;
+  content(orgId: string): Promise<AdminResult<AdminContent>>;
+  log(kind: AuditKind | null, limit: number): Promise<AdminResult<AuditLine[]>>;
 }
 
 export interface Backend {

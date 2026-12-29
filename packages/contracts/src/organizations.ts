@@ -6,12 +6,17 @@ export type OrgRole = z.infer<typeof orgRoleSchema>;
 /** Identifiant lisible d'une organisation, futur sous-domaine : 3 à 40 caractères. */
 export const orgSlugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/);
 
+/** `pending` : créé, pas encore activé par l'administrateur. `suspended` : gelé, rien n'est supprimé. */
+export const orgStatusSchema = z.enum(['pending', 'active', 'suspended']);
+export type OrgStatus = z.infer<typeof orgStatusSchema>;
+
 export const organizationSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   slug: orgSlugSchema,
   /** Rôle de l'utilisateur courant dans cette organisation. */
   role: orgRoleSchema,
+  status: orgStatusSchema,
 });
 export type Organization = z.infer<typeof organizationSchema>;
 
@@ -25,6 +30,8 @@ export const meResponseSchema = z.object({
   userId: z.uuid(),
   email: z.string().nullable(),
   organizations: z.array(organizationSchema),
+  /** Administrateur de la plateforme : `none` pour tout le monde sauf lui. */
+  admin: z.enum(['none', 'needs_second_factor', 'ok']),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

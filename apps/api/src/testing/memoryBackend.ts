@@ -1,5 +1,5 @@
-import type { Creation, CreationSummary, Organization, OrgRole } from '@spacefit/contracts';
-import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData, WorkerData } from '../ports';
+import type { AdminOrganization, AuditLine, Creation, CreationSummary, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
+import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
 
@@ -7,9 +7,19 @@ interface StoredOrganization {
   id: string;
   name: string;
   slug: string;
+  status: OrgStatus;
+  limits: OrgLimits;
+  createdAt: string;
   members: Map<string, OrgRole>;
+  /** Adresses invitées par l'administrateur, pas encore connectées. */
+  invites: Map<string, OrgRole>;
   creations: Map<string, Creation>;
+  /** Connexions et ouvertures de l'AR déclarées, par utilisateur. */
+  activity: { userId: string; kind: string }[];
 }
+
+const TEST_LIMITS: OrgLimits = { conversions: 50, storageBytes: 10 * 1024 ** 3, showcase: 10, projects: 30 };
+const notFound = { ok: false, reason: 'not_found' } as const;
 
 /**
  * Base en mémoire pour les tests de l'API. Elle applique les mêmes règles que la RLS :
@@ -46,14 +56,223 @@ export class MemoryBackend implements Backend {
     this.users.set(token, user);
   }
 
+  /** Administrateurs de la plateforme : jeton → session à une (`needs_second_factor`) ou deux preuves (`ok`). */
+  readonly admins = new Map<string, 'needs_second_factor' | 'ok'>();
+  readonly auditLog: AuditLine[] = [];
+  readonly contentGrants = new Map<string, number>();
+
+  /** Atelier actif dont `owner` est propriétaire, posé sans passer par l'administrateur (jeu d'essai). */
+  seedOrganization(owner: AuthUser, name: string, slug: string): string {
+    const id = crypto.randomUUID();
+    this.organizations.set(id, {
+      id,
+      name,
+      slug,
+      status: 'active',
+      limits: { ...TEST_LIMITS },
+      createdAt: new Date(this.clock).toISOString(),
+      members: new Map([[owner.id, 'owner']]),
+      invites: new Map(),
+      creations: new Map(),
+      activity: [],
+    });
+    return id;
+  }
+
+  private audit(kind: AuditLine['kind'], organization: StoredOrganization | null, detail: string, reason = ''): void {
+    this.auditLog.unshift({
+      id: this.auditLog.length + 1,
+      at: new Date((this.clock += 1000)).toISOString(),
+      kind,
+      orgId: organization?.id ?? null,
+      orgName: organization?.name ?? null,
+      detail,
+      reason,
+    });
+  }
+
+  private adminView(organization: StoredOrganization): AdminOrganization {
+    const owner = [...organization.members].find(([, role]) => role === 'owner')?.[0];
+    const ownerEmail = [...this.users.values()].find((user) => user.id === owner)?.email ?? [...organization.invites].find(([, role]) => role === 'owner')?.[0] ?? null;
+    return {
+      id: organization.id,
+      name: organization.name,
+      slug: organization.slug,
+      status: organization.status,
+      createdAt: organization.createdAt,
+      limits: organization.limits,
+      ownerEmail,
+      users: organization.members.size + organization.invites.size,
+    };
+  }
+
+  /** Mêmes refus que la base : sans les deux preuves, chaque fonction répond « introuvable ». */
+  private adminData(token: string): AdminData {
+    const allowed = (): boolean => this.admins.get(token) === 'ok';
+    const org = (orgId: string): StoredOrganization | null => (allowed() ? (this.organizations.get(orgId) ?? null) : null);
+    const guard = <T>(run: () => AdminResult<T>): Promise<AdminResult<T>> => Promise.resolve(allowed() ? run() : notFound);
+    const usageRow = (organization: StoredOrganization, userId: string | null): UsageRow => ({
+      orgId: organization.id,
+      orgName: organization.name,
+      userId,
+      email: userId === null ? null : ([...this.users.values()].find((user) => user.id === userId)?.email ?? null),
+      role: userId === null ? null : (organization.members.get(userId) ?? null),
+      conversions: 0,
+      computeSeconds: 0,
+      failedConversions: 0,
+      storageBytes: [...this.assets.values()].filter((asset) => asset.orgId === organization.id).reduce((sum, asset) => sum + asset.asset.sizeBytes, 0),
+      projects: [...this.projects.values()].filter((project) => project.orgId === organization.id).length,
+      signIns: organization.activity.filter((entry) => entry.kind === 'sign_in' && (userId === null || entry.userId === userId)).length,
+      arOpens: organization.activity.filter((entry) => entry.kind === 'ar_open' && (userId === null || entry.userId === userId)).length,
+      showcaseViews: 0,
+      quoteRequests: 0,
+      conversionLimit: organization.limits.conversions,
+    });
+    const content = (organization: StoredOrganization, until: number) => ({
+      until: new Date(until).toISOString(),
+      creations: [...organization.creations.values()].map((creation) => ({ name: creation.name, updatedAt: creation.updatedAt })),
+      projects: [...this.projects.values()]
+        .filter((project) => project.orgId === organization.id)
+        .map((project) => ({ title: project.detail.title, status: project.detail.status, updatedAt: project.detail.updatedAt })),
+      assets: [],
+    });
+    return {
+      status: async () => this.admins.get(token) ?? 'none',
+      recordSignIn: () =>
+        guard(() => {
+          this.audit('sign_in', null, 'Connexion de l’administrateur, deux preuves validées.');
+          return { ok: true, value: null };
+        }),
+      overview: () =>
+        guard(() => {
+          const all = [...this.organizations.values()];
+          const count = (status: OrgStatus): number => all.filter((organization) => organization.status === status).length;
+          return {
+            ok: true,
+            value: {
+              organizations: { total: all.length, active: count('active'), pending: count('pending'), suspended: count('suspended') },
+              users: new Set(all.flatMap((organization) => [...organization.members.keys()])).size,
+              guests: 0,
+              conversionsThisMonth: 0,
+              failedThisMonth: 0,
+              computeSecondsThisMonth: 0,
+              storageBytes: 0,
+              projects: this.projects.size,
+              series: [],
+            },
+          };
+        }),
+      usage: () =>
+        guard(() => {
+          const all = [...this.organizations.values()];
+          return {
+            ok: true,
+            value: {
+              organizations: all.map((organization) => usageRow(organization, null)),
+              users: all.flatMap((organization) => [...organization.members.keys()].map((userId) => usageRow(organization, userId))),
+            },
+          };
+        }),
+      organizations: () => guard(() => ({ ok: true, value: [...this.organizations.values()].map((organization) => this.adminView(organization)) })),
+      organization: (orgId) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          const until = this.contentGrants.get(orgId);
+          return {
+            ok: true,
+            value: {
+              ...this.adminView(organization),
+              usage: { conversions: 0, storageBytes: 0, projects: [...this.projects.values()].filter((project) => project.orgId === orgId).length },
+              members: [
+                ...[...organization.members].map(([userId, role]) => ({
+                  email: [...this.users.values()].find((user) => user.id === userId)?.email ?? null,
+                  role,
+                  lastSeenAt: null,
+                  pending: false,
+                })),
+                ...[...organization.invites].map(([email, role]) => ({ email, role, lastSeenAt: null, pending: true })),
+              ],
+              failedConversions: [],
+              contentAccessUntil: until !== undefined && until > this.clock ? new Date(until).toISOString() : null,
+            },
+          };
+        }),
+      create: ({ name, slug, ownerEmail, activate, limits }) =>
+        guard(() => {
+          if ([...this.organizations.values()].some((organization) => organization.slug === slug)) return { ok: false, reason: 'slug_taken' };
+          const id = crypto.randomUUID();
+          const organization: StoredOrganization = {
+            id,
+            name,
+            slug,
+            status: activate ? 'active' : 'pending',
+            limits,
+            createdAt: new Date(this.clock).toISOString(),
+            members: new Map(),
+            invites: new Map([[ownerEmail, 'owner']]),
+            creations: new Map(),
+            activity: [],
+          };
+          this.organizations.set(id, organization);
+          this.audit('account', organization, `Atelier créé, propriétaire : ${ownerEmail}`);
+          return { ok: true, value: this.adminView(organization) };
+        }),
+      setStatus: (orgId, status, reason) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          if (status === 'suspended' && reason.trim().length < 5) return { ok: false, reason: 'invalid' };
+          organization.status = status;
+          this.audit('account', organization, status === 'active' ? 'Atelier activé.' : 'Atelier suspendu.', reason);
+          return { ok: true, value: this.adminView(organization) };
+        }),
+      setLimits: (orgId, limits) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          organization.limits = limits;
+          this.audit('limits', organization, 'Limites modifiées.');
+          return { ok: true, value: this.adminView(organization) };
+        }),
+      invite: (orgId, email, role) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          organization.invites.set(email, role);
+          this.audit('account', organization, `Invitation envoyée à ${email}.`);
+          return { ok: true, value: this.adminView(organization) };
+        }),
+      openContent: (orgId, reason) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          if (reason.trim().length < 5) return { ok: false, reason: 'invalid' };
+          const until = this.clock + 30 * 60_000;
+          this.contentGrants.set(orgId, until);
+          this.audit('content_access', organization, 'Contenu ouvert en lecture seule pour 30 minutes.', reason);
+          return { ok: true, value: content(organization, until) };
+        }),
+      content: (orgId) =>
+        guard(() => {
+          const organization = org(orgId);
+          const until = this.contentGrants.get(orgId);
+          if (!organization || until === undefined || until <= this.clock) return notFound;
+          return { ok: true, value: content(organization, until) };
+        }),
+      log: (kind, limit) => guard(() => ({ ok: true, value: this.auditLog.filter((line) => kind === null || line.kind === kind).slice(0, limit) })),
+    };
+  }
+
   async authenticate(token: string): Promise<AuthUser | null> {
     return this.users.get(token) ?? null;
   }
 
-  forUser(_token: string, user: AuthUser): UserData {
+  forUser(token: string, user: AuthUser): UserData {
     const memberOrg = (orgId: string): StoredOrganization | null => {
       const organization = this.organizations.get(orgId);
-      if (!organization?.members.has(user.id)) {
+      // Comme `private.is_org_member` : un atelier en attente ou suspendu ne donne aucun droit.
+      if (!organization?.members.has(user.id) || organization.status !== 'active') {
         this.deniedByDatabase += 1;
         return null;
       }
@@ -65,21 +284,32 @@ export class MemoryBackend implements Backend {
       projects: memoryProjects({ projects: this.projects, memberOrg, now }, user),
       assets: memoryAssets(this.assetHost(memberOrg, now), user),
 
+      admin: this.adminData(token),
+
       listOrganizations: async (): Promise<Organization[]> =>
         [...this.organizations.values()].flatMap((organization) => {
+          // Première connexion d'une adresse invitée : l'adhésion naît ici.
+          const invited = user.email === null ? undefined : organization.invites.get(user.email.toLowerCase());
+          if (invited && user.email) {
+            organization.members.set(user.id, invited);
+            organization.invites.delete(user.email.toLowerCase());
+          }
           const role = organization.members.get(user.id);
-          return role ? [{ id: organization.id, name: organization.name, slug: organization.slug, role }] : [];
+          return role ? [{ id: organization.id, name: organization.name, slug: organization.slug, role, status: organization.status }] : [];
         }),
 
-      createOrganization: async ({ name, slug }): Promise<CreateOrganizationResult> => {
-        if ([...this.organizations.values()].some((organization) => organization.slug === slug)) {
-          return { ok: false, reason: 'slug_taken' };
-        }
-        const owned = [...this.organizations.values()].filter((organization) => organization.members.get(user.id) === 'owner');
-        if (owned.length >= 5) return { ok: false, reason: 'limit_reached' };
-        const id = crypto.randomUUID();
-        this.organizations.set(id, { id, name, slug, members: new Map([[user.id, 'owner']]), creations: new Map() });
-        return { ok: true, organization: { id, name, slug, role: 'owner' } };
+      recordActivity: async (orgId, kind): Promise<void> => {
+        const organization = memberOrg(orgId);
+        if (!organization) throw new Error('row-level security violation');
+        organization.activity.push({ userId: user.id, kind });
+      },
+
+      contentAccessLog: async (orgId) => {
+        const organization = memberOrg(orgId);
+        if (!organization || organization.members.get(user.id) !== 'owner') return null;
+        return this.auditLog
+          .filter((line) => line.orgId === orgId && line.kind === 'content_access')
+          .map((line) => ({ at: line.at, detail: line.detail, reason: line.reason }));
       },
 
       listCreations: async (orgId): Promise<CreationSummary[]> =>

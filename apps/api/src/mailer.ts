@@ -18,11 +18,21 @@ export interface Invitation {
 /** `sent` : parti. `skipped` : l'envoi n'est pas configuré. `failed` : le service a refusé. */
 export type MailOutcome = 'sent' | 'skipped' | 'failed';
 
-export interface Mailer {
-  sendInvitation(invitation: Invitation): Promise<MailOutcome>;
+/** « Votre atelier est prêt » : envoyé au propriétaire ou au membre que l'administrateur vient d'inviter. */
+export interface WorkshopReady {
+  to: string;
+  workshop: string;
+  /** Page de connexion, adresse préremplie. Construit par l'API. */
+  link: string;
+  idempotencyKey: string;
 }
 
-export const noMailer: Mailer = { sendInvitation: async () => 'skipped' };
+export interface Mailer {
+  sendInvitation(invitation: Invitation): Promise<MailOutcome>;
+  sendWorkshopReady(message: WorkshopReady): Promise<MailOutcome>;
+}
+
+export const noMailer: Mailer = { sendInvitation: async () => 'skipped', sendWorkshopReady: async () => 'skipped' };
 
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] ?? character);
@@ -53,6 +63,25 @@ export function invitationMessage(invitation: Invitation): { subject: string; te
   };
 }
 
+export function workshopReadyMessage(message: WorkshopReady): { subject: string; text: string; html: string } {
+  const workshop = oneLine(message.workshop);
+  const lines = [
+    `L’atelier « ${workshop} » est ouvert sur SpaceFit.`,
+    'Ouvrez le lien ci-dessous et saisissez cette adresse e-mail : un code à 6 chiffres vous sera envoyé pour entrer, sans mot de passe.',
+  ];
+  const footer = 'Si vous n’attendiez pas ce message, ignorez-le : rien ne sera créé sans votre connexion.';
+  return {
+    subject: `${workshop} : votre atelier SpaceFit est prêt`,
+    text: ['Bonjour,', '', ...lines, '', message.link, '', footer].join('\n'),
+    html: [
+      '<p>Bonjour,</p>',
+      ...lines.map((line) => `<p>${escapeHtml(line)}</p>`),
+      `<p><a href="${escapeHtml(message.link)}">Ouvrir mon atelier</a></p>`,
+      `<p style="color:#5b5e62;font-size:13px">${escapeHtml(footer)}</p>`,
+    ].join(''),
+  };
+}
+
 export interface ResendConfig {
   apiKey: string;
   /** Expéditeur, sur un domaine vérifié chez Resend : `Atelier <projets@exemple.com>`. */
@@ -63,21 +92,22 @@ export interface ResendConfig {
 /** Envoi par l'API de Resend (https://resend.com/docs/api-reference/emails/send-email). */
 export function resendMailer(config: ResendConfig): Mailer {
   const send = config.fetch ?? fetch;
+  async function deliver(to: string, idempotencyKey: string, message: { subject: string; text: string; html: string }): Promise<MailOutcome> {
+    try {
+      const response = await send('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${config.apiKey}`, 'content-type': 'application/json', 'idempotency-key': idempotencyKey },
+        body: JSON.stringify({ from: config.from, to: [to], ...message }),
+      });
+      if (!response.ok) console.error(`resend: ${response.status} ${(await response.text()).slice(0, 200)}`);
+      return response.ok ? 'sent' : 'failed';
+    } catch (error) {
+      console.error(error);
+      return 'failed';
+    }
+  }
   return {
-    async sendInvitation(invitation): Promise<MailOutcome> {
-      const { subject, text, html } = invitationMessage(invitation);
-      try {
-        const response = await send('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${config.apiKey}`, 'content-type': 'application/json', 'idempotency-key': invitation.idempotencyKey },
-          body: JSON.stringify({ from: config.from, to: [invitation.to], subject, text, html }),
-        });
-        if (!response.ok) console.error(`resend: ${response.status} ${(await response.text()).slice(0, 200)}`);
-        return response.ok ? 'sent' : 'failed';
-      } catch (error) {
-        console.error(error);
-        return 'failed';
-      }
-    },
+    sendInvitation: (invitation) => deliver(invitation.to, invitation.idempotencyKey, invitationMessage(invitation)),
+    sendWorkshopReady: (message) => deliver(message.to, message.idempotencyKey, workshopReadyMessage(message)),
   };
 }

@@ -1,7 +1,8 @@
-import { creationSchema, creationSummarySchema, orgRoleSchema, type Creation, type CreationSummary, type Organization } from '@spacefit/contracts';
+import { creationSchema, creationSummarySchema, organizationSchema, type Creation, type CreationSummary, type Organization } from '@spacefit/contracts';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { AuthUser, Backend, CreateOrganizationResult, CreationWrite, UserData } from './ports';
+import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
+import { supabaseAdmin } from './supabaseAdmin';
 import { supabaseAssets, supabaseWorker } from './supabaseAssets';
 import { supabaseProjects } from './supabaseProjects';
 
@@ -50,11 +51,7 @@ function toSummary(row: { id: string; name: string; schema_version: number; revi
   };
 }
 
-const organizationRowSchema = z.object({ id: z.string(), name: z.string(), slug: z.string() });
-const membershipRowSchema = z.object({ role: orgRoleSchema, organizations: organizationRowSchema });
-
 const UNIQUE_VIOLATION = '23505';
-const LIMIT_REACHED = '53400';
 
 class DatabaseError extends Error {
   constructor(operation: string, cause: { code?: string; message: string }) {
@@ -83,40 +80,42 @@ export function supabaseBackend(config: SupabaseConfig): Backend {
       return { id: sub, email: typeof email === 'string' ? email : null };
     },
 
-    forUser(token, user): UserData {
+    forUser(token): UserData {
       const client = createClient(config.url, config.publishableKey, {
         ...options,
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
-      return userData(client, user);
+      return userData(client);
     },
   };
 }
 
-function userData(client: SupabaseClient, user: AuthUser): UserData {
+function userData(client: SupabaseClient): UserData {
   return {
     projects: supabaseProjects(client),
     assets: supabaseAssets(client),
+    admin: supabaseAdmin(client),
 
     async listOrganizations(): Promise<Organization[]> {
-      const { data, error } = await client
-        .from('memberships')
-        .select('role, organizations (id, name, slug)')
-        .eq('user_id', user.id)
-        .order('created_at');
+      // La fonction rattache d'abord les invitations qui attendaient cette adresse confirmée.
+      const { data, error } = await client.rpc('my_organizations');
       if (error) throw new DatabaseError('listOrganizations', error);
-      return z
-        .array(membershipRowSchema)
-        .parse(data)
-        .map((row) => ({ ...row.organizations, role: row.role }));
+      return z.array(organizationSchema).parse(data);
     },
 
-    async createOrganization({ name, slug }): Promise<CreateOrganizationResult> {
-      const { data, error } = await client.rpc('create_organization', { org_name: name, org_slug: slug });
-      if (error?.code === UNIQUE_VIOLATION) return { ok: false, reason: 'slug_taken' };
-      if (error?.code === LIMIT_REACHED) return { ok: false, reason: 'limit_reached' };
-      if (error) throw new DatabaseError('createOrganization', error);
-      return { ok: true, organization: { ...organizationRowSchema.parse(data), role: 'owner' } };
+    async recordActivity(orgId, kind): Promise<void> {
+      const { error } = await client.rpc('record_activity', { target_org: orgId, what: kind, amount: 1 });
+      if (error) throw new DatabaseError('recordActivity', error);
+    },
+
+    async contentAccessLog(orgId) {
+      const { data, error } = await client.rpc('content_access_log', { target_org: orgId });
+      if (error) throw new DatabaseError('contentAccessLog', error);
+      if (data === null) return null;
+      return z
+        .array(z.object({ at: z.string(), detail: z.string(), reason: z.string() }))
+        .parse(data)
+        .map((line) => ({ ...line, at: new Date(line.at).toISOString() }));
     },
 
     async listCreations(orgId): Promise<CreationSummary[]> {

@@ -14,6 +14,13 @@ let backend: MemoryBackend;
 let call: Call;
 let sent: Invitation[];
 
+/** Atelier actif du porteur du jeton, posé dans la base d'essai. */
+function org(token: string, slug: string): string {
+  const owner = backend.users.get(token);
+  if (!owner) throw new Error(`unknown token ${token}`);
+  return backend.seedOrganization(owner, `Atelier ${slug}`, slug);
+}
+
 beforeEach(() => {
   backend = new MemoryBackend();
   for (const [token, user] of [['alice', ALICE], ['bob', BOB], ['sonia', SONIA], ['hedi', HEDI]] as const) backend.addUser(token, user);
@@ -23,6 +30,7 @@ beforeEach(() => {
       sent.push(invitation);
       return invitation.to.startsWith('refuse') ? ('failed' as const) : ('sent' as const);
     },
+    sendWorkshopReady: async () => 'skipped' as const,
   };
   const app = createApp(backend, { allowedOrigins: [], mailer, webUrl: 'https://app.example.test/' });
   call = (method, path, token, body, headers = {}) =>
@@ -37,13 +45,13 @@ beforeEach(() => {
 
 describe('client projects', () => {
   it('goes from a first version to production, refusing every shortcut (EF-03, EF-05, EF-06)', async () => {
-    const seed = await seedProject(call, 'alice', 'atelier-a');
+    const seed = await seedProject(call, 'alice', org('alice', 'atelier-a'));
     await runApprovalFlow(call, 'alice', { token: 'sonia', email: SONIA.email }, seed);
   });
 
   it('keeps a project sealed from another workshop and from another project’s client (EF-04, EF-40)', async () => {
-    const a = await seedProject(call, 'alice', 'atelier-a');
-    const b = await seedProject(call, 'bob', 'atelier-b');
+    const a = await seedProject(call, 'alice', org('alice', 'atelier-a'));
+    const b = await seedProject(call, 'bob', org('bob', 'atelier-b'));
     await call('POST', `/v1/projects/${b.projectId}/guests`, 'bob', { email: HEDI.email });
     const shared = await call('POST', `/v1/projects/${a.projectId}/variants/${a.variantId}/versions`, 'alice', {});
     const versionId = versionSummarySchema.parse(await shared.json()).id;
@@ -58,7 +66,7 @@ describe('client projects', () => {
   });
 
   it('shows the client nothing once the invitation has expired (EF-04)', async () => {
-    const seed = await seedProject(call, 'alice', 'atelier-a');
+    const seed = await seedProject(call, 'alice', org('alice', 'atelier-a'));
     await call('POST', `/v1/projects/${seed.projectId}/guests`, 'alice', { email: SONIA.email });
     expect((await call('GET', `/v1/guest/projects/${seed.projectId}`, 'sonia')).status).toBe(200);
     backend.advance(31 * 24 * 3600 * 1000);
@@ -66,7 +74,7 @@ describe('client projects', () => {
   });
 
   it('never shows the client a draft, only the latest frozen version of each variant', async () => {
-    const seed = await seedProject(call, 'alice', 'atelier-a');
+    const seed = await seedProject(call, 'alice', org('alice', 'atelier-a'));
     await call('POST', `/v1/projects/${seed.projectId}/guests`, 'alice', { email: SONIA.email });
     await call('POST', `/v1/projects/${seed.projectId}/variants`, 'alice', { label: 'Noyer', creationId: seed.creationId });
     await call('POST', `/v1/projects/${seed.projectId}/variants/${seed.variantId}/versions`, 'alice', {});
@@ -76,7 +84,7 @@ describe('client projects', () => {
   });
 
   it('e-mails the invitation with a link built by the API, and says when it could not', async () => {
-    const seed = await seedProject(call, 'alice', 'atelier-a');
+    const seed = await seedProject(call, 'alice', org('alice', 'atelier-a'));
     const base = `/v1/projects/${seed.projectId}/guests`;
     const invited = await call('POST', base, 'alice', { email: 'Sonia@Example.test', name: 'Sonia', link: 'https://piege.example/' });
     expect(inviteGuestResponseSchema.parse(await invited.json()).invitation).toBe('sent');
@@ -87,13 +95,13 @@ describe('client projects', () => {
     expect([refused.status, inviteGuestResponseSchema.parse(await refused.json()).invitation]).toEqual([201, 'failed']);
     expect((await detail(call, 'alice', seed.projectId)).guests).toHaveLength(2);
     // Un autre atelier ne fait partir aucun e-mail au nom de celui-ci.
-    await seedProject(call, 'bob', 'atelier-b');
+    await seedProject(call, 'bob', org('bob', 'atelier-b'));
     expect((await call('POST', base, 'bob', { email: 'cible@example.test' })).status).toBe(404);
     expect(sent).toHaveLength(2);
   });
 
   it('caps the number of guests of a project, since each invitation sends an e-mail', async () => {
-    const seed = await seedProject(call, 'alice', 'atelier-a');
+    const seed = await seedProject(call, 'alice', org('alice', 'atelier-a'));
     const base = `/v1/projects/${seed.projectId}/guests`;
     for (let index = 0; index < MAX_GUESTS_PER_PROJECT; index += 1) expect((await call('POST', base, 'alice', { email: `invite${index}@example.test` })).status).toBe(201);
     expect((await call('POST', base, 'alice', { email: 'de-trop@example.test' })).status).toBe(403);
@@ -102,7 +110,7 @@ describe('client projects', () => {
   });
 
   it('refuses a variant on a missing creation and a share of an empty creation', async () => {
-    const seed = await seedProject(call, 'alice', 'atelier-a');
+    const seed = await seedProject(call, 'alice', org('alice', 'atelier-a'));
     expect((await call('POST', `/v1/projects/${seed.projectId}/variants`, 'alice', { label: 'Fantôme', creationId: 'c_absente' })).status).toBe(409);
     const empty = { schemaVersion: 1, id: 'c_vide', name: 'Vide', rootIds: [], nodes: {}, materials: {}, meta: { source: 'studio', createdAt: 1, updatedAt: 1 } };
     await call('PUT', '/v1/creations/c_vide', 'alice', { baseRevision: 0, document: empty });

@@ -11,7 +11,7 @@ export interface MemoryProject {
 interface Host {
   projects: Map<string, MemoryProject>;
   /** Organisation dont l'utilisateur est membre, sinon `null` (comme la RLS). */
-  memberOrg(orgId: string): { name: string; creations: Map<string, Creation> } | null;
+  memberOrg(orgId: string): { name: string; creations: Map<string, Creation>; limits?: { projects: number } } | null;
   now(): string;
 }
 
@@ -76,6 +76,8 @@ export function memoryProjects(host: Host, user: AuthUser): ProjectData {
     create: async (orgId, input) => {
       const organization = host.memberOrg(orgId);
       if (!organization) throw new Error('row-level security: insert refused');
+      const active = [...host.projects.values()].filter((project) => project.orgId === orgId && project.detail.status !== 'in_production').length;
+      if (organization.limits && active >= organization.limits.projects) return 'limit_reached';
       const stamp = host.now();
       const id = crypto.randomUUID();
       host.projects.set(id, {

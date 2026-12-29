@@ -1,4 +1,4 @@
-import { creationConflictSchema, creationSchema, listCreationsResponseSchema, meResponseSchema, ORG_HEADER, organizationSchema } from '@spacefit/contracts';
+import { creationConflictSchema, creationSchema, listCreationsResponseSchema, meResponseSchema, ORG_HEADER } from '@spacefit/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MemoryBackend } from './testing/memoryBackend';
@@ -28,10 +28,11 @@ function call(method: string, path: string, token?: string, body?: unknown, head
   );
 }
 
+/** Atelier actif posé dans la base d'essai : l'inscription libre est fermée (voir `admin.test.ts`). */
 async function createOrg(token: string, name: string, slug: string): Promise<string> {
-  const response = await call('POST', '/v1/organizations', token, { name, slug });
-  expect(response.status).toBe(201);
-  return organizationSchema.parse(await response.json()).id;
+  const owner = backend.users.get(token);
+  if (!owner) throw new Error(`unknown token ${token}`);
+  return backend.seedOrganization(owner, name, slug);
 }
 
 beforeEach(() => {
@@ -63,14 +64,8 @@ describe('session', () => {
 });
 
 describe('organizations', () => {
-  it('rejects an invalid name or slug and a slug already taken', async () => {
-    expect((await call('POST', '/v1/organizations', 'alice-token', { name: 'A', slug: 'atelier-a' })).status).toBe(400);
-    expect((await call('POST', '/v1/organizations', 'alice-token', { name: 'Atelier', slug: 'Pas Bon' })).status).toBe(400);
-    expect((await call('POST', '/v1/organizations', 'alice-token', undefined)).status).toBe(400);
-    await createOrg('alice-token', 'Atelier A', 'atelier-a');
-    const taken = await call('POST', '/v1/organizations', 'bob-token', { name: 'Autre', slug: 'atelier-a' });
-    expect(taken.status).toBe(409);
-    expect(await taken.json()).toMatchObject({ error: { code: 'slug_taken' } });
+  it('offers no route to create a workshop outside the admin area', async () => {
+    expect((await call('POST', '/v1/organizations', 'alice-token', { name: 'Atelier A', slug: 'atelier-a' })).status).toBe(404);
   });
 });
 
