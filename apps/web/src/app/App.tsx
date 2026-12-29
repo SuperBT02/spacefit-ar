@@ -4,6 +4,7 @@ import { CatalogPage } from '@/features/catalog/CatalogPage';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AppShell } from './layout/AppShell';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { resolveTenant } from '@/lib/tenant';
 import { RequireAccess } from './RequireAccess';
 
 // La fiche produit embarque React Three Fiber : chargée à la demande.
@@ -100,6 +101,22 @@ function accountRoutes(): ReactElement {
   );
 }
 const ACCOUNT_ROUTES = import.meta.env.VITE_TARGET === 'saas' ? accountRoutes() : null;
+
+/**
+ * Cible saas, servie sous l'adresse d'un atelier (son sous-domaine ou son domaine propre) :
+ * l'accueil est SA vitrine, pas le catalogue de la plateforme (EF-42).
+ */
+function tenantHome(): ReactElement | null {
+  const tenant = resolveTenant(window.location.hostname, import.meta.env.VITE_BASE_DOMAIN);
+  if (!tenant) return null;
+  const TenantShowcasePage = lazy(() => import('@/features/showcase/TenantShowcasePage').then((module) => ({ default: module.TenantShowcasePage })));
+  return (
+    <Suspense fallback={<div className="fixed inset-0 bg-canvas" role="status" aria-label="Chargement" />}>
+      <TenantShowcasePage tenant={tenant} />
+    </Suspense>
+  );
+}
+const TENANT_HOME = import.meta.env.VITE_TARGET === 'saas' ? tenantHome() : null;
 // Fichiers importés : le moteur 3D apprend où lire leurs modèles. La démo n'en a pas.
 if (import.meta.env.VITE_TARGET === 'saas') void import('@/features/assets/assetSource').then((module) => module.connectAssetSource());
 // La session est suivie dès l'ouverture : elle dit qui regarde (visiteur, client invité, artisan).
@@ -125,6 +142,7 @@ export function App() {
             }
           />
           {ACCOUNT_ROUTES}
+          {TENANT_HOME ? <Route index element={TENANT_HOME} /> : null}
           <Route element={<AppShell />}>
             <Route index element={<CatalogPage />} />
             <Route path="produit/:productId" element={<ProductPage />} />

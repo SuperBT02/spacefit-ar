@@ -17,6 +17,7 @@ import { noMailer, type Mailer } from './mailer';
 import { registerAdminRoutes } from './adminRoutes';
 import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
 import { registerBrandRoutes } from './brandRoutes';
+import { registerDomainRoutes, type DomainOptions } from './domainRoutes';
 import { registerProjectRoutes } from './projectRoutes';
 import { registerShowcaseRoutes } from './showcaseRoutes';
 
@@ -29,6 +30,8 @@ export interface AppOptions {
   webUrl?: string;
   /** Stockage et convertisseur des fichiers importés. Absents : l'import est fermé (503). */
   assets?: AssetOptions;
+  /** Domaine de la plateforme et cible DNS des domaines d'ateliers. Absents : sous-domaines et domaines propres inactifs. */
+  domains?: DomainOptions;
   /** Horloge de l'espace admin, remplaçable dans les tests. */
   now?: () => Date;
 }
@@ -197,6 +200,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   registerAdminRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl, ...(options.now ? { now: options.now } : {}) });
   registerShowcaseRoutes(app, backend, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
   registerBrandRoutes(app, backend, options.assets?.files);
+  registerDomainRoutes(app, backend, options.domains ?? {});
   registerAssetRoutes(app, backend, options.assets);
 
   return app;

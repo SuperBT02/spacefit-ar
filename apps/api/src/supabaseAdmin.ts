@@ -6,6 +6,7 @@ import {
   adminStatusSchema,
   auditLineSchema,
   usageRowSchema,
+  workshopDomainSchema,
   type AdminStatus,
 } from '@spacefit/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -97,6 +98,9 @@ export function supabaseAdmin(client: SupabaseClient): AdminData {
       read('adminInvite', client.rpc('admin_invite', { target_org: orgId, invite_email: email, invite_role: role }), adminOrganizationSchema),
     openContent: (orgId, reason) => read('adminOpenContent', client.rpc('admin_open_content', { target_org: orgId, why: reason }), adminContentSchema),
     content: (orgId) => read('adminContent', client.rpc('admin_content', { target_org: orgId }), adminContentSchema),
+    domain: (orgId) => read('adminDomain', client.rpc('admin_domain', { target_org: orgId }), workshopDomainSchema),
+    setDomainAllowed: (orgId, allowed) => read('adminSetDomainAllowed', client.rpc('admin_set_domain_allowed', { target_org: orgId, allowed }), workshopDomainSchema),
+    setDomainStatus: (orgId, status) => read('adminSetDomainStatus', client.rpc('admin_set_domain_status', { target_org: orgId, new_status: status }), workshopDomainSchema),
     log: (kind, limit) => read('adminLog', client.rpc('admin_log', { only_kind: kind ?? '', max_rows: limit }), z.array(auditLineSchema)),
   };
 }

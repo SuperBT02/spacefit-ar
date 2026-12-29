@@ -31,9 +31,13 @@ function ItemCard({ slug, item }: { slug: string; item: PublicShowcaseItem }) {
   );
 }
 
-/** Vitrine publique d'un atelier : ses meubles publiés, en 3D, sans compte. Ni prix ni caméra. */
-export function PublicShowcasePage() {
-  const { slug = '' } = useParams();
+/**
+ * Vitrine publique d'un atelier : ses meubles publiés, en 3D, sans compte. Ni prix ni caméra.
+ * `slug` vient de l'adresse de la page, ou du sous-domaine quand l'atelier est servi sous le sien.
+ */
+export function PublicShowcasePage({ slug: fixedSlug }: { slug?: string }) {
+  const params = useParams();
+  const slug = fixedSlug ?? params.slug ?? '';
   const [load, setLoad] = useState<Load>({ state: 'loading' });
 
   useEffect(() => {

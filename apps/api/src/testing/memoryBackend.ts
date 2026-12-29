@@ -2,7 +2,7 @@ import type { AdminOrganization, AuditLine, Creation, CreationSummary, Organizat
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
-import { memoryBranding, memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
+import { domainOf, memoryBranding, memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
 
 interface StoredOrganization {
   id: string;
@@ -15,6 +15,8 @@ interface StoredOrganization {
   /** Adresses invitées par l'administrateur, pas encore connectées. */
   invites: Map<string, OrgRole>;
   creations: Map<string, Creation>;
+  domainAllowed?: boolean;
+  domain?: { hostname: string; status: 'pending' | 'active'; requestedAt: string; activatedAt: string | null } | null;
   /** Connexions et ouvertures de l'AR déclarées, par utilisateur. */
   activity: { userId: string; kind: string }[];
 }
@@ -285,6 +287,28 @@ export class MemoryBackend implements Backend {
           const until = this.contentGrants.get(orgId);
           if (!organization || until === undefined || until <= this.clock) return notFound;
           return { ok: true, value: content(organization, until) };
+        }),
+      domain: (orgId) =>
+        guard(() => {
+          const organization = org(orgId);
+          return organization ? { ok: true, value: domainOf(organization) } : notFound;
+        }),
+      setDomainAllowed: (orgId, allowed) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          organization.domainAllowed = allowed;
+          if (!allowed && organization.domain) organization.domain = { ...organization.domain, status: 'pending', activatedAt: null };
+          this.audit('account', organization, allowed ? 'Domaine propre autorisé.' : 'Domaine propre retiré.');
+          return { ok: true, value: domainOf(organization) };
+        }),
+      setDomainStatus: (orgId, status) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization?.domain) return notFound;
+          organization.domain = { ...organization.domain, status, activatedAt: status === 'active' ? new Date(this.clock).toISOString() : null };
+          this.audit('account', organization, `${status === 'active' ? 'Domaine mis en service : ' : 'Domaine retiré du service : '}${organization.domain.hostname}`);
+          return { ok: true, value: domainOf(organization) };
         }),
       log: (kind, limit) => guard(() => ({ ok: true, value: this.auditLog.filter((line) => kind === null || line.kind === kind).slice(0, limit) })),
     };

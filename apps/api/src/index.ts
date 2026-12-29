@@ -36,6 +36,10 @@ interface Bindings {
   CAD_WORKER_URL?: string;
   /** Jeton d'accès au convertisseur (secret). */
   CAD_WORKER_TOKEN?: string;
+  /** Domaine de la plateforme, pour les sous-domaines d'ateliers : `spacefit.app`. Absent tant qu'il n'est pas acheté. */
+  BASE_DOMAIN?: string;
+  /** Cible du CNAME des domaines propres : `domaines.spacefit.app`. */
+  DOMAIN_CNAME_TARGET?: string;
 }
 
 /** Stockage et convertisseur des fichiers importés, ou rien si l'environnement n'est pas réglé. */
@@ -78,6 +82,7 @@ export default {
       mailer: env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM }) : noMailer,
       ...(env.WEB_APP_URL ? { webUrl: env.WEB_APP_URL } : {}),
       ...(assets ? { assets } : {}),
+      domains: { ...(env.BASE_DOMAIN ? { baseDomain: env.BASE_DOMAIN } : {}), ...(env.DOMAIN_CNAME_TARGET ? { cnameTarget: env.DOMAIN_CNAME_TARGET } : {}) },
     });
     return app.fetch(request);
   },

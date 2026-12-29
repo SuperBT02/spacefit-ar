@@ -3,7 +3,10 @@ import {
   ORG_HEADER,
   assetFileResponseSchema,
   brandSchema,
+  domainCheckSchema,
+  publicHostResponseSchema,
   workshopBrandingSchema,
+  workshopDomainResponseSchema,
   listQuotesResponseSchema,
   publicQuoteSchema,
   publicShowcaseItemResponseSchema,
@@ -15,6 +18,8 @@ import {
   showcaseListResponseSchema,
   type AssetFileResponse,
   type Brand,
+  type DomainCheck,
+  type WorkshopDomainResponse,
   type SetBrandingRequest,
   type WorkshopBranding,
   type PublicQuote,
@@ -83,6 +88,15 @@ export async function uploadLogo(orgId: string, file: Blob): Promise<Brand> {
   return parse(brandSchema, payload);
 }
 
+/* ── Adresse de l'atelier ────────────────────────────────────────────────────────────── */
+
+export const fetchDomain = (orgId: string): Promise<WorkshopDomainResponse> => request(workshopDomainResponseSchema, '/v1/workshop/domain', { method: 'GET', orgId });
+
+export const requestDomain = (orgId: string, hostname: string | null): Promise<WorkshopDomainResponse> =>
+  request(workshopDomainResponseSchema, '/v1/workshop/domain', { method: 'PUT', orgId, body: { hostname } });
+
+export const checkDomain = (orgId: string): Promise<DomainCheck> => request(domainCheckSchema, '/v1/workshop/domain/check', { method: 'POST', orgId });
+
 /* ── Visiteur : aucune session ───────────────────────────────────────────────────────── */
 
 /** Appel public : sans jeton. L'API ne rend que ce qu'un atelier actif a publié. */
@@ -113,6 +127,11 @@ export const fetchPublicItem = (slug: string, itemId: string): Promise<PublicSho
 
 export const requestQuote = (slug: string, itemId: string, body: RequestQuoteRequest): Promise<{ ok: true }> =>
   publicRequest(requestQuoteResponseSchema, `/public/showcases/${encodeURIComponent(slug)}/items/${encodeURIComponent(itemId)}/quotes`, body);
+
+/** Atelier servi sous un domaine propre en service. Lève `not_found` pour tout autre nom. */
+export async function fetchHostSlug(hostname: string): Promise<string> {
+  return (await publicRequest(publicHostResponseSchema, `/public/hosts/${encodeURIComponent(hostname)}`)).slug;
+}
 
 export const fetchPublicQuote = (token: string): Promise<PublicQuote> => publicRequest(publicQuoteSchema, `/public/quotes/${encodeURIComponent(token)}`);
 

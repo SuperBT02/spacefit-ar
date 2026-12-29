@@ -10,6 +10,7 @@ import type {
   OrgRole,
   UsageRow,
   Brand,
+  WorkshopDomain,
   LogoFormat,
   MaterialOptions,
   WorkshopBranding,
@@ -236,6 +237,10 @@ export interface BrandingData {
   set(orgId: string, primary: string | null, accent: string | null): Promise<Brand | null | 'invalid'>;
   /** Déclare un logo (ou le retire avec `null`) et rend la clé de stockage calculée par la base. */
   setLogo(orgId: string, format: LogoFormat | null): Promise<{ brand: Brand; key: string | null } | null>;
+  /** Adresse de l'atelier (EF-42). `null` si l'appelant n'en est pas membre. */
+  domain(orgId: string): Promise<WorkshopDomain | null>;
+  /** Demande un domaine propre, ou le retire avec `null`. Réservé au propriétaire. */
+  requestDomain(orgId: string, hostname: string | null): Promise<WorkshopDomain | 'forbidden' | 'not_allowed' | 'taken' | 'invalid'>;
 }
 
 /** Vitrine de l'atelier, par la session d'un membre. */
@@ -280,6 +285,8 @@ export interface PublicData {
   quote(token: string): Promise<PublicQuote | null>;
   /** Clé et format du logo d'une vitrine active, ou `null`. */
   logo(slug: string): Promise<{ key: string; format: LogoFormat } | null>;
+  /** Atelier servi sous ce nom d'hôte : seulement un domaine en service. */
+  host(hostname: string): Promise<string | null>;
 }
 
 /* ── Administrateur de la plateforme (phase 4) ───────────────────────────────────────── */
@@ -307,6 +314,10 @@ export interface AdminData {
   openContent(orgId: string, reason: string): Promise<AdminResult<AdminContent>>;
   content(orgId: string): Promise<AdminResult<AdminContent>>;
   log(kind: AuditKind | null, limit: number): Promise<AdminResult<AuditLine[]>>;
+  domain(orgId: string): Promise<AdminResult<WorkshopDomain>>;
+  setDomainAllowed(orgId: string, allowed: boolean): Promise<AdminResult<WorkshopDomain>>;
+  /** Met le domaine demandé en service, ou l'en retire. */
+  setDomainStatus(orgId: string, status: 'pending' | 'active'): Promise<AdminResult<WorkshopDomain>>;
 }
 
 export interface Backend {

@@ -1,8 +1,8 @@
 import type { AdminContent, AdminOrganizationDetail, OrgLimits } from '@spacefit/contracts';
 import { ChevronLeft, Eye, Lock, Mail } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import { fetchOrganization, inviteToWorkshop, openWorkshopContent, setWorkshopLimits, setWorkshopStatus } from './api';
+import { fetchOrganization, fetchWorkshopDomain, inviteToWorkshop, openWorkshopContent, setWorkshopDomain, setWorkshopLimits, setWorkshopStatus, type AdminDomain } from './api';
 import { FIELD, LABEL, Notice, PageTitle, PANEL, SectionTitle, StatePill } from './components/AdminParts';
 import { AdminScreen } from './components/AdminScreen';
 import { bytesToGb, formatBytes, formatCount, formatDate, formatDateTime, gbToBytes } from './format';
@@ -37,6 +37,58 @@ function LimitRow({ id, label, used, max, text, value, onChange }: LimitRowProps
       </div>
       <input id={id} aria-label={T.newLimit(label)} inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} className={`${FIELD} h-11 w-22 text-right`} />
     </div>
+  );
+}
+
+/** Adresse de l'atelier : droit au domaine propre, DNS lu à l'instant, mise en service (EF-42). */
+function DomainPanel({ orgId }: { orgId: string }) {
+  const [domain, setDomain] = useState<AdminDomain | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => fetchWorkshopDomain(orgId).then(setDomain, () => undefined), [orgId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  if (!domain) return null;
+
+  const change = async (next: { allowed?: boolean; status?: 'pending' | 'active' }) => {
+    setBusy(true);
+    try {
+      await setWorkshopDomain(orgId, next);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={`${PANEL} flex flex-col gap-2.5 px-6 py-5.5`} style={{ animationDelay: '0.2s' }}>
+      <SectionTitle>{T.domainTitle}</SectionTitle>
+      <span className="break-all text-sm">{T.domainSubdomain(domain.slug, domain.baseDomain)}</span>
+      <label htmlFor="org-domain-allowed" className="flex min-h-11 items-center gap-2.5 text-sm">
+        <input id="org-domain-allowed" type="checkbox" checked={domain.allowed} disabled={busy} onChange={(event) => void change({ allowed: event.target.checked })} className="size-5 shrink-0 accent-[var(--sf-ink)]" />
+        {T.domainAllow}
+      </label>
+      {domain.domain ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="break-all rounded-lg bg-white/80 px-2.5 py-1.5 font-mono text-[0.8125rem]">{domain.domain.hostname}</code>
+            {domain.domain.status === 'active' ? <span className="sf-glass-dark inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold">{T.domainActive}</span> : null}
+            {domain.check ? <span className="inline-flex h-7 items-center rounded-full bg-white/90 px-3 text-xs font-semibold">{T.domainDns[domain.check.status]}</span> : null}
+          </div>
+          <button
+            type="button"
+            disabled={busy || !domain.allowed}
+            onClick={() => void change({ status: domain.domain?.status === 'active' ? 'pending' : 'active' })}
+            className={`${domain.domain.status === 'active' ? GLASS_BUTTON : DARK_BUTTON} self-start`}
+          >
+            {domain.domain.status === 'active' ? T.domainDeactivate : T.domainActivate}
+          </button>
+        </>
+      ) : (
+        <Notice>{T.domainNone}</Notice>
+      )}
+      <span className="text-xs leading-snug text-[var(--sf-soft)]">{T.domainNote}</span>
+    </section>
   );
 }
 
@@ -223,6 +275,8 @@ function Workshop({ detail, onChange }: { detail: AdminOrganizationDetail; onCha
             ) : null}
             <span className="pt-2 text-xs leading-snug text-[var(--sf-soft)]">{T.suspendNote}</span>
           </section>
+
+          <DomainPanel orgId={detail.id} />
 
           <form
             className={`${PANEL} flex flex-col gap-2.5 px-6 py-5.5`}

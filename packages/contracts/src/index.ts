@@ -5,5 +5,6 @@ export * from './projects';
 export * from './assets';
 export * from './admin';
 export * from './brand';
+export * from './domains';
 export * from './materials';
 export * from './showcase';

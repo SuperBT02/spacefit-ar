@@ -9,6 +9,7 @@ import { WorkshopNav } from '@/features/account/components/WorkshopNav';
 import { useSessionStore } from '@/features/account/sessionStore';
 import { initials } from '@/features/projects/format';
 import { fetchBranding, removeLogo, saveBranding, uploadLogo } from './api';
+import { AddressPanel } from './components/AddressPanel';
 import { brandStyle, DEFAULT_ACCENT, DEFAULT_PRIMARY, GROUND, logoUrl, resolveWorkshopBrand } from './brand';
 import { SHOWCASE_TEXT as T, showcaseError } from './messages';
 
@@ -257,6 +258,7 @@ export function BrandingPage() {
           <p className="sf-glass rounded-[2.125rem] p-5.5 text-sm text-[var(--sf-soft)]">{T.brandOwnerOnly}.</p>
         )
       ) : null}
+      {orgId ? <AddressPanel orgId={orgId} owner={organization?.role === 'owner'} /> : null}
     </AccountScreen>
   );
 }

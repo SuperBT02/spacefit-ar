@@ -3,7 +3,7 @@
 -- Lancement : `npm run db:test` (Supabase local, pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(59);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@atelier-a.test', now()),
@@ -159,6 +159,30 @@ select is(jsonb_array_length(public.content_access_log(pg_temp.ref('d'))), 1, 'l
 select is(public.content_access_log(pg_temp.ref('d')) -> 0 ->> 'reason', 'Aide demandée : conversion refusée', 'avec son motif');
 select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
 select is(public.content_access_log(pg_temp.ref('d')), null, 'un autre atelier ne voit pas ce journal');
+
+/* ── Adresse : le sous-domaine tient, quoi qu'il arrive au domaine propre (EF-42) ───── */
+
+select pg_temp.login('dddddddd-0000-0000-0000-000000000004');
+select throws_ok($$select public.request_domain(pg_temp.ref('d'), 'meubles.atelier-d.tn')$$, 'SF013', null, 'sans accord de l''administrateur, pas de domaine propre');
+select pg_temp.login('99999999-0000-0000-0000-000000000009', 'aal2');
+select is((public.admin_set_domain_allowed(pg_temp.ref('d'), true) ->> 'allowed')::boolean, true, 'l''administrateur ouvre le droit au domaine propre');
+select pg_temp.login('dddddddd-0000-0000-0000-000000000004');
+select is(public.request_domain(pg_temp.ref('d'), ' Meubles.Atelier-D.tn ') -> 'domain' ->> 'status', 'pending', 'le propriétaire demande son domaine : en attente');
+select throws_ok($$select public.request_domain(pg_temp.ref('d'), 'pas un domaine')$$, '23514', null, 'un nom d''hôte invalide est refusé');
+select throws_ok($$select public.admin_set_domain_status(pg_temp.ref('d'), 'active')$$, 'SF404', null, 'un propriétaire ne met pas lui-même son domaine en service');
+select throws_ok($$update public.org_domains set status = 'active'$$, '42501', null, 'ni par une écriture directe');
+select pg_temp.logout();
+set local role anon;
+select is(public.public_showcase_host('meubles.atelier-d.tn'), null, 'un domaine en attente ne sert aucune vitrine');
+select is(public.public_showcase('atelier-d') ->> 'slug', 'atelier-d', 'pendant ce temps, le sous-domaine continue de fonctionner');
+select pg_temp.login('99999999-0000-0000-0000-000000000009', 'aal2');
+select is(public.admin_set_domain_status(pg_temp.ref('d'), 'active') -> 'domain' ->> 'status', 'active', 'l''administrateur met le domaine en service');
+select pg_temp.logout();
+set local role anon;
+select is(public.public_showcase_host('MEUBLES.atelier-d.tn'), 'atelier-d', 'le domaine en service mène à la vitrine de l''atelier');
+select is(public.public_showcase('atelier-d') ->> 'slug', 'atelier-d', 'et le sous-domaine reste valable après');
+select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
+select is(public.workshop_domain(pg_temp.ref('d')), null, 'un autre atelier ne lit pas cette adresse');
 
 /* ── Suspension ──────────────────────────────────────────────────────────────────────── */
 

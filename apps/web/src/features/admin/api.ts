@@ -6,6 +6,8 @@ import {
   adminOrganizationSchema,
   adminOverviewSchema,
   adminUsageResponseSchema,
+  domainCheckSchema,
+  workshopDomainResponseSchema,
   type AdminContent,
   type AdminCreateOrganizationRequest,
   type AdminCreateOrganizationResponse,
@@ -17,6 +19,7 @@ import {
   type AuditLine,
   type OrgLimits,
   type UsagePeriod,
+  type WorkshopDomainResponse,
 } from '@spacefit/contracts';
 import { z } from 'zod';
 import { request, send } from '@/features/account/api';
@@ -54,6 +57,15 @@ export const inviteToWorkshop = (orgId: string, email: string, role: 'owner' | '
 
 export const openWorkshopContent = (orgId: string, reason: string): Promise<AdminContent> =>
   request(adminContentSchema, `/v1/admin/organizations/${orgId}/content`, { method: 'POST', body: { reason } });
+
+const adminDomainSchema = workshopDomainResponseSchema.extend({ check: domainCheckSchema.nullable() });
+export type AdminDomain = z.infer<typeof adminDomainSchema>;
+
+/** Adresse d'un atelier, avec la lecture du DNS de son domaine propre faite à l'instant. */
+export const fetchWorkshopDomain = (orgId: string): Promise<AdminDomain> => request(adminDomainSchema, `/v1/admin/organizations/${orgId}/domain`, { method: 'GET' });
+
+export const setWorkshopDomain = (orgId: string, change: { allowed?: boolean; status?: 'pending' | 'active' }): Promise<WorkshopDomainResponse> =>
+  request(workshopDomainResponseSchema, `/v1/admin/organizations/${orgId}/domain`, { method: 'POST', body: change });
 
 export async function fetchLog(kind: AuditKind | null): Promise<AuditLine[]> {
   return (await request(adminLogResponseSchema, `/v1/admin/log${kind ? `?kind=${kind}` : ''}`, { method: 'GET' })).lines;

@@ -1,5 +1,6 @@
 import {
   brandSchema,
+  workshopDomainSchema,
   logoFormatSchema,
   workshopBrandingSchema,
   publicQuoteSchema,
@@ -110,6 +111,16 @@ export function supabaseBranding(client: SupabaseClient): BrandingData {
       const { key, ...brand } = row;
       return { brand, key };
     },
+    domain: (orgId) => read('workshopDomain', client.rpc('workshop_domain', { target_org: orgId }), workshopDomainSchema),
+    async requestDomain(orgId, hostname) {
+      const { data, error } = await client.rpc('request_domain', { target_org: orgId, new_hostname: hostname });
+      if (error?.code === 'SF404') return 'forbidden';
+      if (error?.code === 'SF013') return 'not_allowed';
+      if (error?.code === '23505') return 'taken';
+      if (error?.code === '23514') return 'invalid';
+      if (error) throw new Error(`requestDomain: ${error.code} ${error.message}`);
+      return workshopDomainSchema.parse(isoDates(data));
+    },
   };
 }
 
@@ -140,6 +151,11 @@ export function supabasePublic(anonymous: SupabaseClient): PublicData {
         z.object({ id: z.string(), token: z.string(), workshop: z.string(), item: z.string(), ownerEmails: z.array(z.string()) }),
       ),
     quote: (token) => read('publicQuote', anonymous.rpc('public_quote', { token }), publicQuoteSchema),
+    async host(hostname): Promise<string | null> {
+      const { data, error } = await anonymous.rpc('public_showcase_host', { host: hostname });
+      if (error) throw new Error(`publicShowcaseHost: ${error.code} ${error.message}`);
+      return typeof data === 'string' ? data : null;
+    },
     logo: (slug) => read('publicShowcaseLogo', anonymous.rpc('public_showcase_logo', { org_slug: slug }), z.object({ key: z.string(), format: logoFormatSchema })),
   };
 }

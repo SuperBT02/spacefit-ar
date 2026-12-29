@@ -1,4 +1,4 @@
-import type { Brand, Creation, LogoFormat, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
+import type { Brand, WorkshopDomain, Creation, LogoFormat, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
 import type { AuthUser, BrandingData, PublicData, ShowcaseData, ShowcaseResult, StoredAsset } from '../ports';
 
 export interface MemoryShowcaseItem {
@@ -23,7 +23,11 @@ interface Org {
   creations: Map<string, Creation>;
   members: Map<string, string>;
   brand?: { primary: string | null; accent: string | null; logo: { format: LogoFormat; version: number } | null };
+  domainAllowed?: boolean;
+  domain?: { hostname: string; status: 'pending' | 'active'; requestedAt: string; activatedAt: string | null } | null;
 }
+
+export const domainOf = (organization: Org): WorkshopDomain => ({ slug: organization.slug, allowed: organization.domainAllowed ?? false, domain: organization.domain ?? null });
 
 const brandOf = (organization: Org): Brand => ({
   primary: organization.brand?.primary ?? null,
@@ -241,6 +245,8 @@ export function memoryPublic(host: ShowcaseHost): PublicData {
       const { email, creationId, ...rest } = stored.quote;
       return { ...rest, slug: organization.slug, workshop: organization.name, brand: brandOf(organization) };
     },
+    host: async (hostname) =>
+      [...host.organizations.values()].find((organization) => organization.status === 'active' && organization.domainAllowed && organization.domain?.status === 'active' && organization.domain.hostname === hostname.toLowerCase())?.slug ?? null,
     logo: async (slug) => {
       const organization = activeOrg(slug);
       const logo = organization?.brand?.logo;
@@ -273,6 +279,22 @@ export function memoryBranding(host: ShowcaseHost, user: AuthUser): BrandingData
       const version = (organization.brand?.logo?.version ?? 0) + 1;
       organization.brand = { primary: organization.brand?.primary ?? null, accent: organization.brand?.accent ?? null, logo: format ? { format, version } : null };
       return { brand: brandOf(organization), key: format ? logoKey(organization, format) : null };
+    },
+    domain: async (orgId) => {
+      const organization = host.memberOrg(orgId);
+      return organization ? domainOf(organization) : null;
+    },
+    requestDomain: async (orgId, hostname) => {
+      const organization = owned(orgId);
+      if (!organization) return 'forbidden';
+      if (hostname === null) {
+        organization.domain = null;
+        return domainOf(organization);
+      }
+      if (!organization.domainAllowed) return 'not_allowed';
+      if ([...host.organizations.values()].some((other) => other.id !== organization.id && other.domain?.hostname === hostname)) return 'taken';
+      if (organization.domain?.hostname !== hostname) organization.domain = { hostname, status: 'pending', requestedAt: host.now(), activatedAt: null };
+      return domainOf(organization);
     },
   };
 }

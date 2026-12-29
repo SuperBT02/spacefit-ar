@@ -30,6 +30,8 @@ export const API_ERROR_CODES = [
   'reason_required',
   'too_many_requests',
   'unsupported_image',
+  'domain_not_allowed',
+  'domain_taken',
   'internal',
 ] as const;
 
