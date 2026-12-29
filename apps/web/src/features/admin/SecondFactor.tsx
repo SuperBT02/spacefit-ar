@@ -18,6 +18,34 @@ function mask(email: string | null): string {
   return `${name.slice(0, 1)}${'•'.repeat(Math.max(1, Math.min(5, name.length - 1)))}@${domain}`;
 }
 
+let preparing: Promise<Factor> | null = null;
+
+/**
+ * Retrouve l'application déjà associée, ou en associe une. Une seule préparation à la fois :
+ * deux associations lancées ensemble (double montage en développement) se gêneraient.
+ */
+function prepareFactor(): Promise<Factor> {
+  preparing ??= (async (): Promise<Factor> => {
+    const supabase = getSupabase();
+    if (!supabase) throw new Error('not configured');
+    const listed = await supabase.auth.mfa.listFactors();
+    if (listed.error) throw listed.error;
+    const verified = listed.data.totp.find((entry) => entry.status === 'verified');
+    if (verified) return { id: verified.id, enroll: null };
+    // Une association commencée puis abandonnée bloquerait la suivante : on la retire.
+    for (const stale of listed.data.all.filter((entry) => entry.factor_type === 'totp' && entry.status !== 'verified')) {
+      await supabase.auth.mfa.unenroll({ factorId: stale.id });
+    }
+    const enrolled = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'SpaceFit admin' });
+    if (enrolled.error) throw enrolled.error;
+    return { id: enrolled.data.id, enroll: { uri: enrolled.data.totp.uri, secret: enrolled.data.totp.secret } };
+  })().finally(() => {
+    // Un échec ou un départ de l'écran : la prochaine visite repart d'une préparation neuve.
+    setTimeout(() => (preparing = null), 0);
+  });
+  return preparing;
+}
+
 /**
  * Deuxième preuve de l'administrateur : le code d'une application d'authentification (TOTP).
  * À la première connexion, l'application est associée par un QR code ; ensuite, seul le code
@@ -32,22 +60,11 @@ export function SecondFactor() {
   const [error, setError] = useState<'invalid' | 'unavailable' | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
     let cancelled = false;
-    void (async () => {
-      const listed = await supabase.auth.mfa.listFactors();
-      if (listed.error) return !cancelled && setError('unavailable');
-      const verified = listed.data.totp.find((entry) => entry.status === 'verified');
-      if (verified) return !cancelled && setFactor({ id: verified.id, enroll: null });
-      // Une association commencée puis abandonnée bloquerait la suivante : on la retire.
-      for (const stale of listed.data.all.filter((entry) => entry.factor_type === 'totp' && entry.status !== 'verified')) {
-        await supabase.auth.mfa.unenroll({ factorId: stale.id });
-      }
-      const enrolled = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'SpaceFit admin' });
-      if (enrolled.error) return !cancelled && setError('unavailable');
-      if (!cancelled) setFactor({ id: enrolled.data.id, enroll: { uri: enrolled.data.totp.uri, secret: enrolled.data.totp.secret } });
-    })();
+    prepareFactor().then(
+      (prepared) => !cancelled && setFactor(prepared),
+      () => !cancelled && setError('unavailable'),
+    );
     return () => {
       cancelled = true;
     };
