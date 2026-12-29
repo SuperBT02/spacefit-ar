@@ -1,5 +1,7 @@
 # Vérifications à chaque push hors `prod` et à chaque pull request.
 # La mise en ligne de la démo reste dans deploy.yml (push sur `prod` uniquement).
+# La version de TEST en ligne se publie ici, après un push sur `dev`, seulement si tout est vert
+# et si la variable de dépôt DEPLOY_TEST vaut `true` (voir le job `deploy-test`).
 name: Vérifications
 
 on:
@@ -10,14 +12,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   code:
     name: Lint, types, tests, builds
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-code-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,10 +39,18 @@ jobs:
           fi
       - name: Build de la cible saas
         run: npm run build:saas -w @spacefit/web
+      - name: L'API s'assemble pour Cloudflare Workers (sans rien publier)
+        working-directory: apps/api
+        run: npx wrangler deploy --dry-run --outdir .wrangler/dry-run
+        env:
+          WRANGLER_SEND_METRICS: 'false'
 
   isolation:
     name: Isolation entre ateliers et parcours
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-isolation-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,7 +59,15 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Supabase local
-        run: npm run db:start:full
+        # Le registre d'images refuse parfois un téléchargement (« Data limit exceeded ») : on réessaie.
+        run: |
+          for attempt in 1 2 3; do
+            if npm run db:start:full; then exit 0; fi
+            echo "Démarrage de Supabase en échec (essai $attempt sur 3)." >&2
+            npm run db:stop || true
+            sleep 30
+          done
+          exit 1
       - name: Tests d'isolation de la base (pgTAP)
         run: npm run db:test
       - name: Isolation de bout en bout par l'API
@@ -60,3 +77,60 @@ jobs:
           npx playwright install --with-deps chromium
           npm run env:local
           npm run test:e2e
+      - name: Garder les traces des parcours en échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parcours-en-echec
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  cad:
+    name: Convertisseur CAO (Python)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-cad-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: workers/cad/requirements.txt
+      - name: Bibliothèques système d'OpenCASCADE
+        # Les mêmes que l'image Modal (workers/cad/modal_app.py).
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglu1-mesa libxrender1 libxext6
+      - name: Versions figées du convertisseur
+        run: pip install --quiet -r workers/cad/requirements.txt
+      - name: Tests du convertisseur (pytest)
+        working-directory: workers/cad
+        run: python -m pytest -q tests
+
+  # Publie la version de TEST en ligne (Workers spacefit-api-test et spacefit-test), jamais la démo
+  # ni `prod`. Inactif tant que Rayen n'a pas posé, dans Settings › Secrets and variables › Actions :
+  #   variable DEPLOY_TEST = true
+  #   secrets  CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID
+  # Les migrations de la base de test ne sont PAS appliquées ici : elles restent une étape manuelle.
+  deploy-test:
+    name: Mise en ligne de la version de test
+    needs: [code, isolation, cad]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.DEPLOY_TEST == 'true'
+    runs-on: ubuntu-latest
+    # Un seul déploiement à la fois ; on laisse finir celui en cours.
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy:test
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
