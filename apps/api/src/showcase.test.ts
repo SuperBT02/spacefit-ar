@@ -7,6 +7,7 @@ import {
   replyQuoteResponseSchema,
   showcaseItemSchema,
   showcaseListResponseSchema,
+  workshopMaterialsSchema,
 } from '@spacefit/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
@@ -197,5 +198,35 @@ describe('quote requests', () => {
   it('does not accept requests on an item that turned them off', async () => {
     const itemId = await publish({ acceptQuotes: false });
     expect((await call('POST', `/public/showcases/atelier-a/items/${itemId}/quotes`, undefined, REQUEST)).status).toBe(404);
+  });
+
+  describe('workshop materials', () => {
+    const palette = { materials: [{ material: 'noyer', label: 'Noyer d’Amérique' }, { material: 'hetre', label: null }] };
+
+    it('keeps one palette per workshop, readable and writable by its members only', async () => {
+      expect(workshopMaterialsSchema.parse(await (await call('GET', '/v1/workshop/materials', 'alice')).json()).materials).toEqual([]);
+      const saved = await call('PUT', '/v1/workshop/materials', 'alice', palette);
+      expect(saved.status).toBe(200);
+      expect(workshopMaterialsSchema.parse(await saved.json())).toEqual(palette);
+      expect(workshopMaterialsSchema.parse(await (await call('GET', '/v1/workshop/materials', 'bob')).json()).materials).toEqual([]);
+      expect((await call('GET', '/v1/workshop/materials')).status).toBe(401);
+    });
+
+    it('refuses a material the engine does not know, a duplicate and a long list', async () => {
+      expect((await call('PUT', '/v1/workshop/materials', 'alice', { materials: [{ material: 'bois-de-lune', label: null }] })).status).toBe(400);
+      expect((await call('PUT', '/v1/workshop/materials', 'alice', { materials: [palette.materials[1], palette.materials[1]] })).status).toBe(400);
+      expect((await call('PUT', '/v1/workshop/materials', 'alice', { materials: Array.from({ length: 81 }, () => ({ material: 'hetre', label: null })) })).status).toBe(400);
+      expect((await call('PUT', '/v1/workshop/materials', 'alice', { materials: [{ material: 'toString', label: null }] })).status).toBe(400);
+    });
+
+    it('only lets a published piece offer materials from the palette, besides its own', async () => {
+      await call('PUT', '/v1/workshop/materials', 'alice', palette);
+      expect((await call('PUT', '/v1/creations/c_biblio', 'alice', { baseRevision: 0, document: bookcase('c_biblio') })).status).toBe(201);
+      const offer = (options: { material: string }[]) => call('POST', '/v1/showcase/items', 'alice', { creationId: 'c_biblio', name: 'Bibliothèque', description: '', materialOptions: { bois: { label: 'Bois', options } } });
+      const refused = await offer([{ material: 'oak' }, { material: 'wenge' }]);
+      expect(refused.status).toBe(409);
+      expect(((await refused.json()) as { error: { code: string } }).error.code).toBe('material_not_in_palette');
+      expect((await offer([{ material: 'oak' }, { material: 'noyer' }, { material: 'hetre' }])).status).toBe(201);
+    });
   });
 });

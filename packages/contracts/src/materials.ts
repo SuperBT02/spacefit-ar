@@ -33,3 +33,21 @@ export type MaterialSelection = z.infer<typeof materialSelectionSchema>;
 /** Matière résolue par partie, enregistrée avec la demande : la liste peut changer ensuite. */
 export const resolvedMaterialsSchema = z.record(materialPartSchema, materialRefSchema);
 export type ResolvedMaterials = z.infer<typeof resolvedMaterialsSchema>;
+
+/* ── Palette de l'atelier ─────────────────────────────────────────────────────────────── */
+
+export const MAX_WORKSHOP_MATERIALS = 80;
+
+/** Une matière que l'atelier travaille, avec le nom qu'il lui donne (`null` : celui de la bibliothèque). */
+export const workshopMaterialSchema = z.object({
+  material: materialRefSchema.shape.material,
+  label: z.string().trim().min(1).max(40).nullable(),
+});
+export type WorkshopMaterial = z.infer<typeof workshopMaterialSchema>;
+
+/**
+ * Palette de l'atelier, dans l'ordre choisi. Vide : l'atelier n'a pas encore fait son choix,
+ * et toute la bibliothèque reste proposable.
+ */
+export const workshopMaterialsSchema = z.object({ materials: z.array(workshopMaterialSchema).max(MAX_WORKSHOP_MATERIALS) });
+export type WorkshopMaterials = z.infer<typeof workshopMaterialsSchema>;

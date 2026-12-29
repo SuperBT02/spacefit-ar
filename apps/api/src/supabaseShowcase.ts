@@ -9,6 +9,7 @@ import {
   quoteSchema,
   showcaseItemSchema,
   showcaseListResponseSchema,
+  workshopMaterialSchema,
 } from '@spacefit/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ const FAILURES: Record<string, ShowcaseFailure> = {
   SF005: 'stale',
   SF010: 'limit_reached',
   SF012: 'too_many',
+  SF014: 'outside_palette',
   SF400: 'invalid',
   '23514': 'invalid',
   '23503': 'invalid',
@@ -90,6 +92,9 @@ export function supabaseShowcase(client: SupabaseClient): ShowcaseData {
       ),
     updateQuote: (quoteId, change) =>
       call('updateQuote', client.rpc('update_quote', { target_quote: quoteId, archive: change.archive, linked_project: change.projectId }), quoteSchema),
+    materials: (orgId) => read('workshopMaterials', client.rpc('workshop_materials', { target_org: orgId }), z.array(workshopMaterialSchema)),
+    setMaterials: (orgId, materials) =>
+      call('setWorkshopMaterials', client.rpc('set_workshop_materials', { target_org: orgId, items: materials }), z.array(workshopMaterialSchema)),
   };
 }
 

@@ -14,6 +14,7 @@ import type {
   LogoFormat,
   MaterialOptions,
   WorkshopBranding,
+  WorkshopMaterial,
   MaterialSelection,
   PublicQuote,
   PublicShowcase,
@@ -207,6 +208,8 @@ export type ShowcaseFailure =
   | 'limit_reached'
   /** Trop de demandes de devis depuis cette adresse ou vers cet atelier. */
   | 'too_many'
+  /** Une matière proposée au client ne vient pas de la palette de l'atelier. */
+  | 'outside_palette'
   | 'invalid';
 
 export type ShowcaseResult<T> = { ok: true; value: T } | { ok: false; reason: ShowcaseFailure };
@@ -252,6 +255,10 @@ export interface ShowcaseData {
   reply(quoteId: string, reply: { message: string; amount: string; leadTime: string; validUntil: string | null }): Promise<ShowcaseResult<QuoteReplyResult>>;
   /** Classe la demande, ou la rattache au projet ouvert pour ce client. */
   updateQuote(quoteId: string, change: { archive: boolean; projectId: string | null }): Promise<ShowcaseResult<Quote>>;
+  /** Palette de l'atelier, dans l'ordre choisi. `null` : pas membre. */
+  materials(orgId: string): Promise<WorkshopMaterial[] | null>;
+  /** Remplace la palette. */
+  setMaterials(orgId: string, materials: WorkshopMaterial[]): Promise<ShowcaseResult<WorkshopMaterial[]>>;
 }
 
 export interface QuoteRequestInput {

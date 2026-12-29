@@ -32,6 +32,8 @@ export const API_ERROR_CODES = [
   'unsupported_image',
   'domain_not_allowed',
   'domain_taken',
+  // Matières de l'atelier
+  'material_not_in_palette',
   'internal',
 ] as const;
 

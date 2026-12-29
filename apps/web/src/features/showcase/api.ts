@@ -16,6 +16,7 @@ import {
   requestQuoteResponseSchema,
   showcaseItemSchema,
   showcaseListResponseSchema,
+  workshopMaterialsSchema,
   type AssetFileResponse,
   type Brand,
   type DomainCheck,
@@ -32,6 +33,7 @@ import {
   type RequestQuoteRequest,
   type ShowcaseItem,
   type ShowcaseListResponse,
+  type WorkshopMaterial,
 } from '@spacefit/contracts';
 import type { z } from 'zod';
 import { ApiRequestError, parse, request } from '@/features/account/api';
@@ -56,6 +58,16 @@ export const replyToQuote = (orgId: string, quoteId: string, body: ReplyQuoteReq
   request(replyQuoteResponseSchema, `/v1/quotes/${quoteId}/reply`, { method: 'POST', orgId, body });
 
 export const archiveQuote = (orgId: string, quoteId: string): Promise<Quote> => request(quoteSchema, `/v1/quotes/${quoteId}/archive`, { method: 'POST', orgId });
+
+/* ── Matières de l'atelier ───────────────────────────────────────────────────────────── */
+
+export async function fetchWorkshopMaterials(orgId: string): Promise<WorkshopMaterial[]> {
+  return (await request(workshopMaterialsSchema, '/v1/workshop/materials', { method: 'GET', orgId })).materials;
+}
+
+export async function saveWorkshopMaterials(orgId: string, materials: WorkshopMaterial[]): Promise<WorkshopMaterial[]> {
+  return (await request(workshopMaterialsSchema, '/v1/workshop/materials', { method: 'PUT', orgId, body: { materials } })).materials;
+}
 
 /* ── Marque de l'atelier ─────────────────────────────────────────────────────────────── */
 

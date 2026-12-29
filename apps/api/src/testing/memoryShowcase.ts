@@ -1,4 +1,4 @@
-import type { Brand, WorkshopDomain, Creation, LogoFormat, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
+import type { Brand, WorkshopDomain, WorkshopMaterial, Creation, LogoFormat, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
 import type { AuthUser, BrandingData, PublicData, ShowcaseData, ShowcaseResult, StoredAsset } from '../ports';
 
 export interface MemoryShowcaseItem {
@@ -24,6 +24,7 @@ interface Org {
   members: Map<string, string>;
   brand?: { primary: string | null; accent: string | null; logo: { format: LogoFormat; version: number } | null };
   domainAllowed?: boolean;
+  palette?: WorkshopMaterial[];
   domain?: { hostname: string; status: 'pending' | 'active'; requestedAt: string; activatedAt: string | null } | null;
 }
 
@@ -107,6 +108,10 @@ export function memoryShowcase(host: ShowcaseHost): ShowcaseData {
       const existing = [...host.items.values()].find((stored) => stored.orgId === orgId && stored.item.creationId === publication.creationId);
       const published = [...host.items.values()].filter((stored) => stored.orgId === orgId && stored.item.publishedAt !== null).length;
       if ((!existing || existing.item.publishedAt === null) && published >= organization.limits.showcase) return { ok: false, reason: 'limit_reached' };
+      // Comme la base : la première option est la matière du meuble, les autres viennent de la palette.
+      const palette = organization.palette ?? [];
+      const outside = Object.values(publication.materialOptions).some((part) => part.options.slice(1).some((ref) => !palette.some((entry) => entry.material === ref.material)));
+      if (palette.length > 0 && outside) return { ok: false, reason: 'outside_palette' };
       const stamp = host.now();
       const stored: MemoryShowcaseItem = {
         orgId,
@@ -129,6 +134,14 @@ export function memoryShowcase(host: ShowcaseHost): ShowcaseData {
       };
       host.items.set(stored.item.id, stored);
       return ok(withCount(stored));
+    },
+    materials: async (orgId) => host.memberOrg(orgId)?.palette ?? (host.memberOrg(orgId) ? [] : null),
+    setMaterials: async (orgId, materials) => {
+      const organization = host.memberOrg(orgId);
+      if (!organization) return notFound;
+      if (new Set(materials.map((entry) => entry.material)).size !== materials.length) return { ok: false, reason: 'invalid' };
+      organization.palette = materials.map((entry) => ({ ...entry }));
+      return ok(organization.palette);
     },
     unpublish: async (itemId) => {
       const stored = memberItem(itemId);

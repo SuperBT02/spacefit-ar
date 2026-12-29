@@ -2,6 +2,7 @@ import {
   MAX_GUESTS_PER_PROJECT,
   orgSlugSchema,
   publishShowcaseItemRequestSchema,
+  workshopMaterialsSchema,
   replyQuoteRequestSchema,
   requestQuoteRequestSchema,
   type ApiErrorCode,
@@ -9,6 +10,7 @@ import {
   type ReplyQuoteResponse,
 } from '@spacefit/contracts';
 import type { Context, Hono } from 'hono';
+import { isMaterialPresetId } from '@spacefit/core/scene/materials';
 import { z } from 'zod';
 import { fail, readJson, type Env } from './http';
 import type { Mailer, MailOutcome } from './mailer';
@@ -22,6 +24,7 @@ const FAILURE_RESPONSES: Record<ShowcaseFailure, [404 | 409 | 403 | 400 | 429, A
   creation_missing: [409, 'creation_missing', 'La création est introuvable dans l’atelier.'],
   stale: [409, 'conflict', 'La création a changé pendant la publication. Réessayez.'],
   limit_reached: [403, 'limit_reached', 'Nombre maximal de meubles publiés atteint pour cet atelier.'],
+  outside_palette: [409, 'material_not_in_palette', 'Une matière proposée ne fait pas partie des matières de l’atelier.'],
   too_many: [429, 'too_many_requests', 'Trop de demandes pour aujourd’hui. Réessayez demain, ou écrivez directement à l’atelier.'],
   invalid: [400, 'invalid_request', 'Requête invalide.'],
 };
@@ -93,6 +96,22 @@ export function registerShowcaseRoutes(app: Hono<Env>, backend: Backend, options
       if (result.reason !== 'stale') return refuse(c, result.reason);
     }
     return refuse(c, 'stale');
+  });
+
+  /** Palette de l'atelier : les matières qu'il travaille, parmi celles de la bibliothèque. */
+  app.get('/v1/workshop/materials', async (c) => {
+    const materials = await c.get('data').showcase.materials(c.get('org').id);
+    return materials ? c.json({ materials }) : missing(c);
+  });
+
+  app.put('/v1/workshop/materials', async (c) => {
+    const body = workshopMaterialsSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Liste de matières invalide.');
+    // Seules les matières que le moteur sait rendre entrent dans une palette.
+    const keys = body.data.materials.map((entry) => entry.material);
+    if (!keys.every(isMaterialPresetId) || new Set(keys).size !== keys.length) return fail(c, 400, 'invalid_request', 'Matière inconnue, ou citée deux fois.');
+    const result = await c.get('data').showcase.setMaterials(c.get('org').id, body.data.materials);
+    return result.ok ? c.json({ materials: result.value }) : refuse(c, result.reason);
   });
 
   app.delete('/v1/showcase/items/:itemId', async (c) => {

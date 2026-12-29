@@ -1,5 +1,4 @@
-import type { MaterialOptions, MaterialRef, ShowcaseItem, ShowcaseListResponse } from '@spacefit/contracts';
-import { MATERIAL_PRESETS } from '@spacefit/core/scene/materials';
+import type { MaterialOptions, MaterialRef, ShowcaseItem, ShowcaseListResponse, WorkshopMaterial } from '@spacefit/contracts';
 import { formatDimensions } from '@spacefit/core/units';
 import { ArrowUpRight, Eye } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -13,24 +12,27 @@ import { useSyncStore } from '@/features/account/syncStore';
 import { cn } from '@/lib/cn';
 import { listCreations, type StoredCreation } from '@/lib/persistence/creations';
 import { usePrefsStore } from '@/stores/prefsStore';
-import { fetchShowcase, publishItem, unpublishItem } from './api';
+import { fetchShowcase, fetchWorkshopMaterials, publishItem, unpublishItem } from './api';
 import { documentParts, refLabel, refSwatch, sameRef } from './materials';
 import { SHOWCASE_TEXT as T, showcaseError } from './messages';
 
 const FIELD = 'h-12.5 w-full min-w-0 rounded-2xl border border-white/90 bg-white/70 px-3.5 text-[0.9375rem]';
 const LABEL = 'text-xs font-medium text-[var(--sf-soft)]';
 
-/** Matières de la bibliothèque du moteur, proposables au client. La palette de l'atelier les remplacera. */
-const LIBRARY: MaterialRef[] = Object.values(MATERIAL_PRESETS).map((preset) => ({ material: preset.id }));
 
 interface PublishPanelProps {
   orgId: string;
   creation: StoredCreation;
   item: ShowcaseItem | undefined;
+  /** Matières de l'atelier : les seules proposables au client, en plus de celle du meuble. */
+  palette: WorkshopMaterial[];
   onSaved: (message: string) => void;
 }
 
-function PublishPanel({ orgId, creation, item, onSaved }: PublishPanelProps) {
+function PublishPanel({ orgId, creation, item, palette, onSaved }: PublishPanelProps) {
+  const library = useMemo<MaterialRef[]>(() => palette.map((entry) => ({ material: entry.material })), [palette]);
+  // Le nom donné par l'atelier prime sur celui de la bibliothèque.
+  const nameOf = (ref: MaterialRef): string => palette.find((entry) => entry.material === ref.material && !ref.finish && !ref.tint)?.label ?? refLabel(ref);
   const unit = usePrefsStore((state) => state.unit);
   const parts = useMemo(() => documentParts(creation.doc), [creation.doc]);
   const [name, setName] = useState(item?.name ?? creation.doc.name);
@@ -98,7 +100,7 @@ function PublishPanel({ orgId, creation, item, onSaved }: PublishPanelProps) {
             <div key={part} role="group" aria-label={T.partLabel(part)} className="flex flex-col gap-1.5">
               <span className="text-xs text-[var(--sf-muted)]">{T.partLabel(part)}</span>
               <div className="flex flex-wrap gap-1.5">
-                {[current, ...LIBRARY.filter((ref) => !sameRef(ref, current))].map((ref) => {
+                {[current, ...library.filter((ref) => !sameRef(ref, current)), ...(offered[part] ?? []).filter((ref) => !sameRef(ref, current) && !library.some((entry) => sameRef(entry, ref)))].map((ref) => {
                   const on = (offered[part] ?? [current]).some((entry) => sameRef(entry, ref));
                   return (
                     <button
@@ -110,14 +112,17 @@ function PublishPanel({ orgId, creation, item, onSaved }: PublishPanelProps) {
                       className={cn('inline-flex min-h-11 items-center gap-2 rounded-full pr-3.5 pl-2 text-[0.8125rem] font-medium', on ? 'bg-white/85 outline-2 -outline-offset-2 outline-[var(--sf-ink)]' : 'bg-white/45')}
                     >
                       <span aria-hidden className="size-6 rounded-full border border-black/20" style={{ background: refSwatch(ref) }} />
-                      {refLabel(ref)}
+                      {nameOf(ref)}
                     </button>
                   );
                 })}
               </div>
             </div>
           ))}
-          <span className="text-xs leading-snug text-[var(--sf-soft)]">{T.offeredHint}</span>
+          <span className="text-xs leading-snug text-[var(--sf-soft)]">{palette.length === 0 ? T.paletteEmpty : T.offeredHint}</span>
+          <Link to="/atelier/matieres" className="inline-flex min-h-11 items-center self-start text-sm font-medium underline underline-offset-4">
+            {T.paletteLink}
+          </Link>
         </fieldset>
       ) : null}
 
@@ -166,6 +171,7 @@ export function ShowcaseManagePage() {
   const runSync = useSyncStore((state) => state.run);
   const [creations, setCreations] = useState<StoredCreation[] | null>(null);
   const [showcase, setShowcase] = useState<ShowcaseListResponse | null>(null);
+  const [palette, setPalette] = useState<WorkshopMaterial[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -173,7 +179,9 @@ export function ShowcaseManagePage() {
   const reload = useCallback(async () => {
     if (!orgId) return;
     try {
-      setShowcase(await fetchShowcase(orgId));
+      const [list, materials] = await Promise.all([fetchShowcase(orgId), fetchWorkshopMaterials(orgId)]);
+      setShowcase(list);
+      setPalette(materials);
     } catch (cause) {
       setError(showcaseError(cause instanceof ApiRequestError ? cause.code : 'internal'));
     }
@@ -217,6 +225,9 @@ export function ShowcaseManagePage() {
               <Eye size={14} aria-hidden />
               {T.publishedOf(publishedCount, showcase.limit)}
             </span>
+            <Link to="/atelier/matieres" className="sf-glass inline-flex min-h-12 items-center rounded-full px-5 text-[0.9375rem] font-medium">
+              {T.paletteLink}
+            </Link>
             <Link to="/atelier/marque" className="sf-glass inline-flex min-h-12 items-center rounded-full px-5 text-[0.9375rem] font-medium">
               {T.brandLink}
             </Link>
@@ -274,6 +285,7 @@ export function ShowcaseManagePage() {
             orgId={orgId}
             creation={selected}
             item={items.get(selected.doc.id)}
+            palette={palette}
             onSaved={(text) => {
               setMessage(text);
               void reload();

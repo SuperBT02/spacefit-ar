@@ -54,6 +54,7 @@ function accountRoutes(): ReactElement {
   // Vitrine publique et demandes de devis (phase 4) : côté atelier, puis pages ouvertes à tous.
   const ShowcaseManagePage = lazy(() => import('@/features/showcase/ShowcaseManagePage').then((module) => ({ default: module.ShowcaseManagePage })));
   const QuotesPage = lazy(() => import('@/features/showcase/QuotesPage').then((module) => ({ default: module.QuotesPage })));
+  const MaterialsPage = lazy(() => import('@/features/showcase/MaterialsPage').then((module) => ({ default: module.MaterialsPage })));
   const BrandingPage = lazy(() => import('@/features/showcase/BrandingPage').then((module) => ({ default: module.BrandingPage })));
   const PublicShowcasePage = lazy(() => import('@/features/showcase/PublicShowcasePage').then((module) => ({ default: module.PublicShowcasePage })));
   const PublicItemPage = lazy(() => import('@/features/showcase/PublicItemPage').then((module) => ({ default: module.PublicItemPage })));
@@ -87,6 +88,7 @@ function accountRoutes(): ReactElement {
       <Route path="vitrine" element={<ShowcaseManagePage />} />
       <Route path="demandes" element={<QuotesPage />} />
       <Route path="atelier/marque" element={<BrandingPage />} />
+      <Route path="atelier/matieres" element={<MaterialsPage />} />
       <Route path="v/:slug" element={<PublicShowcasePage />} />
       <Route path="v/:slug/:itemId" element={<PublicItemPage />} />
       <Route path="devis/:token" element={<PublicQuotePage />} />
