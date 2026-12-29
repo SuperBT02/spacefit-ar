@@ -1230,14 +1230,16 @@ portent la répartition des accès ; ils ne protègent aucune donnée, la base e
 | API avec base simulée | Vitest : `admin`, `showcase`, `brand`, `domains` | `npm run test` |
 | API sur Supabase local, avec un vrai code TOTP | Vitest | `npm run test:integration` |
 | Cœur : contraste | Vitest | `npm run test` |
+| Navigateur : comptes sur invitation, projets, import | Playwright, 7 parcours, en CI | `npm run test:e2e` |
 
 Essayé dans un vrai navigateur sur la pile locale, par un script hors dépôt : l'espace admin, puis le
 parcours complet vitrine, demande de devis, réponse avec invitation, lecture du devis, marque et logo.
 
 **Écarts et restes.**
 
-- **Parcours Playwright** (`e2e/`) : adaptés à l'inscription sur invitation, **non relancés**. La boîte
-  d'e-mails locale n'a pas pu démarrer sur le poste de développement (port 54324 refusé par Windows).
+- **Parcours Playwright** (`e2e/`) : adaptés à l'inscription sur invitation ; les 7 passent en CI. Ils
+  n'ont pas pu tourner sur le poste de développement, où la boîte d'e-mails locale ne démarrait pas (port
+  54324 refusé par Windows). Aucun parcours Playwright ne couvre encore l'espace admin ni la vitrine.
 - **Sous-domaines et domaines propres** : la résolution par nom d'hôte, la demande, la lecture du DNS et
   la mise en service sont codées et testées, mais rien n'est servi sous un vrai nom tant que la plateforme
   n'a pas de nom de domaine (`VITE_BASE_DOMAIN`, `BASE_DOMAIN`, `DOMAIN_CNAME_TARGET`) ni Cloudflare for SaaS.
