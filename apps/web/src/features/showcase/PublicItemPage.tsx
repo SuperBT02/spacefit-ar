@@ -1,4 +1,6 @@
 import type { MaterialSelection, PublicShowcaseItemResponse } from '@spacefit/contracts';
+import { closeUpFrame } from '@spacefit/core/geometry';
+import type { MaterialId } from '@spacefit/core/scene';
 import { isSceneDocument } from '@spacefit/core/scene/validate';
 import { formatDimensions } from '@spacefit/core/units';
 import { Box, Check, Lock, Mail, Ruler } from 'lucide-react';
@@ -36,6 +38,7 @@ export function PublicItemPage() {
   const unit = usePrefsStore((state) => state.unit);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [selection, setSelection] = useState<MaterialSelection>({});
+  const [zoom, setZoom] = useState<{ part: string; key: number } | null>(null);
   const [space, setSpace] = useState({ width: '', depth: '', height: '' });
   const [step, setStep] = useState<Step>('view');
   const [form, setForm] = useState({ name: '', email: '', message: '', website: '', joinSpace: true });
@@ -69,6 +72,11 @@ export function PublicItemPage() {
     if (!item || !isSceneDocument(item.document)) return null;
     return withSelection(item.document, item.materialOptions, selection);
   }, [item, selection]);
+  const closeUp = useMemo(() => {
+    if (!doc || !zoom) return null;
+    const frame = closeUpFrame(doc, zoom.part as MaterialId);
+    return frame ? { ...frame, key: zoom.key } : null;
+  }, [doc, zoom]);
 
   if (load.state !== 'ready' || !item || !doc) {
     return (
@@ -133,7 +141,12 @@ export function PublicItemPage() {
     <PublicFrame workshop={load.data.workshop} slug={load.data.slug} brand={load.data.brand} back={{ to: `/v/${slug}`, label: T.allFurniture }}>
       <div className="flex flex-1 flex-col gap-4 lg:flex-row lg:items-stretch lg:gap-6">
         <div className="sf-card sf-rise relative h-[40dvh] min-h-64 overflow-hidden rounded-[2rem] lg:h-auto lg:min-h-140 lg:flex-[999_1_35rem] lg:rounded-[2.5rem]">
-          <ProductViewer doc={doc} showDimensions={item.dimensions !== null} autoRotate={false} unit={unit} resetSignal={0} />
+          <ProductViewer doc={doc} showDimensions={item.dimensions !== null} autoRotate={false} unit={unit} resetSignal={0} closeUp={closeUp} />
+          {closeUp ? (
+            <button type="button" onClick={() => setZoom(null)} className="sf-glass absolute right-3.5 bottom-3.5 inline-flex min-h-11 items-center rounded-full px-4 text-[0.8125rem] font-medium">
+              {T.wholeView}
+            </button>
+          ) : null}
           <span className="pointer-events-none absolute top-3.5 left-3.5 inline-flex h-7.5 items-center gap-1.5 rounded-full bg-white/90 px-3 text-xs font-semibold">
             <Box size={13} strokeWidth={2.2} aria-hidden />
             {T.view3d}
@@ -230,7 +243,15 @@ export function PublicItemPage() {
                 </span>
               </h1>
               {item.description ? <p className="text-[0.9375rem] leading-normal text-[var(--sf-soft)]">{item.description}</p> : null}
-              <MaterialPicker options={item.materialOptions} selection={selection} onChange={setSelection} />
+              <MaterialPicker
+                options={item.materialOptions}
+                selection={selection}
+                onChange={(next, part) => {
+                  setSelection(next);
+                  // Zoom automatique vers la partie dont la matière vient de changer.
+                  setZoom({ part, key: Date.now() });
+                }}
+              />
 
               {item.dimensions ? (
                 <div className="sf-card flex flex-col gap-2.5 rounded-[1.25rem] px-3.5 py-3">

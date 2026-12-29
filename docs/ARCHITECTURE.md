@@ -1254,3 +1254,49 @@ parcours complet vitrine, demande de devis, réponse avec invitation, lecture du
 - Vignettes de la vitrine : un meuble fait d'un fichier importé y apparaît par sa boîte ; sa fiche, elle, charge le modèle.
 - Version de test en ligne : ni les migrations, ni le crochet d'inscription, ni le TOTP n'y sont posés.
 
+### 10.13 Bibliothèque de matières : ce qui est en place
+
+Ajoutée le 29 décembre 2026, sur la branche de la phase 4.
+
+**Cœur** (`packages/core/src/scene`). `MaterialPresetId` réunit les dix matières d'origine et 55
+matières de bibliothèque en six familles (bois, laques et panneaux, pierres, métaux, tissus et cuirs,
+verres). `MaterialSpec` gagne un champ optionnel `finish` (bois : brut, huilé, verni satiné, verni
+brillant). Le document ne change pas de version : un document sans matière de bibliothèque reste
+lisible par une application plus ancienne ; un document qui en contient une y est refusé par
+`isSceneDocument`, comme tout document inconnu.
+
+**Rendu** (`apps/web/src/three/materials`).
+
+| Fichier | Rôle |
+| --- | --- |
+| `proceduralTextures.ts`, première moitié de `createMaterial.ts` | Les dix matières d'origine, inchangées |
+| `patternNoise.ts` | Bruits périodiques (valeur, fractal, cellules de Worley) |
+| `libraryPatterns.ts` | Un générateur par matière générée : couleur, hauteur, rugosité par texel |
+| `libraryTextures.ts` | Cuisson en trois cartes à la taille du profil de qualité, chargement des scans, cache |
+| `scans/` | Cinq marbres et un placage, CC0, en 512 et 1024 px (1,9 Mo), avec `LICENCES.md` |
+
+Mesures sur un poste à carte graphique intégrée : cuisson de 0,2 à 0,5 s par matière en 512 px, de
+1,2 à 2,5 s en 1024 px, sur le fil principal. Mémoire graphique : environ 4 Mo par matière en 512 px,
+16 Mo en 1024 px.
+
+**Exports AR.** `USDZExporter` (three 0.187) écrit la carte de normales et le vernis, pas le velouté
+des tissus. `GLTFExporter` écrit tout. L'affichage réel dans Scene Viewer (Android) et Quick Look
+(iPhone) n'a pas été vérifié sur appareil.
+
+**Palette et publication.** Migration `20261229210000_materials.sql`, test `materials.test.sql`
+(17 assertions entre deux ateliers). Routes `GET` et `PUT /v1/workshop/materials`. Écran
+`/atelier/matieres`.
+
+**Ce qui reste.**
+
+- Cuire les textures à la fabrication de l'application (fichiers WebP chargés à la demande : 62 Ko par
+  matière en moyenne en 512 px) au lieu de les calculer dans le navigateur, et passer en 1024 px pour la
+  seule partie vue en gros plan.
+- Vignettes rendues à la place des pastilles de couleur dans les sélecteurs.
+- Le nom qu'un atelier donne à une matière ne sort pas encore de son atelier : la vitrine affiche le
+  nom de la bibliothèque.
+- Olivier veiné (aucune texture libre convenable), marbre vert, cannage, jacquard à motifs.
+- Nœuds du bois ; noyer et sapelli encore trop réguliers ; écart entre finitions satinée et brillante
+  peu visible sous l'éclairage actuel.
+- Parcours Playwright de la palette et du zoom ; essai sur téléphone réel.
+- Finition et teinte par option dans l'écran de publication (le contrat les porte déjà).

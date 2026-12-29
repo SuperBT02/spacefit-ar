@@ -325,6 +325,35 @@ en déployer une autre.
 - Local : le crochet d'inscription et le TOTP sont réglés dans `infra/db/supabase/config.jsonc` ; après un
   changement, `npm run db:stop` puis `npm run db:start:full`.
 
+## Bibliothèque de matières (depuis le 29/12/2026) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.13.
+
+- **Les dix matières d'origine ne changent ni d'identifiant ni de rendu** (`oak`, `walnut`…) : des
+  créations, des liens et des versions figées les utilisent. La bibliothèque (55 matières, clés en
+  français : `hetre`, `marbre-beige-veine`…) s'étend par ajout dans `core/scene/materials.ts`. Changer le
+  rendu d'une matière existante impose d'augmenter `MATERIAL_LIBRARY_VERSION`.
+- Une matière de la bibliothèque a trois cartes à l'échelle réelle : couleur, **normales** (pas de `bump`,
+  que l'export USDZ ignore) et rugosité. Générées : `three/materials/libraryPatterns.ts`, un générateur
+  par matière, **périodique** (un test vérifie le raccord bord à bord). Scannées : `three/materials/scans`.
+- **Matière teintable** (tissus, laques, acier thermolaqué) : la texture est en nuances autour du blanc
+  et `material.color` porte la teinte. Les autres ont leur couleur dans la texture ; `color` n'y sert
+  qu'à poser une teinte sur un bois. La finition (`finish`, bois seulement) règle la brillance.
+- **Textures scannées : seule exception à « aucun asset externe »**, validée par Rayen le 29/12/2026
+  pour les marbres veinés. Licence CC0 uniquement, fichiers copiés dans le dépôt, jamais chargés depuis
+  un site tiers, source et licence consignées dans `scans/LICENCES.md`. Elles portent un nom d'aspect
+  (« Marbre beige veiné »), jamais un nom de carrière.
+- Une texture scannée arrive après le premier rendu. Tout rendu unique (vignette, export AR, capture)
+  attend `ensureMaterialTextures(doc)` ; les vues R3F se redessinent seules (`StudioStage`).
+- **Palette de l'atelier** : table `org_materials`, écrite par `set_workshop_materials` seulement. Sur un
+  meuble publié, la première option d'une partie est la matière du meuble ; les autres doivent venir de
+  la palette (`publish_showcase_item`, code `SF014`). Une palette vide ne restreint rien.
+- **Zoom automatique** : `core/geometry/closeUp.ts` choisit UNE pièce de la partie modifiée (jamais le
+  centre de quatre pieds) ; `ProductViewer` y mène la caméra. Un geste l'arrête, les animations
+  réduites le remplacent par un changement de cadrage sans mouvement.
+- L'éclairage studio éclaircit beaucoup les surfaces claires : les teintes de la bibliothèque sont
+  calées en conséquence (`albedoGamma`). Juger une couleur sur un rendu, pas sur son code.
+
 ## Version de test en ligne (depuis le 29/12/2026) — points d'attention
 
 Offres gratuites, comptes fictifs seulement, séparée de la démo publique. Non indexée, mais ouverte
@@ -393,7 +422,8 @@ Offres gratuites, comptes fictifs seulement, séparée de la démo publique. Non
 
 - **Aucun asset non maîtrisé** (modèle, HDRI, texture ou police venant d'un CDN tiers).
   Interface, catalogue et démo restent **procéduraux** (géométries et textures PBR canvas,
-  générées une fois et mises en cache). Un modèle client n'entre que par le pipeline d'import
+  générées une fois et mises en cache). Seule exception : les textures scannées CC0 de la
+  bibliothèque de matières, copiées dans le dépôt (voir « Bibliothèque de matières »). Un modèle client n'entre que par le pipeline d'import
   et n'est lu que par URL signée.
 - **Nuance en mode SaaS** : les assets externes autorisés sont ceux de l'organisation, sortis
   de notre pipeline. Ils passent par un cache borné (clé = empreinte du dérivé), et tout ce

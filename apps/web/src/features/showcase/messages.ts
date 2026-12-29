@@ -17,6 +17,7 @@ export const SHOWCASE_TEXT = {
   madeWith: 'Vitrine réalisée avec SpaceFit',
   allFurniture: 'Tous les meubles',
   view3d: '3D · tournez le meuble',
+  wholeView: 'Vue d’ensemble',
   publishedBy: 'Publié par l’atelier',
   materialOf: (part: string, name: string) => `${part} · ${name}`,
   chooseMaterial: (part: string) => `Choisir la matière : ${part}`,

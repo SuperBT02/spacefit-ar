@@ -5,7 +5,8 @@ import { SHOWCASE_TEXT as T } from '../messages';
 interface MaterialPickerProps {
   options: MaterialOptions;
   selection: MaterialSelection;
-  onChange: (selection: MaterialSelection) => void;
+  /** `part` : la partie dont la matière vient de changer. */
+  onChange: (selection: MaterialSelection, part: string) => void;
 }
 
 /** Choix de la matière par partie du meuble, limité à ce que l'artisan propose. */
@@ -27,7 +28,7 @@ export function MaterialPicker({ options, selection, onChange }: MaterialPickerP
                   aria-label={refLabel(ref)}
                   aria-pressed={index === chosen}
                   title={refLabel(ref)}
-                  onClick={() => onChange({ ...selection, [part]: index })}
+                  onClick={() => onChange({ ...selection, [part]: index }, part)}
                   className="grid size-11 place-items-center rounded-full"
                 >
                   <span
