@@ -11,6 +11,7 @@ import type { SceneDocument } from '@spacefit/core/scene';
 import type { DisplayUnit } from '@spacefit/core/units';
 import { ensureAssetModels } from './assets/useAssetModels';
 import { buildSceneObject } from './buildSceneObject';
+import { ensureMaterialTextures } from './materials/createMaterial';
 import { buildDimensionLines } from './dimensions/buildDimensionLines';
 import type { AmbianceId } from './stage/ambiances';
 import { getStudioEnvironment } from './stage/environment';
@@ -105,6 +106,7 @@ export function getThumbnail(key: string, createDocument: () => SceneDocument): 
             const doc = createDocument();
             // Un fichier importé est attendu avant le rendu ; s'il n'arrive pas, sa boîte le remplace.
             ensureAssetModels(doc)
+              .then(() => ensureMaterialTextures(doc))
               .then(() => renderDocumentImage(doc))
               .then((blob) => resolve(URL.createObjectURL(blob)), reject);
           }, 0);

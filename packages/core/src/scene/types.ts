@@ -141,7 +141,8 @@ export type NodeKind = SceneNode['kind'];
 
 /* ── Matières ────────────────────────────────────────────────────────────────────────── */
 
-export type MaterialPresetId =
+/** Les dix matières d'origine : leur identifiant et leur rendu ne changent pas. */
+export type LegacyMaterialPresetId =
   | 'oak'
   | 'walnut'
   | 'concrete'
@@ -153,13 +154,87 @@ export type MaterialPresetId =
   | 'lacquer'
   | 'linen';
 
-/** Une matière = un preset PBR procédural + des surcharges optionnelles. */
+/** Bibliothèque de matières (décembre 2026). Les clés sont stables : elles voyagent dans l'API. */
+export type LibraryMaterialPresetId =
+  // Bois
+  | 'hetre'
+  | 'chene'
+  | 'frene'
+  | 'noyer'
+  | 'sapelli'
+  | 'iroko'
+  | 'pin'
+  | 'sapin'
+  | 'teck'
+  | 'wenge'
+  | 'chene-fume'
+  | 'chene-ceruse'
+  | 'placage-olivier'
+  // Laques et panneaux
+  | 'laque-mate'
+  | 'laque-satinee'
+  | 'laque-brillante'
+  | 'melamine'
+  | 'stratifie-mat'
+  // Pierres et minéraux
+  | 'marbre-blanc-veine'
+  | 'marbre-beige-veine'
+  | 'marbre-gris'
+  | 'marbre-noir-veine'
+  | 'marbre-brun-veine'
+  | 'travertin'
+  | 'granit-noir'
+  | 'granit-gris'
+  | 'terrazzo'
+  | 'beton-cire'
+  | 'quartz-blanc'
+  // Métaux
+  | 'acier-brosse'
+  | 'inox-poli'
+  | 'laiton-brosse'
+  | 'laiton-poli'
+  | 'cuivre-brosse'
+  | 'bronze-vieilli'
+  | 'aluminium-anodise'
+  | 'acier-thermolaque'
+  | 'fer-forge'
+  | 'dore-champagne'
+  // Tissus et cuirs
+  | 'lin'
+  | 'coton-panama'
+  | 'tissu-chine'
+  | 'chevron'
+  | 'velours'
+  | 'velours-cotele'
+  | 'chenille'
+  | 'bouclette'
+  | 'suedine'
+  | 'cuir'
+  | 'simili-cuir'
+  // Verres
+  | 'verre-clair'
+  | 'verre-fume'
+  | 'verre-bronze'
+  | 'verre-depoli'
+  | 'miroir';
+
+export type MaterialPresetId = LegacyMaterialPresetId | LibraryMaterialPresetId;
+
+/** Finition d'un bois : elle change la brillance, pas le dessin du bois. */
+export type MaterialFinishId = 'brut' | 'huile' | 'verni-satine' | 'verni-brillant';
+
+/** Une matière = un preset PBR + des surcharges optionnelles. */
 export interface MaterialSpec {
   preset: MaterialPresetId;
-  /** Couleur CSS hexadécimale (`#rrggbb`) ; défaut = couleur du preset. */
+  /**
+   * Couleur CSS hexadécimale (`#rrggbb`). Matière teintable (tissu, laque) : sa teinte.
+   * Bois : une teinte posée par-dessus le veinage. Défaut = celle du preset.
+   */
   color?: string;
   roughness?: number;
   metalness?: number;
+  /** Finition (bois seulement) ; défaut = aspect naturel du preset. */
+  finish?: MaterialFinishId;
 }
 
 /* ── Document ────────────────────────────────────────────────────────────────────────── */

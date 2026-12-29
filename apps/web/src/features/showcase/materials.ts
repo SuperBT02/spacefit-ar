@@ -1,6 +1,6 @@
 import type { MaterialOptions, MaterialRef, MaterialSelection } from '@spacefit/contracts';
 import type { MaterialPresetId, MaterialSpec, SceneDocument } from '@spacefit/core/scene';
-import { MATERIAL_PRESETS } from '@spacefit/core/scene/materials';
+import { finishesFor, isMaterialFinishId, MATERIAL_FINISHES, MATERIAL_PRESETS } from '@spacefit/core/scene/materials';
 
 /**
  * Passage entre les matières du document (`MaterialSpec`) et les références qui voyagent dans
@@ -12,18 +12,22 @@ const isPreset = (key: string): key is MaterialPresetId => Object.hasOwn(MATERIA
 
 export function refToSpec(ref: MaterialRef): MaterialSpec | null {
   if (!isPreset(ref.material)) return null;
-  return { preset: ref.material, ...(ref.tint ? { color: ref.tint } : {}) };
+  // Une finition inconnue, ou posée sur une matière qui n'en a pas, est ignorée.
+  const finish = ref.finish && isMaterialFinishId(ref.finish) && finishesFor(ref.material).length > 0 ? ref.finish : undefined;
+  return { preset: ref.material, ...(ref.tint ? { color: ref.tint } : {}), ...(finish ? { finish } : {}) };
 }
 
 export function specToRef(spec: MaterialSpec): MaterialRef {
-  return { material: spec.preset, ...(spec.color ? { tint: spec.color } : {}) };
+  return { material: spec.preset, ...(spec.finish ? { finish: spec.finish } : {}), ...(spec.color ? { tint: spec.color } : {}) };
 }
 
 export const sameRef = (a: MaterialRef, b: MaterialRef): boolean => a.material === b.material && (a.finish ?? '') === (b.finish ?? '') && (a.tint ?? '').toLowerCase() === (b.tint ?? '').toLowerCase();
 
-/** Nom lisible d'une matière : celui de la bibliothèque, sinon sa clé. */
+/** Nom lisible d'une matière : celui de la bibliothèque (et sa finition), sinon sa clé. */
 export function refLabel(ref: MaterialRef): string {
-  return isPreset(ref.material) ? MATERIAL_PRESETS[ref.material].label : ref.material;
+  if (!isPreset(ref.material)) return ref.material;
+  const finish = ref.finish && isMaterialFinishId(ref.finish) ? MATERIAL_FINISHES[ref.finish].label.toLowerCase() : null;
+  return finish ? `${MATERIAL_PRESETS[ref.material].label}, ${finish}` : MATERIAL_PRESETS[ref.material].label;
 }
 
 /** Couleur de la pastille d'une matière. */

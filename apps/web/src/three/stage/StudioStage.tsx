@@ -1,6 +1,7 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { usePrefsStore } from '@/stores/prefsStore';
+import { onLibraryTextureLoaded } from '../materials/libraryTextures';
 import { getStudioEnvironment } from './environment';
 import { createStudioLighting } from './lighting';
 import { useQuality } from './useQuality';
@@ -38,6 +39,9 @@ export function StudioStage({ radius, children }: StudioStageProps) {
       scene.environment = null;
     };
   }, [gl, scene, lighting, invalidate]);
+
+  // Une texture scannée arrive après le premier rendu : la vue se redessine à ce moment-là.
+  useEffect(() => onLibraryTextureLoaded(() => invalidate()), [invalidate]);
 
   return (
     <>

@@ -3,6 +3,7 @@ import { computeExactBounds } from '@spacefit/core/csg';
 import type { SceneDocument } from '@spacefit/core/scene';
 import { ensureAssetModels } from '@/three/assets/useAssetModels';
 import { buildSceneObject } from '@/three/buildSceneObject';
+import { ensureMaterialTextures } from '@/three/materials/createMaterial';
 
 export type ModelFormat = 'usdz' | 'glb';
 
@@ -61,6 +62,8 @@ function buildExportObject(doc: SceneDocument): Group {
 export async function exportModel(doc: SceneDocument, format: ModelFormat): Promise<Blob> {
   // Un fichier importé part avec son vrai modèle et les matières choisies, pas sa boîte englobante.
   await ensureAssetModels(doc);
+  // Une texture scannée doit être arrivée avant l'export, sinon le fichier part sans elle.
+  await ensureMaterialTextures(doc);
   const object = buildExportObject(doc);
   if (format === 'usdz') {
     const { USDZExporter } = await import('three/addons/exporters/USDZExporter.js');

@@ -96,6 +96,7 @@ function linenPattern(seed: number): Pattern {
 }
 
 const PATTERNS: Partial<Record<MaterialPresetId, () => Pattern>> = {
+  // Les dix matières d'origine. Celles de la bibliothèque sont dans `libraryTextures.ts`.
   oak: () => woodPattern(11, 0.32),
   walnut: () => woodPattern(29, 0.5),
   concrete: () => concretePattern(3),
@@ -107,6 +108,8 @@ const PATTERNS: Partial<Record<MaterialPresetId, () => Pattern>> = {
 };
 
 let TEXTURE_SIZE = 512;
+
+export const getTextureSize = (): number => TEXTURE_SIZE;
 
 /** Règle la définition des textures (qualité de rendu) ; `true` si elle a changé. */
 export function setTextureSize(size: number): boolean {

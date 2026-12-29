@@ -1,7 +1,8 @@
 import type { AssetPart } from '@spacefit/contracts';
 import { Check, Palette } from 'lucide-react';
 import { useState } from 'react';
-import { getAssetNodes, MATERIAL_PRESET_LIST, resolveMaterial, type MaterialSpec, type SceneDocument } from '@spacefit/core/scene';
+import { getAssetNodes, resolveMaterial, type MaterialSpec, type SceneDocument } from '@spacefit/core/scene';
+import { MaterialLibraryGrid } from '@/features/materials/MaterialLibraryGrid';
 import { cn } from '@/lib/cn';
 import { groupParts } from '../format';
 import { ASSET_TEXT as T } from '../messages';
@@ -62,28 +63,7 @@ export function PartMaterials({ doc, parts, onChange }: PartMaterialsProps) {
             </div>
             {expanded ? (
               <div className="flex flex-col gap-2 rounded-2xl bg-white/55 p-2.5">
-                <div role="radiogroup" aria-label={T.pickFor(group.name)} className="grid grid-cols-5 gap-1.5">
-                  {MATERIAL_PRESET_LIST.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={spec?.preset === preset.id}
-                      title={preset.label}
-                      onClick={() => onChange(group.partIds, { preset: preset.id })}
-                      className="flex min-h-11 min-w-0 flex-col items-center gap-1 text-[0.625rem] leading-tight font-semibold text-[var(--sf-soft)]"
-                    >
-                      <span
-                        className={cn('size-11 rounded-xl border border-black/15', spec?.preset === preset.id && 'outline-2 outline-offset-2 outline-[var(--sf-ink)]')}
-                        style={{
-                          background: preset.metalness > 0.5 ? `linear-gradient(135deg, ${preset.color}, #ffffff 45%, ${preset.color} 70%)` : preset.color,
-                          opacity: preset.opacity < 1 ? 0.75 : 1,
-                        }}
-                      />
-                      <span className="w-full truncate text-center">{preset.label}</span>
-                    </button>
-                  ))}
-                </div>
+                <MaterialLibraryGrid label={T.pickFor(group.name)} value={spec?.preset ?? null} onPick={(preset) => onChange(group.partIds, { preset })} />
                 {resolved ? (
                   <button type="button" onClick={() => onChange(group.partIds, null)} className="min-h-11 self-start px-2 text-[0.8125rem] font-medium underline underline-offset-4">
                     {T.removeMaterial}

@@ -1,4 +1,4 @@
-import { MATERIAL_PRESETS } from './materials';
+import { MATERIAL_FINISHES, MATERIAL_PRESETS } from './materials';
 import type { NodeId, SceneDocument, SceneNode } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -61,7 +61,8 @@ export function isSceneDocument(value: unknown): value is SceneDocument {
   const nodes = value.nodes;
   const materials = value.materials;
   for (const material of Object.values(materials)) {
-    if (!isRecord(material) || typeof material.preset !== 'string' || !(material.preset in MATERIAL_PRESETS)) return false;
+    if (!isRecord(material) || typeof material.preset !== 'string' || !Object.hasOwn(MATERIAL_PRESETS, material.preset)) return false;
+    if (material.finish !== undefined && !(typeof material.finish === 'string' && Object.hasOwn(MATERIAL_FINISHES, material.finish))) return false;
   }
   for (const [id, node] of Object.entries(nodes)) {
     if (!isRecord(node) || node.id !== id || typeof node.name !== 'string') return false;
