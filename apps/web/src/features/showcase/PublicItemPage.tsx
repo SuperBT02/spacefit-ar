@@ -130,7 +130,7 @@ export function PublicItemPage() {
   );
 
   return (
-    <PublicFrame workshop={load.data.workshop} back={{ to: `/v/${slug}`, label: T.allFurniture }}>
+    <PublicFrame workshop={load.data.workshop} slug={load.data.slug} brand={load.data.brand} back={{ to: `/v/${slug}`, label: T.allFurniture }}>
       <div className="flex flex-1 flex-col gap-4 lg:flex-row lg:items-stretch lg:gap-6">
         <div className="sf-card sf-rise relative h-[40dvh] min-h-64 overflow-hidden rounded-[2rem] lg:h-auto lg:min-h-140 lg:flex-[999_1_35rem] lg:rounded-[2.5rem]">
           <ProductViewer doc={doc} showDimensions={item.dimensions !== null} autoRotate={false} unit={unit} resetSignal={0} />

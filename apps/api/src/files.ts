@@ -67,6 +67,10 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | null {
 const CONTENT_TYPES: Record<string, string> = {
   glb: 'model/gltf-binary',
   usdz: 'model/vnd.usdz+zip',
+  // Logos d'atelier (EF-41).
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
 };
 
 function plain(status: number, message: string): Response {

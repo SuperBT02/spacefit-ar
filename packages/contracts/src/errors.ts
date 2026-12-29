@@ -29,6 +29,7 @@ export const API_ERROR_CODES = [
   'organization_inactive',
   'reason_required',
   'too_many_requests',
+  'unsupported_image',
   'internal',
 ] as const;
 

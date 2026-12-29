@@ -77,6 +77,8 @@ export function PublicQuotePage() {
   return (
     <PublicFrame
       workshop={quote.workshop}
+      slug={quote.slug}
+      brand={quote.brand}
       aside={
         <span className={`inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${reply ? 'sf-glass-dark' : 'bg-white/90'}`}>
           {reply ? <Check size={13} strokeWidth={2.2} aria-hidden /> : <Clock size={13} strokeWidth={2.2} aria-hidden />}

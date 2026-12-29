@@ -1,5 +1,5 @@
-import type { Creation, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
-import type { AuthUser, PublicData, ShowcaseData, ShowcaseResult, StoredAsset } from '../ports';
+import type { Brand, Creation, LogoFormat, MaterialOptions, OrgStatus, PublicShowcaseItem, Quote, ShowcaseItem } from '@spacefit/contracts';
+import type { AuthUser, BrandingData, PublicData, ShowcaseData, ShowcaseResult, StoredAsset } from '../ports';
 
 export interface MemoryShowcaseItem {
   orgId: string;
@@ -22,7 +22,15 @@ interface Org {
   limits: { showcase: number };
   creations: Map<string, Creation>;
   members: Map<string, string>;
+  brand?: { primary: string | null; accent: string | null; logo: { format: LogoFormat; version: number } | null };
 }
+
+const brandOf = (organization: Org): Brand => ({
+  primary: organization.brand?.primary ?? null,
+  accent: organization.brand?.accent ?? null,
+  logoVersion: organization.brand?.logo ? String(organization.brand.logo.version) : null,
+});
+const logoKey = (organization: Org, format: LogoFormat): string => `org/${organization.id}/brand/logo.${format}`;
 
 export interface ShowcaseHost {
   items: Map<string, MemoryShowcaseItem>;
@@ -173,6 +181,7 @@ export function memoryPublic(host: ShowcaseHost): PublicData {
       return {
         slug: organization.slug,
         name: organization.name,
+        brand: brandOf(organization),
         items: [...host.items.values()].filter((stored) => stored.orgId === organization.id && stored.item.publishedAt !== null).map(publicItem),
       };
     },
@@ -181,7 +190,7 @@ export function memoryPublic(host: ShowcaseHost): PublicData {
       const stored = organization ? publishedItem(organization, itemId) : null;
       if (!organization || !stored) return null;
       host.views.set(organization.id, (host.views.get(organization.id) ?? 0) + 1);
-      return { slug: organization.slug, workshop: organization.name, item: publicItem(stored) };
+      return { slug: organization.slug, workshop: organization.name, brand: brandOf(organization), item: publicItem(stored) };
     },
     asset: async (slug, itemId, assetId) => {
       const organization = activeOrg(slug);
@@ -230,7 +239,40 @@ export function memoryPublic(host: ShowcaseHost): PublicData {
       if (!stored || organization?.status !== 'active') return null;
       // eslint-disable-next-line @typescript-eslint/no-unused-vars -- l'adresse et la création ne sortent pas par le lien public
       const { email, creationId, ...rest } = stored.quote;
-      return { ...rest, slug: organization.slug, workshop: organization.name };
+      return { ...rest, slug: organization.slug, workshop: organization.name, brand: brandOf(organization) };
+    },
+    logo: async (slug) => {
+      const organization = activeOrg(slug);
+      const logo = organization?.brand?.logo;
+      return organization && logo ? { key: logoKey(organization, logo.format), format: logo.format } : null;
+    },
+  };
+}
+
+/** Marque : lecture par un membre, écriture par le propriétaire. */
+export function memoryBranding(host: ShowcaseHost, user: AuthUser): BrandingData {
+  const owned = (orgId: string): Org | null => {
+    const organization = host.memberOrg(orgId);
+    return organization && organization.members.get(user.id) === 'owner' ? organization : null;
+  };
+  return {
+    get: async (orgId) => {
+      const organization = host.memberOrg(orgId);
+      return organization ? { ...brandOf(organization), name: organization.name, slug: organization.slug } : null;
+    },
+    set: async (orgId, primary, accent) => {
+      const organization = owned(orgId);
+      if (!organization) return null;
+      if ([primary, accent].some((color) => color !== null && !/^#[0-9a-f]{6}$/.test(color))) return 'invalid';
+      organization.brand = { primary, accent, logo: organization.brand?.logo ?? null };
+      return brandOf(organization);
+    },
+    setLogo: async (orgId, format) => {
+      const organization = owned(orgId);
+      if (!organization) return null;
+      const version = (organization.brand?.logo?.version ?? 0) + 1;
+      organization.brand = { primary: organization.brand?.primary ?? null, accent: organization.brand?.accent ?? null, logo: format ? { format, version } : null };
+      return { brand: brandOf(organization), key: format ? logoKey(organization, format) : null };
     },
   };
 }

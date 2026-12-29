@@ -5,7 +5,7 @@ import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
 import { supabaseAdmin } from './supabaseAdmin';
 import { supabaseAssets, supabaseWorker } from './supabaseAssets';
 import { supabaseProjects } from './supabaseProjects';
-import { supabasePublic, supabaseShowcase } from './supabaseShowcase';
+import { supabaseBranding, supabasePublic, supabaseShowcase } from './supabaseShowcase';
 
 export interface SupabaseConfig {
   url: string;
@@ -98,6 +98,7 @@ function userData(client: SupabaseClient): UserData {
     assets: supabaseAssets(client),
     admin: supabaseAdmin(client),
     showcase: supabaseShowcase(client),
+    branding: supabaseBranding(client),
 
     async listOrganizations(): Promise<Organization[]> {
       // La fonction rattache d'abord les invitations qui attendaient cette adresse confirmée.

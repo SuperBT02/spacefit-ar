@@ -1,4 +1,7 @@
 import {
+  brandSchema,
+  logoFormatSchema,
+  workshopBrandingSchema,
   publicQuoteSchema,
   publicShowcaseItemResponseSchema,
   publicShowcaseSchema,
@@ -8,7 +11,7 @@ import {
 } from '@spacefit/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { PublicData, ShowcaseData, ShowcaseFailure, ShowcaseResult, StoredAsset } from './ports';
+import type { BrandingData, PublicData, ShowcaseData, ShowcaseFailure, ShowcaseResult, StoredAsset } from './ports';
 import { storedAssetRow } from './supabaseAssets';
 
 /** Codes levés par les fonctions de la vitrine (`infra/db`, migration « showcase »). */
@@ -89,6 +92,27 @@ export function supabaseShowcase(client: SupabaseClient): ShowcaseData {
   };
 }
 
+export function supabaseBranding(client: SupabaseClient): BrandingData {
+  return {
+    get: (orgId) => read('workshopBranding', client.rpc('workshop_branding', { target_org: orgId }), workshopBrandingSchema),
+    async set(orgId, primary, accent) {
+      const { data, error } = await client.rpc('set_branding', { target_org: orgId, primary_color: primary, accent_color: accent });
+      if (error?.code === 'SF404') return null;
+      if (error?.code === '23514') return 'invalid';
+      if (error) throw new Error(`setBranding: ${error.code} ${error.message}`);
+      return brandSchema.parse(data);
+    },
+    async setLogo(orgId, format) {
+      const { data, error } = await client.rpc('set_logo', { target_org: orgId, new_format: format });
+      if (error?.code === 'SF404') return null;
+      if (error) throw new Error(`setLogo: ${error.code} ${error.message}`);
+      const row = brandSchema.extend({ key: z.string().nullable() }).parse(data);
+      const { key, ...brand } = row;
+      return { brand, key };
+    },
+  };
+}
+
 /** Lecture publique : le client anonyme, sans session. */
 export function supabasePublic(anonymous: SupabaseClient): PublicData {
   return {
@@ -116,5 +140,6 @@ export function supabasePublic(anonymous: SupabaseClient): PublicData {
         z.object({ id: z.string(), token: z.string(), workshop: z.string(), item: z.string(), ownerEmails: z.array(z.string()) }),
       ),
     quote: (token) => read('publicQuote', anonymous.rpc('public_quote', { token }), publicQuoteSchema),
+    logo: (slug) => read('publicShowcaseLogo', anonymous.rpc('public_showcase_logo', { org_slug: slug }), z.object({ key: z.string(), format: logoFormatSchema })),
   };
 }

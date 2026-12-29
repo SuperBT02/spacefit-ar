@@ -217,6 +217,9 @@ export function ShowcaseManagePage() {
               <Eye size={14} aria-hidden />
               {T.publishedOf(publishedCount, showcase.limit)}
             </span>
+            <Link to="/atelier/marque" className="sf-glass inline-flex min-h-12 items-center rounded-full px-5 text-[0.9375rem] font-medium">
+              {T.brandLink}
+            </Link>
             <Link to={`/v/${showcase.slug}`} className="sf-glass inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-[0.9375rem] font-medium">
               {T.seeMyShowcase}
               <ArrowUpRight size={17} aria-hidden />

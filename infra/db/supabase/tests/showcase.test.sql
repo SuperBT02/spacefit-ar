@@ -3,7 +3,7 @@
 -- Lancement : `npm run db:test` (Supabase local, pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(38);
+select plan(47);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@atelier-a.test', now()),
@@ -124,6 +124,22 @@ select is(public.quote_list(pg_temp.ref('a')) -> 0 ->> 'status', 'answered', 'la
 select pg_temp.anonymous();
 select is(public.public_quote(pg_temp.secret('quote')), null, 'l''ancien lien ne sert plus après la réponse');
 select is(public.public_quote(pg_temp.secret('reply')) -> 'reply' ->> 'amount', '1 850 DT', 'le demandeur lit le montant écrit par l''artisan');
+
+/* ── Marque de l'atelier (EF-41) ─────────────────────────────────────────────────────── */
+
+select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
+select is(public.set_branding(pg_temp.ref('a'), '#1F4A3D', '#f2d57a') ->> 'primary', '#1f4a3d', 'le propriétaire règle ses deux couleurs');
+select throws_ok($$select public.set_branding(pg_temp.ref('a'), 'red; background:url(x)', '#f2d57a')$$, '23514', null, 'seule une couleur #rrggbb est acceptée, aucun CSS libre');
+select is(public.set_logo(pg_temp.ref('a'), 'png') ->> 'key', 'org/a0000000-0000-0000-0000-00000000000a/brand/logo.png', 'la clé du logo est calculée par la base');
+select throws_ok($$update public.organizations set brand_primary = '#000000', logo_key = 'org/autre/brand/logo.png' where id = pg_temp.ref('a')$$,
+  '42501', null, 'la marque ne s''écrit pas directement dans la table');
+select pg_temp.login('bbbbbbbb-0000-0000-0000-000000000002');
+select throws_ok($$select public.set_branding(pg_temp.ref('a'), '#000000', '#ffffff')$$, 'SF404', null, 'B ne change pas la marque de A');
+select throws_ok($$select public.set_logo(pg_temp.ref('a'), 'png')$$, 'SF404', null, 'B ne change pas le logo de A');
+select is(public.workshop_branding(pg_temp.ref('a')), null, 'B ne lit pas les réglages de marque de A');
+select pg_temp.anonymous();
+select is(public.public_showcase('atelier-a') -> 'brand' ->> 'accent', '#f2d57a', 'le visiteur reçoit la marque avec la vitrine');
+select is(public.public_showcase_logo('atelier-b'), null, 'un atelier sans logo n''en sert pas');
 
 /* ── Retrait et suspension ───────────────────────────────────────────────────────────── */
 

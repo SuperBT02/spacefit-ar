@@ -76,7 +76,7 @@ export function PublicShowcasePage() {
 
   const { showcase } = load;
   return (
-    <PublicFrame workshop={showcase.name}>
+    <PublicFrame workshop={showcase.name} slug={showcase.slug} brand={showcase.brand}>
       <section className="flex flex-col gap-3 lg:max-w-160 lg:gap-4.5 lg:py-3">
         <h1 className="sf-title text-[2.125rem] lg:text-[3.625rem]">
           <span>{T.heroTitle[0]}</span>

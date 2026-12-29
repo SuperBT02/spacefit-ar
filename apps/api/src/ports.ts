@@ -9,7 +9,10 @@ import type {
   OrgLimits,
   OrgRole,
   UsageRow,
+  Brand,
+  LogoFormat,
   MaterialOptions,
+  WorkshopBranding,
   MaterialSelection,
   PublicQuote,
   PublicShowcase,
@@ -66,6 +69,7 @@ export interface UserData {
   contentAccessLog(orgId: string): Promise<{ at: string; detail: string; reason: string }[] | null>;
   admin: AdminData;
   showcase: ShowcaseData;
+  branding: BrandingData;
   listCreations(orgId: string): Promise<CreationSummary[]>;
   getCreation(orgId: string, id: string): Promise<Creation | null>;
   /** `'exists'` si une création porte déjà cet identifiant dans l'organisation. */
@@ -225,6 +229,15 @@ export interface QuoteReplyResult {
   workshop: string;
 }
 
+/** Marque de l'atelier (EF-41). Lecture par un membre, écriture par le propriétaire. */
+export interface BrandingData {
+  get(orgId: string): Promise<WorkshopBranding | null>;
+  /** `null` si l'appelant n'est pas propriétaire, `invalid` pour une couleur refusée par la base. */
+  set(orgId: string, primary: string | null, accent: string | null): Promise<Brand | null | 'invalid'>;
+  /** Déclare un logo (ou le retire avec `null`) et rend la clé de stockage calculée par la base. */
+  setLogo(orgId: string, format: LogoFormat | null): Promise<{ brand: Brand; key: string | null } | null>;
+}
+
 /** Vitrine de l'atelier, par la session d'un membre. */
 export interface ShowcaseData {
   list(orgId: string): Promise<ShowcaseListResponse | null>;
@@ -265,6 +278,8 @@ export interface PublicData {
   asset(slug: string, itemId: string, assetId: string): Promise<StoredAsset | null>;
   requestQuote(slug: string, itemId: string, input: QuoteRequestInput): Promise<ShowcaseResult<QuoteRequestReceipt>>;
   quote(token: string): Promise<PublicQuote | null>;
+  /** Clé et format du logo d'une vitrine active, ou `null`. */
+  logo(slug: string): Promise<{ key: string; format: LogoFormat } | null>;
 }
 
 /* ── Administrateur de la plateforme (phase 4) ───────────────────────────────────────── */

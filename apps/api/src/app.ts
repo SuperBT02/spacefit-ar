@@ -16,6 +16,7 @@ import type { Backend, CreationWrite } from './ports';
 import { noMailer, type Mailer } from './mailer';
 import { registerAdminRoutes } from './adminRoutes';
 import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
+import { registerBrandRoutes } from './brandRoutes';
 import { registerProjectRoutes } from './projectRoutes';
 import { registerShowcaseRoutes } from './showcaseRoutes';
 
@@ -195,6 +196,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   registerProjectRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
   registerAdminRoutes(app, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl, ...(options.now ? { now: options.now } : {}) });
   registerShowcaseRoutes(app, backend, { mailer: options.mailer ?? noMailer, webUrl: options.webUrl });
+  registerBrandRoutes(app, backend, options.assets?.files);
   registerAssetRoutes(app, backend, options.assets);
 
   return app;

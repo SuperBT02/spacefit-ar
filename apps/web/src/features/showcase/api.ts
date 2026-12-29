@@ -1,6 +1,9 @@
 import {
   apiErrorSchema,
+  ORG_HEADER,
   assetFileResponseSchema,
+  brandSchema,
+  workshopBrandingSchema,
   listQuotesResponseSchema,
   publicQuoteSchema,
   publicShowcaseItemResponseSchema,
@@ -11,6 +14,9 @@ import {
   showcaseItemSchema,
   showcaseListResponseSchema,
   type AssetFileResponse,
+  type Brand,
+  type SetBrandingRequest,
+  type WorkshopBranding,
   type PublicQuote,
   type PublicShowcase,
   type PublicShowcaseItemResponse,
@@ -25,6 +31,7 @@ import {
 import type { z } from 'zod';
 import { ApiRequestError, parse, request } from '@/features/account/api';
 import { readAccountEnv } from '@/features/account/env';
+import { getSupabase } from '@/features/account/supabase';
 
 /* ── Atelier : session requise ───────────────────────────────────────────────────────── */
 
@@ -44,6 +51,37 @@ export const replyToQuote = (orgId: string, quoteId: string, body: ReplyQuoteReq
   request(replyQuoteResponseSchema, `/v1/quotes/${quoteId}/reply`, { method: 'POST', orgId, body });
 
 export const archiveQuote = (orgId: string, quoteId: string): Promise<Quote> => request(quoteSchema, `/v1/quotes/${quoteId}/archive`, { method: 'POST', orgId });
+
+/* ── Marque de l'atelier ─────────────────────────────────────────────────────────────── */
+
+export const fetchBranding = (orgId: string): Promise<WorkshopBranding> => request(workshopBrandingSchema, '/v1/workshop/branding', { method: 'GET', orgId });
+
+export const saveBranding = (orgId: string, body: SetBrandingRequest): Promise<Brand> => request(brandSchema, '/v1/workshop/branding', { method: 'PUT', orgId, body });
+
+export const removeLogo = (orgId: string): Promise<Brand> => request(brandSchema, '/v1/workshop/logo', { method: 'DELETE', orgId });
+
+/** Envoie le fichier du logo tel quel : l'API reconnaît son format à ses octets. */
+export async function uploadLogo(orgId: string, file: Blob): Promise<Brand> {
+  const env = readAccountEnv();
+  const session = (await getSupabase()?.auth.getSession())?.data.session;
+  if (!env || !session) throw new ApiRequestError('unauthenticated');
+  let response: Response;
+  try {
+    response = await fetch(`${env.apiUrl}/v1/workshop/logo`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${session.access_token}`, 'content-type': 'application/octet-stream', [ORG_HEADER]: orgId },
+      body: file,
+    });
+  } catch {
+    throw new ApiRequestError('network');
+  }
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const failure = apiErrorSchema.safeParse(payload);
+    throw new ApiRequestError(failure.success ? failure.data.error.code : 'internal');
+  }
+  return parse(brandSchema, payload);
+}
 
 /* ── Visiteur : aucune session ───────────────────────────────────────────────────────── */
 

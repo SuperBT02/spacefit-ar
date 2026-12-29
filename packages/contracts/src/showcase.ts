@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { brandSchema } from './brand';
 import { materialOptionsSchema, materialSelectionSchema, resolvedMaterialsSchema } from './materials';
 import { orgSlugSchema } from './organizations';
 import { dimensionsSchema } from './projects';
@@ -118,10 +119,10 @@ export const publicShowcaseItemSchema = z.object({
 });
 export type PublicShowcaseItem = z.infer<typeof publicShowcaseItemSchema>;
 
-export const publicShowcaseSchema = z.object({ slug: orgSlugSchema, name: z.string(), items: z.array(publicShowcaseItemSchema) });
+export const publicShowcaseSchema = z.object({ slug: orgSlugSchema, name: z.string(), brand: brandSchema, items: z.array(publicShowcaseItemSchema) });
 export type PublicShowcase = z.infer<typeof publicShowcaseSchema>;
 
-export const publicShowcaseItemResponseSchema = z.object({ slug: orgSlugSchema, workshop: z.string(), item: publicShowcaseItemSchema });
+export const publicShowcaseItemResponseSchema = z.object({ slug: orgSlugSchema, workshop: z.string(), brand: brandSchema, item: publicShowcaseItemSchema });
 export type PublicShowcaseItemResponse = z.infer<typeof publicShowcaseItemResponseSchema>;
 
 export const requestQuoteRequestSchema = z.object({
@@ -136,5 +137,5 @@ export const requestQuoteRequestSchema = z.object({
 export type RequestQuoteRequest = z.input<typeof requestQuoteRequestSchema>;
 export const requestQuoteResponseSchema = z.object({ ok: z.literal(true) });
 
-export const publicQuoteSchema = quoteSchema.omit({ email: true, creationId: true }).extend({ slug: orgSlugSchema, workshop: z.string() });
+export const publicQuoteSchema = quoteSchema.omit({ email: true, creationId: true }).extend({ slug: orgSlugSchema, workshop: z.string(), brand: brandSchema });
 export type PublicQuote = z.infer<typeof publicQuoteSchema>;

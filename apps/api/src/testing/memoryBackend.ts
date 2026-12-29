@@ -2,7 +2,7 @@ import type { AdminOrganization, AuditLine, Creation, CreationSummary, Organizat
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
-import { memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
+import { memoryBranding, memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
 
 interface StoredOrganization {
   id: string;
@@ -312,6 +312,7 @@ export class MemoryBackend implements Backend {
 
       admin: this.adminData(token),
       showcase: memoryShowcase(this.showcaseHost(memberOrg, now)),
+      branding: memoryBranding(this.showcaseHost(memberOrg, now), user),
 
       listOrganizations: async (): Promise<Organization[]> =>
         [...this.organizations.values()].flatMap((organization) => {
