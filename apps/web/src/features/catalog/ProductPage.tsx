@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { formatPrice } from '@/lib/format';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { usePrefsStore } from '@/stores/prefsStore';
+import { useAllowed } from '@/stores/accessStore';
 import { ButtonLink, IconButton } from '@/ui';
 import { FinishSwatch } from './components/FinishSwatch';
 import { PhoneHandoff } from './components/PhoneHandoff';
@@ -42,6 +43,9 @@ function ProductSheet({ product }: { product: Product }) {
   const manufacturer = MANUFACTURERS[product.manufacturerId];
   const arLink = `/ar?produit=${product.id}&finition=${finish.id}`;
   const adjustable = findModelForProduct(product.id);
+  // Cible saas : l'essai avec la caméra est pour les clients invités, les outils pour les ateliers.
+  const canTry = useAllowed('guest');
+  const canMake = useAllowed('member');
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-10 sm:px-6 lg:px-8 lg:pt-8">
@@ -150,15 +154,19 @@ function ProductSheet({ product }: { product: Product }) {
           </section>
 
           <div className="flex flex-col gap-2.5">
-            <ButtonLink to={arLink} size="lg" block>
-              <ScanLine size={20} aria-hidden />
-              Tester dans ma pièce (AR)
-            </ButtonLink>
-            <ButtonLink to={`/studio?base=${product.id}`} variant="secondary" size="lg" block>
-              <PencilRuler size={18} aria-hidden />
-              Personnaliser dans le Studio
-            </ButtonLink>
-            {adjustable && (
+            {canTry && (
+              <ButtonLink to={arLink} size="lg" block>
+                <ScanLine size={20} aria-hidden />
+                Tester dans ma pièce (AR)
+              </ButtonLink>
+            )}
+            {canMake && (
+              <ButtonLink to={`/studio?base=${product.id}`} variant="secondary" size="lg" block>
+                <PencilRuler size={18} aria-hidden />
+                Personnaliser dans le Studio
+              </ButtonLink>
+            )}
+            {canMake && adjustable && (
               <ButtonLink to={`/sur-mesure/${adjustable.id}?finition=${finish.id}`} variant="secondary" size="lg" block>
                 <SlidersHorizontal size={18} aria-hidden />
                 Régler ce modèle à mes mesures
@@ -170,7 +178,7 @@ function ProductSheet({ product }: { product: Product }) {
             </p>
           </div>
 
-          {desktop && <PhoneHandoff arPath={arLink} productName={product.name} />}
+          {desktop && canTry && <PhoneHandoff arPath={arLink} productName={product.name} />}
 
           <section className="border-t border-line pt-6">
             <h2 className="mb-2 text-sm font-semibold">Description</h2>

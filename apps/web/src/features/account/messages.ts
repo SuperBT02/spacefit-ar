@@ -72,6 +72,8 @@ export const ACCOUNT_TEXT = {
   create: 'Créer',
   navCreations: 'Créations',
   navProjects: 'Projets',
+  navShowcase: 'Vitrine',
+  navQuotes: 'Demandes',
   navStudio: 'Studio',
   navTry: 'Essayer chez soi',
   navCatalog: 'Catalogue',

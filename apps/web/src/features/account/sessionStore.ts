@@ -1,5 +1,6 @@
 import type { AdminStatus, Organization } from '@spacefit/contracts';
 import { create } from 'zustand';
+import { useAccessStore } from '@/stores/accessStore';
 import { ApiRequestError, fetchMe } from './api';
 import { getSupabase } from './supabase';
 
@@ -37,11 +38,13 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     const supabase = getSupabase();
     if (!supabase) {
       set({ status: 'signed-out' });
+      useAccessStore.getState().set('visitor', true);
       return;
     }
     supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
         set({ status: 'signed-out', email: null, organizations: [], allOrganizations: [], admin: 'none' });
+        useAccessStore.getState().set('visitor', true);
         return;
       }
       // Connecté dès que la session existe : une API momentanément injoignable ne déconnecte personne.
@@ -54,6 +57,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   refresh: async () => {
     try {
       const me = await fetchMe();
+      const active = me.organizations.some((organization) => organization.status === 'active');
+      // Sans atelier actif, une session est celle d'un client invité (ou de l'administrateur).
+      useAccessStore.getState().set(active ? 'member' : 'guest', true);
       set({
         status: 'signed-in',
         email: me.email,
@@ -65,6 +71,10 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'unauthenticated') {
         set({ status: 'signed-out', email: null, organizations: [], allOrganizations: [], admin: 'none' });
+        useAccessStore.getState().set('visitor', true);
+      } else if (!useAccessStore.getState().ready) {
+        // API injoignable : la session existe, on accorde au moins l'accès d'un invité.
+        useAccessStore.getState().set('guest', true);
       }
       throw error;
     }
@@ -72,6 +82,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   signOut: async () => {
     await getSupabase()?.auth.signOut();
+    useAccessStore.getState().set('visitor', true);
     set({ status: 'signed-out', email: null, organizations: [], allOrganizations: [], admin: 'none' });
   },
 }));

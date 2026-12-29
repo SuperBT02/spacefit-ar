@@ -4,6 +4,7 @@ import { CatalogPage } from '@/features/catalog/CatalogPage';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AppShell } from './layout/AppShell';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { RequireAccess } from './RequireAccess';
 
 // La fiche produit embarque React Three Fiber : chargée à la demande.
 const ProductPage = lazy(() =>
@@ -49,6 +50,12 @@ function accountRoutes(): ReactElement {
   const ImportPage = lazy(() => import('@/features/assets/ImportPage').then((module) => ({ default: module.ImportPage })));
   const AssetPage = lazy(() => import('@/features/assets/AssetPage').then((module) => ({ default: module.AssetPage })));
   const ClientProjectPage = lazy(() => import('@/features/client/ClientProjectPage').then((module) => ({ default: module.ClientProjectPage })));
+  // Vitrine publique et demandes de devis (phase 4) : côté atelier, puis pages ouvertes à tous.
+  const ShowcaseManagePage = lazy(() => import('@/features/showcase/ShowcaseManagePage').then((module) => ({ default: module.ShowcaseManagePage })));
+  const QuotesPage = lazy(() => import('@/features/showcase/QuotesPage').then((module) => ({ default: module.QuotesPage })));
+  const PublicShowcasePage = lazy(() => import('@/features/showcase/PublicShowcasePage').then((module) => ({ default: module.PublicShowcasePage })));
+  const PublicItemPage = lazy(() => import('@/features/showcase/PublicItemPage').then((module) => ({ default: module.PublicItemPage })));
+  const PublicQuotePage = lazy(() => import('@/features/showcase/PublicQuotePage').then((module) => ({ default: module.PublicQuotePage })));
   // Espace admin de la plateforme (phase 4) : la base refuse tout compte qui n'est pas l'administrateur.
   const AdminGate = lazy(() => import('@/features/admin/AdminGate').then((module) => ({ default: module.AdminGate })));
   const OverviewPage = lazy(() => import('@/features/admin/OverviewPage').then((module) => ({ default: module.OverviewPage })));
@@ -75,6 +82,11 @@ function accountRoutes(): ReactElement {
       <Route path="import" element={<ImportPage />} />
       <Route path="import/:assetId" element={<AssetPage />} />
       <Route path="client/:projectId" element={<ClientProjectPage />} />
+      <Route path="vitrine" element={<ShowcaseManagePage />} />
+      <Route path="demandes" element={<QuotesPage />} />
+      <Route path="v/:slug" element={<PublicShowcasePage />} />
+      <Route path="v/:slug/:itemId" element={<PublicItemPage />} />
+      <Route path="devis/:token" element={<PublicQuotePage />} />
       <Route path="admin" element={<AdminGate />}>
         <Route index element={<OverviewPage />} />
         <Route path="consommation" element={<UsagePage />} />
@@ -88,6 +100,8 @@ function accountRoutes(): ReactElement {
 const ACCOUNT_ROUTES = import.meta.env.VITE_TARGET === 'saas' ? accountRoutes() : null;
 // Fichiers importés : le moteur 3D apprend où lire leurs modèles. La démo n'en a pas.
 if (import.meta.env.VITE_TARGET === 'saas') void import('@/features/assets/assetSource').then((module) => module.connectAssetSource());
+// La session est suivie dès l'ouverture : elle dit qui regarde (visiteur, client invité, artisan).
+if (import.meta.env.VITE_TARGET === 'saas') void import('@/features/account/sessionStore').then((module) => module.useSessionStore.getState().start());
 
 /**
  * Routage par hash (`/#/produit/…`) : l'application reste déployable sur n'importe quel
@@ -102,7 +116,9 @@ export function App() {
             path="ar"
             element={
               <Suspense fallback={<div className="fixed inset-0 bg-ink" role="status" aria-label="Chargement" />}>
-                <ArPage />
+                <RequireAccess need="guest">
+                  <ArPage />
+                </RequireAccess>
               </Suspense>
             }
           />
@@ -110,12 +126,12 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<CatalogPage />} />
             <Route path="produit/:productId" element={<ProductPage />} />
-            <Route path="sur-mesure" element={<ConfiguratorPage />} />
-            <Route path="sur-mesure/:modelId" element={<ConfiguratorPage />} />
-            <Route path="debit" element={<CutListPage />} />
-            <Route path="studio" element={<StudioPage />} />
-            <Route path="creations" element={<CreationsPage />} />
-            <Route path="galerie" element={<GalleryPage />} />
+            <Route path="sur-mesure" element={<RequireAccess need="member"><ConfiguratorPage /></RequireAccess>} />
+            <Route path="sur-mesure/:modelId" element={<RequireAccess need="member"><ConfiguratorPage /></RequireAccess>} />
+            <Route path="debit" element={<RequireAccess need="member"><CutListPage /></RequireAccess>} />
+            <Route path="studio" element={<RequireAccess need="member"><StudioPage /></RequireAccess>} />
+            <Route path="creations" element={<RequireAccess need="member"><CreationsPage /></RequireAccess>} />
+            <Route path="galerie" element={<RequireAccess need="member"><GalleryPage /></RequireAccess>} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

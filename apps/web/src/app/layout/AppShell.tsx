@@ -2,6 +2,7 @@ import { Settings2, UserRound } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { cn } from '@/lib/cn';
+import { allows, useAccessStore } from '@/stores/accessStore';
 import { Halos, Logo } from '@/ui';
 import { NAV_ITEMS, type NavItem } from './navigation';
 import { QualitySettings } from './QualitySettings';
@@ -21,6 +22,9 @@ export function AppShell() {
   const immersive = pathname === '/studio';
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isCurrent = (item: NavItem, isActive: boolean) => isActive || (item.to === '/' && inCatalog);
+  // Cible saas : un visiteur sans compte ne voit que le catalogue ; un client invité a aussi l'essai.
+  const level = useAccessStore((state) => state.level);
+  const items = NAV_ITEMS.filter((item) => allows(level, item.need ?? 'visitor'));
 
   return (
     <div className="sf-scene flex flex-col">
@@ -35,7 +39,7 @@ export function AppShell() {
 
             <nav aria-label="Navigation principale" className="hidden md:block">
               <ul className="flex items-center gap-0.5">
-                {NAV_ITEMS.map((item) => (
+                {items.map((item) => (
                   <li key={item.to} className={cn(item.wideOnly && 'max-lg:hidden')}>
                     <NavLink
                       to={item.to}
@@ -88,14 +92,14 @@ export function AppShell() {
         </Suspense>
       </main>
 
-      {!immersive && (
+      {!immersive && items.length > 1 && (
         <nav
           aria-label="Navigation principale"
           className="sf-glass-strong fixed inset-x-4 z-30 mx-auto max-w-md rounded-full px-2 md:hidden print:hidden"
           style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
         >
           <ul className="flex h-15.5 items-center justify-between">
-            {NAV_ITEMS.filter((item) => !item.wideOnly).map((item) => (
+            {items.filter((item) => !item.wideOnly).map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}

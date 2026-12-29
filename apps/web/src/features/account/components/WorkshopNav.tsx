@@ -1,11 +1,11 @@
-import { Box, FolderKanban, LayoutGrid, PencilRuler, Plus, ScanLine, type LucideIcon } from 'lucide-react';
+import { Box, FolderKanban, LayoutGrid, MessageSquareQuote, PencilRuler, Plus, ScanLine, Store, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
 import { ACCOUNT_TEXT as T } from '../messages';
 import { useSessionStore } from '../sessionStore';
 
 interface WorkshopNavProps {
-  current: 'creations' | 'projects';
+  current: 'creations' | 'projects' | 'showcase' | 'quotes';
 }
 
 /**
@@ -34,11 +34,13 @@ export function WorkshopNav({ current }: WorkshopNavProps) {
       >
         <NavIcon to="/atelier/creations" icon={Box} label={T.navCreations} current={current === 'creations'} />
         <NavIcon to="/projets" icon={FolderKanban} label={T.navProjects} current={current === 'projects'} />
+        <NavIcon to="/vitrine" icon={Store} label={T.navShowcase} current={current === 'showcase'} />
+        <NavIcon to="/demandes" icon={MessageSquareQuote} label={T.navQuotes} current={current === 'quotes'} />
         <Link to="/studio?nouveau=1" className="inline-flex h-11.5 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8125rem] font-medium">
           <Plus size={16} aria-hidden />
           {T.create}
         </Link>
-        <NavIcon to="/" icon={LayoutGrid} label={T.navCatalog} />
+        <NavIcon to="/" icon={LayoutGrid} label={T.navCatalog} wideOnly />
         <NavIcon to="/ar" icon={ScanLine} label={T.navTry} wideOnly />
         <NavIcon to="/studio" icon={PencilRuler} label={T.navStudio} />
       </nav>

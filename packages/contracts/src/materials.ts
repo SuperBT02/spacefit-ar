@@ -5,9 +5,9 @@ import { z } from 'zod';
  * rendu : ni rugosité ni texture ici, le moteur les déduit de la clé.
  */
 export const materialRefSchema = z.object({
-  /** Clé stable de la matière : `oak`, `walnut`, `thala-beige`… */
-  material: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
-  finish: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional(),
+  /** Clé stable de la matière : `oak`, `brushedSteel`, `thala-beige`… Les dix matières d'origine gardent leur identifiant. */
+  material: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,39}$/),
+  finish: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,39}$/).optional(),
   /** Teinte, pour une laque ou un tissu : `#rrggbb`. */
   tint: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
