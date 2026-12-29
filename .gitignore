@@ -14,3 +14,12 @@ playwright-report
 .venv
 __pycache__
 .pytest_cache
+
+# Secrets : jamais dans le dépôt (il est public). Seuls les modèles sans valeur sont suivis.
+.env
+.env.*
+!.env.saas
+!.env.*.example
+*.pem
+*.key
+.modal.toml
