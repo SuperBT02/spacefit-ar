@@ -10,5 +10,29 @@
   // Fichiers importés : bucket privé. En local, `wrangler dev` le simule sur le disque (`.wrangler/`),
   // sans compte Cloudflare. En ligne : un bucket R2 en juridiction UE.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "spacefit-files" }],
-  "dev": { "port": 8787 }
+  "dev": { "port": 8787 },
+  // Version de test en ligne (`npm run deploy:test`) : comptes fictifs seulement, offres gratuites.
+  // Pas de liaison R2 ici : les fichiers vont dans le stockage Supabase par le protocole S3, plafonné
+  // à 50 Mo par fichier sur l'offre gratuite.
+  // Le dépôt est public : les adresses de cet environnement n'y figurent pas. Elles vivent, comme les
+  // vrais secrets, dans les secrets du Worker (`npx wrangler secret put <NOM> --env test`) :
+  //   adresses  SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, ALLOWED_ORIGINS, WEB_APP_URL, API_PUBLIC_URL,
+  //             S3_ENDPOINT, CAD_WORKER_URL
+  //   secrets   FILES_SIGNING_SECRET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, CAD_WORKER_TOKEN,
+  //             puis RESEND_API_KEY et MAIL_FROM pour les invitations
+  "env": {
+    "test": {
+      "name": "spacefit-api-test",
+      "workers_dev": true,
+      "preview_urls": false,
+      "r2_buckets": [],
+      "vars": {
+        "S3_REGION": "eu-west-3",
+        "S3_BUCKET": "spacefit-files",
+        "MAX_ASSET_MB": "50",
+        // "http" : vrai convertisseur, sur Modal (`workers/cad/modal_app.py`). "mock" : simulé.
+        "JOBS_MODE": "http"
+      }
+    }
+  }
 }

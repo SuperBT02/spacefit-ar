@@ -1,10 +1,9 @@
 """Convertisseur CAO sur Modal : même code et même protocole que le serveur local.
 
-NON DÉPLOYÉ et non essayé à ce jour (28/12/2026). À déployer quand l'API sera en ligne : le
-convertisseur doit pouvoir joindre l'API pour lire l'original et rendre son résultat, ce qui est
-impossible tant qu'elle tourne sur un poste de développement.
+Le convertisseur doit pouvoir joindre l'API pour lire l'original et rendre son résultat : il ne
+sert donc qu'une API en ligne (version de test ou production), jamais un poste de développement.
 
-    modal deploy workers/cad/modal_app.py
+    cd workers/cad && .venv/Scripts/python -m modal deploy modal_app.py
 
 Réglages côté Modal : un secret `spacefit-cad` portant `CAD_WORKER_TOKEN`, le même jeton que
 `CAD_WORKER_TOKEN` de l'API. Côté API : `JOBS_MODE=http` et `CAD_WORKER_URL` = l'adresse rendue
@@ -35,14 +34,25 @@ def run_job(payload: dict) -> None:
     run(payload)
 
 
-@app.function(secrets=[modal.Secret.from_name("spacefit-cad")])
-@modal.fastapi_endpoint(method="POST", label="spacefit-cad")
-def jobs(payload: dict, authorization: str = "") -> dict:
-    from fastapi import HTTPException
+# Le point d'entrée ne fait que vérifier le jeton et lancer le job : une image légère lui suffit.
+web_image = modal.Image.debian_slim(python_version="3.12").pip_install("fastapi[standard]==0.170.1")
 
-    if authorization != f"Bearer {os.environ['CAD_WORKER_TOKEN']}":
-        raise HTTPException(status_code=401)
-    if payload.get("kind") not in ("cad_analysis", "cad_conversion"):
-        raise HTTPException(status_code=400)
-    run_job.spawn(payload)
-    return {"ok": True}
+
+@app.function(image=web_image, secrets=[modal.Secret.from_name("spacefit-cad")], max_containers=2)
+@modal.asgi_app(label="spacefit-cad")
+def web():
+    from fastapi import FastAPI, Header, HTTPException
+
+    api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @api.post("/jobs", status_code=202)
+    def jobs(payload: dict, authorization: str = Header(default="")) -> dict:
+        # Même contrôle que le serveur local (`spacefit_cad.serve`) : jeton, puis forme de la demande.
+        if authorization != f"Bearer {os.environ['CAD_WORKER_TOKEN']}":
+            raise HTTPException(status_code=401)
+        if payload.get("kind") not in ("cad_analysis", "cad_conversion") or not isinstance(payload.get("callbackSecret"), str):
+            raise HTTPException(status_code=400)
+        run_job.spawn(payload)
+        return {"ok": True}
+
+    return api

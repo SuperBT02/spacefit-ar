@@ -78,6 +78,7 @@ npm run dev:saas -w @spacefit/web   # front avec comptes ; API : npm run dev -w 
 npm run worker:cad:setup # installe le convertisseur CAO (Python 3.12, dans workers/cad/.venv)
 npm run worker:cad       # convertisseur local sur http://127.0.0.1:8790/jobs
 npm run worker:cad:test  # ses tests (pytest)
+npm run deploy:test      # publie la version de test en ligne (API puis front ; `-- api` ou `-- web` pour un seul)
 ```
 
 Sur smartphone : même réseau Wi-Fi, ouvrir `https://<ip-du-pc>:5173`, accepter le certificat
@@ -293,6 +294,29 @@ en déployer une autre.
   envoyée ; aucun fichier tiers dans le dépôt (les tests fabriquent les leurs).
 - En développement : `JOBS_MODE=mock` (défaut de `npm run env:local`) ou `JOBS_MODE=http` avec
   `npm run worker:cad`. Après un changement de `.dev.vars`, relancer l'API.
+
+## Version de test en ligne (depuis le 29/12/2026) — points d'attention
+
+Offres gratuites, comptes fictifs seulement, séparée de la démo publique. Non indexée, mais ouverte
+à qui a l'adresse.
+
+- Front : Worker `spacefit-test` (`apps/web/wrangler.test.jsonc`). API : Worker `spacefit-api-test` (`env.test` de
+  `apps/api/wrangler.jsonc`). Base, connexion et fichiers : projet Supabase `spacefit-test` (Paris).
+  Convertisseur : application Modal `spacefit-cad` (`workers/cad/modal_app.py`, déployée depuis `workers/cad`).
+- **Le dépôt est public : aucune adresse de cet environnement n'y figure**, ni dans un commit, ni dans un
+  commentaire. Le front lit les siennes dans `apps/web/.env.test.local` (ignoré par git) ; l'API garde les
+  siennes dans les secrets du Worker, listés en tête de `env.test`.
+- **Fichiers sans R2** : le stockage Supabase, par le protocole S3 (`apps/api/src/s3Bucket.ts`), derrière
+  la même interface `Bucket` que R2, qui reste la cible de production. Plafond de 50 Mo par fichier sur
+  cette offre : `MAX_ASSET_MB` (API) et `VITE_MAX_ASSET_MB` (front) doivent rester égaux.
+- `CAD_WORKER_TOKEN` de l'API est le même jeton que le secret Modal `spacefit-cad`.
+- Le même compte Supabase porte un autre projet, sans rapport : vérifier la référence avant toute
+  commande distante. `supabase db push` vise la base LOCALE sans `--remote`. Ne pas lier `infra/db` au
+  projet distant : travailler depuis une copie du dossier.
+- Réglages de connexion distants : `supabase config push`, avec l'adresse du site à la place de
+  `localhost`. Le modèle d'e-mail du code exige un SMTP personnalisé sur l'offre gratuite (Resend ; sans
+  domaine vérifié, les codes n'arrivent qu'à l'adresse du compte Resend).
+- Toute requête du convertisseur vers l'API porte un `user-agent` : Cloudflare refuse celui d'urllib (erreur 1010).
 
 ## SaaS : IA et workers
 

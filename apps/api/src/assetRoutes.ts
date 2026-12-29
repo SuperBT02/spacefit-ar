@@ -26,6 +26,8 @@ export interface AssetOptions {
   files: FileStore;
   /** `'mock'` : convertisseur simulé. `null` : aucun convertisseur, l'import est fermé. */
   launcher: JobLauncher | 'mock' | null;
+  /** Plafond par fichier de cet environnement, s'il est plus bas que `MAX_ASSET_BYTES` (stockage limité). */
+  maxAssetBytes?: number;
 }
 
 const uuid = z.uuid();
@@ -71,6 +73,7 @@ export function registerAssetRoutes(app: Hono<Env>, backend: Backend, options: A
     return;
   }
   const { files } = options;
+  const maxBytes = Math.min(options.maxAssetBytes ?? MAX_ASSET_BYTES, MAX_ASSET_BYTES);
   const launcher: JobLauncher | null =
     options.launcher === 'mock' ? mockLauncher(files, (url, secret, report) => reportByUrl(url, secret, report)) : options.launcher;
 
@@ -167,7 +170,7 @@ export function registerAssetRoutes(app: Hono<Env>, backend: Backend, options: A
     };
     const target = async (kind: 'preview' | 'web' | 'mobile' | 'usdz'): Promise<[string, string]> => {
       const key = derivativeKey(orgId, asset.id, kind);
-      return [key, (await files.uploadTarget(key, { maxBytes: MAX_ASSET_BYTES, ttlSeconds: WORKER_TTL, immutable: false })).url];
+      return [key, (await files.uploadTarget(key, { maxBytes, ttlSeconds: WORKER_TTL, immutable: false })).url];
     };
 
     let payload: JobPayload;
@@ -223,7 +226,7 @@ export function registerAssetRoutes(app: Hono<Env>, backend: Backend, options: A
       };
       return fail(c, 415, 'unsupported_format', refusal[format.reason]);
     }
-    if (body.data.sizeBytes > MAX_ASSET_BYTES) return fail(c, 413, 'file_too_large', 'Ce fichier dépasse 200 Mo.');
+    if (body.data.sizeBytes > maxBytes) return fail(c, 413, 'file_too_large', `Ce fichier dépasse ${Math.floor(maxBytes / (1024 * 1024))} Mo.`);
     if (!launcher) return closed(c);
     const created = await c.get('data').assets.create(c.get('org').id, { name: body.data.name, format: format.format, sizeBytes: body.data.sizeBytes });
     if (!created.ok) return refuse(c, created.reason);

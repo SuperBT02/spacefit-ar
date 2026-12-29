@@ -15,6 +15,8 @@ export interface Bucket {
   head(key: string): Promise<{ size: number } | null>;
   get(key: string): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
   put(key: string, body: ReadableStream<Uint8Array> | Uint8Array): Promise<unknown>;
+  /** Écriture en flux d'une taille connue, pour un stockage qui l'exige (protocole S3). Absente : `put`. */
+  putSized?(key: string, body: ReadableStream<Uint8Array>, size: number): Promise<unknown>;
 }
 
 export interface FileStore {
@@ -146,7 +148,8 @@ export function signedFileStore(config: SignedStoreConfig): FileStore {
       if (length > maxBytes) return plain(413, 'Fichier trop volumineux.');
       if (grant.i === 1 && (await config.bucket.head(target))) return plain(409, 'Ce fichier a déjà été envoyé.');
       if (!request.body) return plain(400, 'Fichier vide.');
-      await config.bucket.put(target, request.body);
+      if (config.bucket.putSized) await config.bucket.putSized(target, request.body, length);
+      else await config.bucket.put(target, request.body);
       const stored = await config.bucket.head(target);
       if (!stored || stored.size > maxBytes) return plain(413, 'Fichier trop volumineux.');
       return new Response(null, { status: 204 });

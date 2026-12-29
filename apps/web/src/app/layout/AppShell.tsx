@@ -1,10 +1,13 @@
-import { Settings2 } from 'lucide-react';
+import { Settings2, UserRound } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Halos, Logo } from '@/ui';
 import { NAV_ITEMS, type NavItem } from './navigation';
 import { QualitySettings } from './QualitySettings';
+
+/** La démo n'a pas de compte : l'entrée de l'atelier n'existe que dans la cible saas. */
+const HAS_ACCOUNTS = import.meta.env.VITE_TARGET === 'saas';
 
 /**
  * Coquille de l'application : fond de halos, barre en verre flottante en haut sur ordinateur,
@@ -51,15 +54,29 @@ export function AppShell() {
               </ul>
             </nav>
 
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Réglages d’affichage 3D"
-              title="Qualité graphique et ambiance"
-              className="grid size-11.5 shrink-0 place-items-center rounded-full bg-ink/6 text-ink transition-colors hover:bg-ink/12"
-            >
-              <Settings2 size={19} aria-hidden />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Cible saas : l'entrée de l'atelier, qui mène à la connexion sans session. Visible sur téléphone aussi. */}
+              {HAS_ACCOUNTS && (
+                <Link
+                  to="/atelier"
+                  aria-label="Mon atelier, connexion"
+                  title="Mon atelier"
+                  className="inline-flex min-h-11.5 items-center gap-2 sf-glass-dark rounded-full px-3.5 text-sm font-semibold transition-opacity hover:opacity-90"
+                >
+                  <UserRound size={19} aria-hidden />
+                  <span className="max-sm:sr-only">Mon atelier</span>
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Réglages d’affichage 3D"
+                title="Qualité graphique et ambiance"
+                className="grid size-11.5 shrink-0 place-items-center rounded-full bg-ink/6 text-ink transition-colors hover:bg-ink/12"
+              >
+                <Settings2 size={19} aria-hidden />
+              </button>
+            </div>
           </div>
         </header>
       )}

@@ -1,0 +1,10 @@
+{
+  // Front de la version de test en ligne : fichiers statiques du build saas, servis par Cloudflare.
+  // `npm run deploy:test` le construit avec les réglages de test, y ajoute `deploy/test/` (pas
+  // d'indexation), puis le publie. Rien à voir avec la démo publique (GitHub Pages, branche prod).
+  "name": "spacefit-test",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./dist-saas" }
+}

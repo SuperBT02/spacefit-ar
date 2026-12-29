@@ -3,6 +3,7 @@ import type { AssetOptions } from './assetRoutes';
 import { signedFileStore, type Bucket } from './files';
 import { httpLauncher } from './jobs';
 import { noMailer, resendMailer } from './mailer';
+import { s3Bucket } from './s3Bucket';
 import { supabaseBackend } from './supabaseBackend';
 
 interface Bindings {
@@ -18,6 +19,14 @@ interface Bindings {
   MAIL_FROM?: string;
   /** Bucket privé des fichiers importés (R2 ; simulé en local par `wrangler dev`). */
   FILES?: Bucket;
+  /** Sans liaison R2 : stockage par le protocole S3 (Supabase sur la version de test). Les deux clés sont des secrets. */
+  S3_ENDPOINT?: string;
+  S3_REGION?: string;
+  S3_BUCKET?: string;
+  S3_ACCESS_KEY_ID?: string;
+  S3_SECRET_ACCESS_KEY?: string;
+  /** Plafond par fichier en Mo, si le stockage de cet environnement en impose un plus bas que 200. */
+  MAX_ASSET_MB?: string;
   /** Secret de signature des liens de fichiers et de rappel des jobs. */
   FILES_SIGNING_SECRET?: string;
   /** Adresse publique de cette API, base des liens signés. */
@@ -30,14 +39,31 @@ interface Bindings {
 }
 
 /** Stockage et convertisseur des fichiers importés, ou rien si l'environnement n'est pas réglé. */
+function fileBucket(env: Bindings): Bucket | undefined {
+  if (env.FILES) return env.FILES;
+  if (!env.S3_ENDPOINT || !env.S3_REGION || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) return undefined;
+  return s3Bucket({
+    endpoint: env.S3_ENDPOINT,
+    region: env.S3_REGION,
+    bucket: env.S3_BUCKET,
+    accessKeyId: env.S3_ACCESS_KEY_ID,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+  });
+}
+
 function assetOptions(env: Bindings): AssetOptions | undefined {
-  if (!env.FILES || !env.FILES_SIGNING_SECRET || !env.API_PUBLIC_URL) return undefined;
-  const files = signedFileStore({ bucket: env.FILES, secret: env.FILES_SIGNING_SECRET, publicUrl: env.API_PUBLIC_URL });
-  if (env.JOBS_MODE === 'mock') return { files, launcher: 'mock' };
+  const bucket = fileBucket(env);
+  if (!bucket || !env.FILES_SIGNING_SECRET || !env.API_PUBLIC_URL) return undefined;
+  const megabytes = Number(env.MAX_ASSET_MB);
+  const common = {
+    files: signedFileStore({ bucket, secret: env.FILES_SIGNING_SECRET, publicUrl: env.API_PUBLIC_URL }),
+    ...(Number.isFinite(megabytes) && megabytes > 0 ? { maxAssetBytes: Math.floor(megabytes * 1024 * 1024) } : {}),
+  };
+  if (env.JOBS_MODE === 'mock') return { ...common, launcher: 'mock' };
   if (env.JOBS_MODE === 'http' && env.CAD_WORKER_URL) {
-    return { files, launcher: httpLauncher({ url: env.CAD_WORKER_URL, ...(env.CAD_WORKER_TOKEN ? { token: env.CAD_WORKER_TOKEN } : {}) }) };
+    return { ...common, launcher: httpLauncher({ url: env.CAD_WORKER_URL, ...(env.CAD_WORKER_TOKEN ? { token: env.CAD_WORKER_TOKEN } : {}) }) };
   }
-  return { files, launcher: null };
+  return { ...common, launcher: null };
 }
 
 /** Point d'entrée Cloudflare Workers. */

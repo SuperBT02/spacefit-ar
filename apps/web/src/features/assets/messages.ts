@@ -1,5 +1,6 @@
 import type { ApiErrorCode, AssetRejection, AssetStatus, FileUnit, FurnitureKind } from '@spacefit/contracts';
 import type { ScaleAlert } from '@spacefit/core/import';
+import { maxAssetMegabytes } from './limits';
 
 /** Textes de l'import de fichiers CAO. Regroupés ici pour être traduits plus tard. */
 export const ASSET_TEXT = {
@@ -258,7 +259,7 @@ const ERRORS: Partial<Record<ApiErrorCode | 'network', string>> = {
   unauthenticated: 'Votre session a expiré. Reconnectez-vous.',
   not_found: 'Ce fichier est introuvable.',
   unsupported_format: 'Format non pris en charge. Formats acceptés : STEP, GLB, OBJ et STL.',
-  file_too_large: 'Ce fichier dépasse 200 Mo.',
+  file_too_large: `Ce fichier dépasse ${maxAssetMegabytes()} Mo.`,
   upload_missing: 'Le fichier n’est pas arrivé en entier. Renvoyez-le.',
   quota_reached: 'Le nombre de conversions du mois est atteint.',
   limit_reached: 'Le nombre maximal de fichiers est atteint pour cet atelier.',

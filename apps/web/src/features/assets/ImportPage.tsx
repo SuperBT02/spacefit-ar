@@ -1,4 +1,4 @@
-import { formatFromFileName, MAX_ASSET_BYTES, type Asset, type ListAssetsResponse } from '@spacefit/contracts';
+import { formatFromFileName, type Asset, type ListAssetsResponse } from '@spacefit/contracts';
 import { ChevronLeft, ChevronRight, FileBox, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
@@ -14,6 +14,7 @@ import { createAsset, listAssets, markUploaded, uploadFile } from './api';
 import { AssetStatusPill } from './components/AssetStatusPill';
 import { AssetThumb } from './components/AssetThumb';
 import { formatBytes, formatDeviation } from './format';
+import { maxAssetBytes } from './limits';
 import { ASSET_TEXT as T, assetError, DWG_REFUSAL, FBX_REFUSAL } from './messages';
 import { isWorking } from './useAsset';
 
@@ -80,7 +81,7 @@ export function ImportPage() {
       // Refus avant tout envoi : le DWG avec son conseil (EF-20), puis la taille.
       const format = formatFromFileName(file.name);
       if (!format.ok) return setMessage(format.reason === 'dwg' ? DWG_REFUSAL : format.reason === 'fbx' ? FBX_REFUSAL : assetError('unsupported_format'));
-      if (file.size > MAX_ASSET_BYTES) return setMessage(assetError('file_too_large'));
+      if (file.size > maxAssetBytes()) return setMessage(assetError('file_too_large'));
       if (file.size === 0) return setMessage('Ce fichier est vide.');
       setSending({ name: file.name, fraction: 0 });
       try {

@@ -137,6 +137,14 @@ describe('accepted files (EF-20)', () => {
     expect(backend.assets.size).toBe(0);
   });
 
+  it('applies a lower limit where the storage of the environment imposes one, and names it', async () => {
+    app = createApp(backend, { allowedOrigins: [], assets: { files, launcher: 'mock', maxAssetBytes: 50 * 1024 * 1024 } });
+    const refused = await call('POST', '/v1/assets', 'alice-token', { name: 'gros.step', sizeBytes: 50 * 1024 * 1024 + 1 });
+    expect(refused.status).toBe(413);
+    expect(JSON.stringify(await refused.json())).toContain('50 Mo');
+    expect((await call('POST', '/v1/assets', 'alice-token', { name: 'buffet.step', sizeBytes: 50 * 1024 * 1024 })).status).toBe(201);
+  });
+
   it('keeps the import closed when no storage or no converter is configured', async () => {
     app = createApp(backend, { allowedOrigins: [] });
     expect((await call('GET', '/v1/assets', 'alice-token')).status).toBe(503);

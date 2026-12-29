@@ -23,6 +23,10 @@ _TIMEOUT = 120
 _CHUNK = 1 << 20
 
 
+# Toujours annoncé : l'hébergeur de l'API refuse la signature par défaut d'urllib (Cloudflare, erreur 1010).
+_USER_AGENT = f"spacefit-cad/{VERSION}"
+
+
 def _check_url(url: str) -> str:
     if not isinstance(url, str) or not url.startswith(("http://", "https://")):
         raise ValueError("adresse refusée")
@@ -30,7 +34,7 @@ def _check_url(url: str) -> str:
 
 
 def _download(url: str, target: str, expected_bytes: int) -> None:
-    request = urllib.request.Request(_check_url(url), headers={"user-agent": f"spacefit-cad/{VERSION}"})
+    request = urllib.request.Request(_check_url(url), headers={"user-agent": _USER_AGENT})
     received = 0
     with urllib.request.urlopen(request, timeout=_TIMEOUT) as response, open(target, "wb") as handle:
         while chunk := response.read(_CHUNK):
@@ -44,7 +48,7 @@ def _download(url: str, target: str, expected_bytes: int) -> None:
 
 
 def _upload(url: str, data: bytes) -> None:
-    request = urllib.request.Request(_check_url(url), data=data, method="PUT", headers={"content-type": "application/octet-stream", "content-length": str(len(data))})
+    request = urllib.request.Request(_check_url(url), data=data, method="PUT", headers={"content-type": "application/octet-stream", "content-length": str(len(data)), "user-agent": _USER_AGENT})
     with urllib.request.urlopen(request, timeout=_TIMEOUT):
         pass
 
@@ -55,7 +59,7 @@ def _callback(payload: dict, report: dict) -> int:
         _check_url(payload["callbackUrl"]),
         data=body,
         method="POST",
-        headers={"content-type": "application/json", "authorization": f"Bearer {payload['callbackSecret']}"},
+        headers={"content-type": "application/json", "authorization": f"Bearer {payload['callbackSecret']}", "user-agent": _USER_AGENT},
     )
     try:
         with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
