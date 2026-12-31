@@ -24,6 +24,7 @@
     "test:integration": "node scripts/test-integration.mjs",
     "env:local": "node scripts/write-local-env.mjs",
     "admin:local": "node scripts/admin-local.mjs",
+    "code:local": "node scripts/code-local.mjs",
     "deploy:test": "node scripts/deploy-test.mjs",
     "test:e2e": "playwright test",
     "worker:cad:setup": "node scripts/worker-cad.mjs setup",
