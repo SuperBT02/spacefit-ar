@@ -29,7 +29,8 @@
     "test:e2e": "playwright test",
     "worker:cad:setup": "node scripts/worker-cad.mjs setup",
     "worker:cad": "node scripts/worker-cad.mjs serve",
-    "worker:cad:test": "node scripts/worker-cad.mjs test"
+    "worker:cad:test": "node scripts/worker-cad.mjs test",
+    "worker:render:test": "node scripts/worker-render-test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

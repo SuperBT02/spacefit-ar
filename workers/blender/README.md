@@ -3,8 +3,28 @@
 Rendu photoréaliste (EF-34) : Blender Cycles sur Modal. Les scripts `bpy` restent ici, séparés
 de l'application et non distribués (Blender est sous GPL).
 
-Le worker de production n'est pas encore écrit. Ce dossier contient l'essai qui a validé le
-choix du moteur.
+## Worker
+
+| Fichier | Rôle |
+| --- | --- |
+| `spacefit_render/recipe.py` | Lit la demande de l'API : tout ce qui sort des listes est refusé. Ambiances. |
+| `spacefit_render/camera.py` | Cadrage identique à celui de l'application, dans le repère de Blender. |
+| `spacefit_render/scene.py` | Seul module qui importe `bpy` : import du GLB, remesure, rendu Cycles, fond uni. |
+| `spacefit_render/job.py` | Télécharge le modèle, rend, vérifie les cotes, envoie l'image, rappelle l'API. |
+| `modal_app.py` | Déploiement sur Modal : GPU en région UE, plusieurs cartes acceptées. |
+
+Le worker ne redimensionne, ne déplace ni ne retouche le meuble. Si les cotes relues diffèrent
+des cotes annoncées de plus de la tolérance, ou si le modèle n'est pas posé au sol, aucune image
+ne sort. L'API refait ce contrôle de son côté.
+
+Tests sans Blender : `npm run worker:render:test`. Le rendu lui-même se vérifie sur Modal.
+
+Le worker n'est pas encore déployé : il ne sert qu'une API en ligne, et son déploiement se fait
+avec celui de la phase 5 sur la version de test (secret Modal `spacefit-render`, puis
+`RENDER_MODE=http`, `RENDER_WORKER_URL` et `RENDER_WORKER_TOKEN` côté API).
+
+Vérifié le 31/12/2026 sur Modal avec `scene.py` : quatre rendus (trois ambiances, trois angles),
+cotes relues identiques, 8 secondes environ par image sur un GPU A10.
 
 ## Essai du 31/12/2026
 
