@@ -1,7 +1,7 @@
 import { aiBudgetSchema, assistantEditResponseSchema, assistantStatusSchema, ORG_HEADER } from '@spacefit/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
-import { mockAssistant, type Assistant, type EditQuestion } from './assistant/assistant';
+import { mockAssistant, type Assistant, type EditQuestion, type MaterialsQuestion } from './assistant/assistant';
 import { MemoryBackend } from './testing/memoryBackend';
 
 const ALICE = { id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'alice@atelier-a.test' };
@@ -20,10 +20,15 @@ let backend: MemoryBackend;
 let orgA: string;
 let orgB: string;
 let seen: EditQuestion[];
+let seenMaterials: MaterialsQuestion[];
 let key = 0;
 
 /** Assistant d'essai : note ce qu'il reçoit, puis répond comme le mode simulé. */
 const spy: Assistant = {
+  async proposeMaterials(question) {
+    seenMaterials.push(question);
+    return mockAssistant.proposeMaterials(question);
+  },
   async proposeEdit(question) {
     seen.push(question);
     const reply = await mockAssistant.proposeEdit(question);
@@ -58,6 +63,7 @@ beforeEach(() => {
   orgA = backend.seedOrganization(ALICE, 'Atelier A', 'atelier-a');
   orgB = backend.seedOrganization(BOB, 'Atelier B', 'atelier-b');
   seen = [];
+  seenMaterials = [];
 });
 
 describe('assistant de cotes (EF-30 to EF-34)', () => {
@@ -82,7 +88,7 @@ describe('assistant de cotes (EF-30 to EF-34)', () => {
     expect(failed.status).toBe(503);
     expect(failed.code).toBe('assistant_unavailable');
     expect((await status('alice'))?.usage.used).toBe(0);
-    const crashed = await ask('alice', 'x', {}, {}, { proposeEdit: async () => Promise.reject(new Error('réseau')) });
+    const crashed = await ask('alice', 'x', {}, {}, { proposeEdit: async () => Promise.reject(new Error('réseau')), proposeMaterials: mockAssistant.proposeMaterials });
     expect(crashed.status).toBe(503);
     expect((await status('alice'))?.usage.used).toBe(0);
     expect(backend.aiTasks.every((task) => task.state === 'released')).toBe(true);
@@ -190,5 +196,61 @@ describe('admin: real cost, limits and ceiling of the assistant', () => {
     expect((await admin('GET', '/v1/admin/ai', 'alice')).status).toBe(404);
     expect((await admin('PUT', `/v1/admin/organizations/${orgA}/ai-limits`, 'alice', { assistant: 1000, renders: 1000 })).status).toBe(404);
     expect((await admin('PUT', '/v1/admin/ai/ceiling', 'bob', { ceilingUsd: 1000, reason: 'plus de budget' })).status).toBe(404);
+  });
+});
+
+describe('assistant on an imported file: materials only (EF-33)', () => {
+  const assetSheet = {
+    name: 'bibliotheque trame',
+    parts: [
+      { id: 'g1', name: 'Caisson', count: 12, material: null },
+      { id: 'g2', name: 'Porte', count: 3, material: 'Chêne clair' },
+    ],
+    materials: [
+      { id: 'walnut', label: 'Noyer huilé' },
+      { id: 'laque-noire', label: 'Laque noire' },
+    ],
+  };
+  const materials = async (token: string, request: string, assistant: Assistant = spy, sheetOverride: unknown = assetSheet) => {
+    key += 1;
+    const response = await app(assistant).request('/v1/workshop/assistant/materials', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ sheet: sheetOverride, request, idempotencyKey: `matieres-${String(key).padStart(4, '0')}` }),
+    });
+    const body: unknown = await response.json();
+    return { status: response.status, ok: response.ok ? assistantEditResponseSchema.parse(body) : null, code: (body as { error?: { code?: string } }).error?.code };
+  };
+
+  it('returns a plan made of part materials and counts the request', async () => {
+    const reply = await materials('alice', 'Passe-la en noyer huilé et monte-la à 2,30 m');
+    expect(reply.status).toBe(200);
+    expect(reply.ok?.plan.operations).toEqual([
+      { op: 'set_part_material', part: 'g1', material: 'walnut' },
+      { op: 'set_part_material', part: 'g2', material: 'walnut' },
+    ]);
+    expect(reply.ok?.usage.used).toBe(1);
+    expect(Object.keys(seenMaterials[0] ?? {}).sort()).toEqual(['request', 'sheet']);
+  });
+
+  it('never lets a dimension through, whatever the provider answers, and does not count that failure', async () => {
+    const rogue: Assistant = {
+      proposeEdit: mockAssistant.proposeEdit,
+      proposeMaterials: async () => ({
+        ok: true,
+        plan: { outcome: 'apply', operations: [{ op: 'set_part_material', part: 'g1', material: 'walnut' }, { op: 'set_param', key: 'h', mode: 'absolute', value: 230, unit: 'cm' }], message: 'Hauteur 230 cm.' },
+        usage: { model: 'claude-sonnet-5-6', inputTokens: 900, outputTokens: 80, costUsd: 0.0026 },
+      }),
+    };
+    const reply = await materials('alice', 'monte-la à 2,30 m', rogue);
+    expect(reply.status).toBe(503);
+    expect(reply.code).toBe('assistant_unavailable');
+    expect((await status('alice'))?.usage.used).toBe(0);
+  });
+
+  it('refuses a sheet that carries dimensions or more than part names and materials', async () => {
+    expect((await materials('alice', 'en noyer huilé', spy, { ...assetSheet, dimensions: { width: 1.8 } })).status).toBe(400);
+    expect((await materials('alice', 'en noyer huilé', spy, { ...assetSheet, parts: [] })).status).toBe(400);
+    expect((await materials('bob', 'matière inconnue')).ok?.plan.outcome).toBe('clarify');
   });
 });

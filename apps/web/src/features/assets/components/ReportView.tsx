@@ -10,6 +10,7 @@ import { usePrefsStore } from '@/stores/prefsStore';
 import { getAssetFile } from '../api';
 import { deviationValue, formatBytes, formatDeviation, formatMm, formatSeconds } from '../format';
 import { ASSET_TEXT as T, assetError, IGNORED_LABEL, NOTE_LABEL } from '../messages';
+import { AssetAssistantPanel } from '@/features/assistant/AssetAssistantPanel';
 import { useAssetCreation } from '../useAssetCreation';
 import { PartMaterials } from './PartMaterials';
 import { ProjectPicker } from './ProjectPicker';
@@ -178,6 +179,7 @@ export function ReportView({ orgId, asset }: ReportViewProps) {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_23rem] flex-col gap-3.5 lg:max-w-115">
+          {doc ? <AssetAssistantPanel orgId={orgId} doc={doc} parts={report.parts ?? []} onChange={setPartMaterial} /> : null}
           <section aria-labelledby="materials-title" className="sf-glass-strong sf-rise flex flex-col gap-3 rounded-[1.75rem] p-4 lg:p-5.5" style={{ animationDelay: '0.25s' }}>
             <h2 id="materials-title" className="text-[1.1875rem] font-semibold tracking-[-0.03em]">
               {T.materialsTitle}

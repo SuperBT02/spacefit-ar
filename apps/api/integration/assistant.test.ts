@@ -34,6 +34,7 @@ const sheet = {
 
 /** Le mode simulé, avec un coût, pour vérifier que la base le garde. */
 const priced: Assistant = {
+  proposeMaterials: mockAssistant.proposeMaterials,
   async proposeEdit(question) {
     const reply = await mockAssistant.proposeEdit(question);
     return reply.ok ? { ...reply, usage: { model: 'claude-sonnet-5-6', inputTokens: 2480, outputTokens: 150, costUsd: 0.00646 } } : reply;

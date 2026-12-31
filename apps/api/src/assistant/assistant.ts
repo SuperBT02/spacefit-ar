@@ -1,4 +1,5 @@
-import { editPlanSchema, type EditPlan, type FurnitureSheet } from '@spacefit/contracts';
+import { editPlanSchema, type AssetSheet, type EditPlan, type FurnitureSheet } from '@spacefit/contracts';
+import { MATERIALS_PLAN_JSON_SCHEMA, MATERIALS_SYSTEM_PROMPT, materialsUserMessage } from './materialsPrompt';
 import { EDIT_PLAN_JSON_SCHEMA, SYSTEM_PROMPT, userMessage } from './prompt';
 import { RECORDED_PLANS } from './recorded';
 
@@ -28,8 +29,16 @@ export interface AssistantUsage {
 /** `failed` : pas de plan exploitable ; la demande n'est alors pas décomptée (EF-34). */
 export type AssistantReply = { ok: true; plan: EditPlan; usage: AssistantUsage } | { ok: false; reason: 'unavailable' | 'unreadable' | 'refused'; usage: AssistantUsage | null };
 
+/** Demande de matières sur un fichier importé (EF-33). */
+export interface MaterialsQuestion {
+  sheet: AssetSheet;
+  request: string;
+}
+
 export interface Assistant {
   proposeEdit(question: EditQuestion): Promise<AssistantReply>;
+  /** Sur un fichier importé : un plan de matières seulement, jamais une cote. */
+  proposeMaterials(question: MaterialsQuestion): Promise<AssistantReply>;
 }
 
 /** Tarifs par million de jetons, en dollars (relevés le 29/12/2026). Un modèle absent d'ici ne peut pas être configuré. */
@@ -76,7 +85,13 @@ export function claudeAssistant(config: ClaudeConfig): Assistant {
   const send = config.fetch ?? fetch;
   const model = config.model !== undefined && config.model in MODEL_PRICES ? config.model : DEFAULT_ASSISTANT_MODEL;
 
-  async function ask(question: EditQuestion): Promise<AssistantReply> {
+  interface Prompt {
+    system: string;
+    user: string;
+    schema: object;
+  }
+
+  async function ask(prompt: Prompt): Promise<AssistantReply> {
     let response: Response;
     try {
       response = await send('https://api.anthropic.com/v1/messages', {
@@ -85,9 +100,9 @@ export function claudeAssistant(config: ClaudeConfig): Assistant {
         body: JSON.stringify({
           model,
           max_tokens: MAX_TOKENS,
-          system: SYSTEM_PROMPT,
-          messages: [{ role: 'user', content: userMessage(question.sheet, question.request, question.answerTo) }],
-          output_config: { effort: 'medium', format: { type: 'json_schema', schema: EDIT_PLAN_JSON_SCHEMA } },
+          system: prompt.system,
+          messages: [{ role: 'user', content: prompt.user }],
+          output_config: { effort: 'medium', format: { type: 'json_schema', schema: prompt.schema } },
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -117,21 +132,24 @@ export function claudeAssistant(config: ClaudeConfig): Assistant {
     return plan.success ? { ok: true, plan: plan.data, usage } : { ok: false, reason: 'unreadable', usage };
   }
 
+  // Une réponse illisible peut réussir au second envoi ; au-delà, la demande échoue sans être décomptée.
+  async function askTwice(prompt: Prompt): Promise<AssistantReply> {
+    const first = await ask(prompt);
+    if (first.ok || first.reason !== 'unreadable') return first;
+    const second = await ask(prompt);
+    if (second.usage === null || first.usage === null) return second;
+    const usage: AssistantUsage = {
+      model,
+      inputTokens: first.usage.inputTokens + second.usage.inputTokens,
+      outputTokens: first.usage.outputTokens + second.usage.outputTokens,
+      costUsd: Math.round((first.usage.costUsd + second.usage.costUsd) * 1e6) / 1e6,
+    };
+    return { ...second, usage };
+  }
+
   return {
-    // Une réponse illisible peut réussir au second envoi ; au-delà, la demande échoue sans être décomptée.
-    async proposeEdit(question) {
-      const first = await ask(question);
-      if (first.ok || first.reason !== 'unreadable') return first;
-      const second = await ask(question);
-      if (second.usage === null || first.usage === null) return second;
-      const usage: AssistantUsage = {
-        model,
-        inputTokens: first.usage.inputTokens + second.usage.inputTokens,
-        outputTokens: first.usage.outputTokens + second.usage.outputTokens,
-        costUsd: Math.round((first.usage.costUsd + second.usage.costUsd) * 1e6) / 1e6,
-      };
-      return { ...second, usage };
-    },
+    proposeEdit: (question) => askTwice({ system: SYSTEM_PROMPT, user: userMessage(question.sheet, question.request, question.answerTo), schema: EDIT_PLAN_JSON_SCHEMA }),
+    proposeMaterials: (question) => askTwice({ system: MATERIALS_SYSTEM_PROMPT, user: materialsUserMessage(question.sheet, question.request), schema: MATERIALS_PLAN_JSON_SCHEMA }),
   };
 }
 
@@ -150,6 +168,24 @@ export const mockAssistant: Assistant = {
     return {
       ok: true,
       plan: { outcome: 'clarify', operations: [], message: 'Mode simulé : seules les 20 demandes de l’essai ont une réponse enregistrée. Reprenez l’une d’elles.' },
+      usage: MOCK_USAGE,
+    };
+  },
+  // Matières : la première matière de la fiche nommée dans la demande va à tous les groupes.
+  async proposeMaterials({ sheet, request }) {
+    const text = request.toLowerCase();
+    if (text.includes('panne')) return { ok: false, reason: 'unavailable', usage: null };
+    const material = sheet.materials.find((candidate) => text.includes(candidate.label.toLowerCase()));
+    if (!material) {
+      return { ok: true, plan: { outcome: 'clarify', operations: [], message: 'Mode simulé : nommez une matière de votre palette, telle qu’elle y est écrite.' }, usage: MOCK_USAGE };
+    }
+    return {
+      ok: true,
+      plan: {
+        outcome: 'apply',
+        operations: sheet.parts.map((part) => ({ op: 'set_part_material' as const, part: part.id, material: material.id })),
+        message: `Tout le meuble passe en ${material.label.toLowerCase()}. Les cotes ne changent pas : ce meuble vient d’un fichier importé.`,
+      },
       usage: MOCK_USAGE,
     };
   },

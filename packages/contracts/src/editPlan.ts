@@ -122,3 +122,34 @@ export const assistantEditResponseSchema = z.object({
   usage: assistantUsageSchema,
 });
 export type AssistantEditResponse = z.infer<typeof assistantEditResponseSchema>;
+
+/**
+ * Fiche d'un fichier importé pour l'assistant (EF-33) : ses groupes de pièces et les matières
+ * permises. Aucune cote : sur un fichier importé, l'assistant ne change que les matières.
+ */
+export const assetSheetSchema = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  parts: z
+    .array(
+      z.strictObject({
+        /** Identifiant du groupe dans cette fiche (`g1`, `g2`…), pas celui du fichier. */
+        id: identifierSchema,
+        name: z.string().trim().min(1).max(60),
+        count: z.number().int().min(1).max(100_000),
+        /** Nom de la matière déjà choisie, ou `null` si la pièce est en gris neutre. */
+        material: z.string().trim().min(1).max(60).nullable(),
+      }),
+    )
+    .min(1)
+    .max(14),
+  /** Matières permises : la palette de l'atelier, ou la bibliothèque si elle est vide. */
+  materials: z.array(z.strictObject({ id: identifierSchema, label: z.string().trim().min(1).max(60) })).min(1).max(80),
+});
+export type AssetSheet = z.infer<typeof assetSheetSchema>;
+
+export const assistantMaterialsRequestSchema = z.strictObject({
+  sheet: assetSheetSchema,
+  request: z.string().trim().min(1).max(500),
+  idempotencyKey: z.string().regex(/^[a-zA-Z0-9_-]{8,120}$/),
+});
+export type AssistantMaterialsRequest = z.infer<typeof assistantMaterialsRequestSchema>;

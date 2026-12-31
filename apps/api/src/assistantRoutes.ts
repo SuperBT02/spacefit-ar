@@ -1,4 +1,6 @@
-import { assistantEditRequestSchema, type AssistantEditResponse, type AssistantStatus } from '@spacefit/contracts';
+import { assistantEditRequestSchema, assistantMaterialsRequestSchema, type AssistantEditResponse, type AssistantStatus } from '@spacefit/contracts';
+import type { Context } from 'hono';
+import type { AssistantReply } from './assistant/assistant';
 import type { Hono } from 'hono';
 import type { Assistant } from './assistant/assistant';
 import { fail, readJson, type Env } from './http';
@@ -18,14 +20,13 @@ export function registerAssistantRoutes(app: Hono<Env>, assistant: Assistant | u
     return c.json({ enabled: assistant !== undefined, usage } satisfies AssistantStatus);
   });
 
-  app.post('/v1/workshop/assistant/edit', async (c) => {
-    const body = assistantEditRequestSchema.safeParse(await readJson(c));
-    if (!body.success) return fail(c, 400, 'invalid_request', 'Demande illisible.');
+  /** Réserve, interroge, solde : une panne après la réservation ne coûte pas une demande. */
+  async function run(c: Context<Env>, idempotencyKey: string, followUp: string | undefined, propose: (assistant: Assistant) => Promise<AssistantReply>): Promise<Response> {
     if (!assistant) return fail(c, 503, 'assistant_unavailable', 'L’assistant n’est pas disponible dans cet environnement.');
     const data = c.get('data').assistant;
     const orgId = c.get('org').id;
 
-    const reserved = await data.reserve(orgId, body.data.idempotencyKey, body.data.followUp);
+    const reserved = await data.reserve(orgId, idempotencyKey, followUp);
     if (!reserved.ok) {
       switch (reserved.reason) {
         case 'quota_reached':
@@ -39,10 +40,9 @@ export function registerAssistantRoutes(app: Hono<Env>, assistant: Assistant | u
       }
     }
 
-    // Quoi qu'il arrive après la réservation, elle est soldée : une panne ne coûte pas une demande.
-    let reply: Awaited<ReturnType<Assistant['proposeEdit']>>;
+    let reply: AssistantReply;
     try {
-      reply = await assistant.proposeEdit({ sheet: body.data.sheet, request: body.data.request, answerTo: body.data.answerTo });
+      reply = await propose(assistant);
     } catch (error) {
       console.error(error);
       reply = { ok: false, reason: 'unavailable', usage: null };
@@ -60,5 +60,25 @@ export function registerAssistantRoutes(app: Hono<Env>, assistant: Assistant | u
     const usage = await data.usage(orgId);
     if (!usage) return fail(c, 403, 'forbidden', 'Organisation inaccessible.');
     return c.json({ task: reserved.task, plan: reply.plan, usage } satisfies AssistantEditResponse);
+  }
+
+  app.post('/v1/workshop/assistant/edit', async (c) => {
+    const body = assistantEditRequestSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Demande illisible.');
+    const { sheet, request, answerTo } = body.data;
+    return run(c, body.data.idempotencyKey, body.data.followUp, (ai) => ai.proposeEdit({ sheet, request, answerTo }));
+  });
+
+  /** Fichier importé (EF-33) : le plan ne peut porter que des matières ; l'exécuteur du navigateur le vérifie encore. */
+  app.post('/v1/workshop/assistant/materials', async (c) => {
+    const body = assistantMaterialsRequestSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Demande illisible.');
+    const { sheet, request } = body.data;
+    return run(c, body.data.idempotencyKey, undefined, async (ai) => {
+      const reply = await ai.proposeMaterials({ sheet, request });
+      // Deuxième barrière : une réponse qui toucherait autre chose qu'une matière est traitée comme illisible.
+      if (reply.ok && reply.plan.operations.some((operation) => operation.op !== 'set_part_material')) return { ok: false, reason: 'unreadable', usage: reply.usage };
+      return reply;
+    });
   });
 }

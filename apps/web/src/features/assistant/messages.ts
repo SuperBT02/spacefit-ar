@@ -5,12 +5,12 @@ import type { ParametricModel } from '@/features/configurator/types';
 
 /** Textes de l'assistant de cotes. Les réglages d'un modèle sont en cm : l'affichage passe par `core/units`. */
 
-const labelOf = (model: ParametricModel, key: string): string => model.params.find((param) => param.key === key)?.label ?? key;
-const isLength = (model: ParametricModel, key: string): boolean => model.params.find((param) => param.key === key)?.kind === 'length';
-const amount = (model: ParametricModel, key: string, value: number): string => (isLength(model, key) ? formatLength(cm(value)) : String(value));
+const labelOf = (model: ParametricModel | null, key: string): string => model?.params.find((param) => param.key === key)?.label ?? key;
+const isLength = (model: ParametricModel | null, key: string): boolean => model?.params.find((param) => param.key === key)?.kind === 'length';
+const amount = (model: ParametricModel | null, key: string, value: number): string => (isLength(model, key) ? formatLength(cm(value)) : String(value));
 
-/** Pourquoi le plan de l'assistant a été écarté, en une phrase pour l'artisan. */
-export function describeRejection(model: ParametricModel, error: EditPlanError): string {
+/** Pourquoi le plan de l'assistant a été écarté, en une phrase pour l'artisan. `model` : absent pour un fichier importé. */
+export function describeRejection(model: ParametricModel | null, error: EditPlanError): string {
   switch (error.code) {
     case 'off_step':
       return `« ${labelOf(model, error.key)} » se règle par pas de ${formatLength(cm(error.step))} : ${formatLength(cm(error.value))} n’est pas possible.`;
@@ -59,6 +59,10 @@ export const ASSISTANT_TEXT = {
   rejected: 'L’assistant a proposé un changement impossible. Rien n’a été modifié.',
   intact: 'Le meuble est intact.',
   applied: 'Modification appliquée.',
+  assetIntro: 'Sur un fichier importé, l’assistant change les matières, pièce par pièce. Les cotes restent celles du fichier d’origine.',
+  applyMaterials: 'Appliquer les matières',
+  cancelMaterials: 'Annuler',
+  materialsApplied: 'Matières appliquées.',
   disabled: 'L’assistant n’est pas disponible dans cet environnement.',
 } as const;
 
