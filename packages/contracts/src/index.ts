@@ -9,3 +9,4 @@ export * from './domains';
 export * from './materials';
 export * from './showcase';
 export * from './guide';
+export * from './editPlan';
