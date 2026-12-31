@@ -36,6 +36,9 @@ import type {
   AiBudget,
   AiLimits,
   AssistantUsage,
+  Render,
+  RenderRecipe,
+  RenderUsage,
   GuideState,
   GuideUpdateRequest,
   Organization,
@@ -77,6 +80,7 @@ export interface UserData {
   admin: AdminData;
   guide: GuideData;
   assistant: AssistantData;
+  renders: RenderData;
   showcase: ShowcaseData;
   branding: BrandingData;
   listCreations(orgId: string): Promise<CreationSummary[]>;
@@ -227,8 +231,33 @@ export type JobReportOutcome = 'recorded' | 'duplicate' | 'expired' | 'not_found
  * Seule écriture faite sans session : le résultat d'un job. Le droit vient du secret du job,
  * vérifié par la base ; l'API n'a toujours aucun droit propre.
  */
+export type RenderReportOutcome = 'ok' | 'duplicate' | 'expired' | 'not_found';
+
 export interface WorkerData {
   reportJob(jobId: string, secret: string, succeeded: boolean, result: Record<string, unknown>): Promise<JobReportOutcome>;
+  /** Résultat d'un rendu, écrit sans session avec le secret du rendu. */
+  reportRender(renderId: string, secret: string, succeeded: boolean, result: { reason?: string; computeSeconds: number; costUsd: number; outputBytes?: number }): Promise<RenderReportOutcome>;
+}
+
+/** Rendus photoréalistes de l'atelier (EF-34) : réserver, lancer, lire. Les clés de stockage viennent de la base. */
+export interface StoredRender {
+  render: Render;
+  orgId: string;
+  inputKey: string;
+  outputKey: string;
+}
+
+export interface RenderData {
+  usage(orgId: string): Promise<RenderUsage | null>;
+  list(orgId: string): Promise<Render[] | null>;
+  create(
+    orgId: string,
+    input: { idempotencyKey: string; label: string; recipe: RenderRecipe; dimensions: Dimensions },
+  ): Promise<{ ok: true; render: Render; inputKey: string } | { ok: false; reason: 'duplicate' | 'quota_reached' | 'paused' | 'forbidden' | 'invalid' }>;
+  /** Lance le rendu, une seule fois : tire le secret du worker. */
+  start(renderId: string): Promise<{ ok: true; render: Render; secret: string; inputKey: string; outputKey: string; deadlineAt: string } | { ok: false; reason: 'not_found' | 'not_ready' }>;
+  /** Un rendu d'un atelier de l'appelant, ou `null`. */
+  get(renderId: string): Promise<StoredRender | null>;
 }
 
 /* ── Vitrine publique et demandes de devis (phase 4) ─────────────────────────────────── */

@@ -32,6 +32,8 @@ const added = [
   ...(has('JOBS_MODE') ? [] : ['JOBS_MODE=mock']),
   // Assistant de cotes : réponses enregistrées, sans appel ni dépense, tant qu'on n'a pas choisi `claude`.
   ...(has('ASSISTANT_MODE') ? [] : ['ASSISTANT_MODE=mock']),
+  // Rendu photoréaliste : simulé (aucun calcul) tant qu'on n'a pas choisi `http` et un worker.
+  ...(has('RENDER_MODE') ? [] : ['RENDER_MODE=mock']),
 ];
 writeFileSync(
   'apps/api/.dev.vars',

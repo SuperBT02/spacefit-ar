@@ -31,3 +31,9 @@ ASSISTANT_MODE=mock
 # ANTHROPIC_API_KEY=sk-ant-...
 # Modèle, parmi ceux dont le tarif est connu de l'API. Par défaut : claude-sonnet-5-6, retenu par l'essai.
 # ASSISTANT_MODEL=claude-sonnet-5-6
+
+# Rendu photoréaliste (phase 5). `mock` : rendu simulé, sans calcul. `http` : worker Blender à
+# l'adresse ci-dessous (Modal). Absent : les rendus sont fermés. Le stockage est celui de l'import.
+RENDER_MODE=mock
+# RENDER_WORKER_URL=https://…modal.run/jobs
+# RENDER_WORKER_TOKEN=

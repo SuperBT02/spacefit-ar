@@ -189,3 +189,8 @@ export function originalKey(orgId: string, assetId: string, format: string): str
 export function derivativeKey(orgId: string, assetId: string, kind: 'preview' | 'web' | 'mobile' | 'usdz'): string {
   return `org/${orgId}/assets/${assetId}/${kind}.${kind === 'usdz' ? 'usdz' : 'glb'}`;
 }
+
+/** Clés de stockage d'un rendu : le modèle envoyé et l'image rendue. Les mêmes que celles que calcule la base. */
+export function renderKey(orgId: string, renderId: string, file: 'model' | 'image'): string {
+  return `org/${orgId}/renders/${renderId}/${file === 'model' ? 'model.glb' : 'image.png'}`;
+}

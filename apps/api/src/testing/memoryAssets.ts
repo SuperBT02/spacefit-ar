@@ -186,7 +186,7 @@ export function memoryAssets(host: AssetHost, user: AuthUser): AssetData {
   };
 }
 
-export function memoryWorker(host: AssetHost): WorkerData {
+export function memoryWorker(host: AssetHost): Pick<WorkerData, 'reportJob'> {
   return {
     reportJob: async (jobId, secret, succeeded, result): Promise<JobReportOutcome> => {
       const job = host.jobs.get(jobId);

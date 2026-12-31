@@ -1,5 +1,6 @@
-import type { AdminOrganization, AiBudget, AiLimits, AssistantUsage, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
+import type { AdminOrganization, AiBudget, AiLimits, AssistantUsage, Render, RenderUsage, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
+import { renderKey } from '../files';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
 import { brandOf, domainOf, memoryBranding, memoryPublic, memoryShowcase, type MemoryQuote, type MemoryShowcaseItem, type ShowcaseHost } from './memoryShowcase';
@@ -43,6 +44,10 @@ export class MemoryBackend implements Backend {
   readonly guestGuides = new Set<string>();
   /** Tâches de l'assistant, comme la table `ai_tasks`. */
   readonly aiTasks: { id: string; orgId: string; userId: string; key: string; secret: string; state: 'reserved' | 'confirmed' | 'released'; counted: boolean; follows: string | null; outcome: string | null; costUsd: number }[] = [];
+  /** Rendus, comme la table `renders`. */
+  readonly renderRows: { render: Render; orgId: string; key: string; secret: string | null; costUsd: number }[] = [];
+  /** Rendus autorisés par atelier et par mois (20 dans la base). */
+  renderLimit = 20;
   /** Demandes à l'assistant autorisées par atelier et par mois (50 dans la base). */
   assistantLimit = 50;
   /** Limites réglées par l'administrateur pour un atelier. */
@@ -56,7 +61,7 @@ export class MemoryBackend implements Backend {
   private clock = Date.parse('2026-12-24T12:00:00Z');
 
   private aiBudget(): AiBudget {
-    const spent = this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0);
+    const spent = this.aiSpent();
     return {
       ceilingUsd: this.aiCeilingUsd,
       spentUsd: Math.round(spent * 100) / 100,
@@ -79,8 +84,34 @@ export class MemoryBackend implements Backend {
     };
   }
 
+  private aiSpent(): number {
+    return this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0) + this.renderRows.reduce((sum, row) => sum + row.costUsd, 0);
+  }
+
+  private renderUsage(orgId: string): RenderUsage {
+    return {
+      limit: this.aiLimits.get(orgId)?.renders ?? this.renderLimit,
+      used: this.renderRows.filter((row) => row.orgId === orgId && (row.render.state === 'queued' || row.render.state === 'succeeded')).length,
+      paused: this.aiSpent() >= this.aiCeilingUsd,
+      resumesAt: '2027-01-01T00:00:00+00:00',
+    };
+  }
+
+  /** Résultat d'un rendu, comme `render_report`. */
+  reportRender: WorkerData['reportRender'] = async (renderId, secret, succeeded, result) => {
+    const row = this.renderRows.find((candidate) => candidate.render.id === renderId);
+    if (!row || row.secret === null || row.secret !== secret) return 'not_found';
+    if (row.render.state !== 'queued') return 'duplicate';
+    row.render.state = succeeded ? 'succeeded' : 'failed';
+    row.render.error = succeeded ? '' : (result.reason ?? 'failed');
+    row.render.sizeBytes = succeeded ? (result.outputBytes ?? null) : null;
+    row.render.finishedAt = new Date(this.clock).toISOString();
+    row.costUsd = result.costUsd;
+    return 'ok';
+  };
+
   private assistantUsage(orgId: string): AssistantUsage {
-    const spent = this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0);
+    const spent = this.aiSpent();
     return {
       limit: this.aiLimits.get(orgId)?.assistant ?? this.assistantLimit,
       used: this.aiTasks.filter((task) => task.orgId === orgId && task.counted && task.state !== 'released').length,
@@ -122,7 +153,7 @@ export class MemoryBackend implements Backend {
 
   /** Résultat d'un job : aucune session, le secret du job fait foi. */
   get worker(): WorkerData {
-    return memoryWorker(this.assetHost(() => null, () => new Date((this.clock += 1000)).toISOString()));
+    return { ...memoryWorker(this.assetHost(() => null, () => new Date((this.clock += 1000)).toISOString())), reportRender: this.reportRender };
   }
 
   addUser(token: string, user: AuthUser): void {
@@ -418,6 +449,33 @@ export class MemoryBackend implements Backend {
           if (request.action === 'restart') Object.assign(state, { seen: [], stopped: false });
           this.guides.set(key, state);
           return structuredClone(state);
+        },
+      },
+      renders: {
+        usage: async (orgId) => (memberOrg(orgId) ? this.renderUsage(orgId) : null),
+        list: async (orgId) => (memberOrg(orgId) ? this.renderRows.filter((row) => row.orgId === orgId).map((row) => structuredClone(row.render)).reverse() : null),
+        create: async (orgId, input) => {
+          if (!memberOrg(orgId)) return { ok: false, reason: 'forbidden' };
+          if (this.renderRows.some((row) => row.orgId === orgId && row.key === input.idempotencyKey)) return { ok: false, reason: 'duplicate' };
+          const usage = this.renderUsage(orgId);
+          if (usage.paused) return { ok: false, reason: 'paused' };
+          if (usage.used >= usage.limit) return { ok: false, reason: 'quota_reached' };
+          const id = crypto.randomUUID();
+          const render: Render = { id, label: input.label, recipe: input.recipe, dimensions: input.dimensions, state: 'queued', error: '', sizeBytes: null, createdAt: now(), finishedAt: null };
+          this.renderRows.push({ render, orgId, key: input.idempotencyKey, secret: null, costUsd: 0 });
+          return { ok: true, render: structuredClone(render), inputKey: renderKey(orgId, id, 'model') };
+        },
+        start: async (renderId) => {
+          const row = this.renderRows.find((candidate) => candidate.render.id === renderId);
+          if (!row || !memberOrg(row.orgId)) return { ok: false, reason: 'not_found' };
+          if (row.render.state !== 'queued' || row.secret !== null) return { ok: false, reason: 'not_ready' };
+          row.secret = crypto.randomUUID() + crypto.randomUUID();
+          return { ok: true, render: structuredClone(row.render), secret: row.secret, inputKey: renderKey(row.orgId, renderId, 'model'), outputKey: renderKey(row.orgId, renderId, 'image'), deadlineAt: new Date(this.clock + 20 * 60_000).toISOString() };
+        },
+        get: async (renderId) => {
+          const row = this.renderRows.find((candidate) => candidate.render.id === renderId);
+          if (!row || !memberOrg(row.orgId)) return null;
+          return { render: structuredClone(row.render), orgId: row.orgId, inputKey: renderKey(row.orgId, renderId, 'model'), outputKey: renderKey(row.orgId, renderId, 'image') };
         },
       },
       assistant: {

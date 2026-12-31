@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
 import { supabaseAdmin } from './supabaseAdmin';
 import { supabaseAssets, supabaseWorker } from './supabaseAssets';
+import { supabaseRenders } from './supabaseRenders';
 import { supabaseProjects } from './supabaseProjects';
 import { supabaseBranding, supabasePublic, supabaseShowcase } from './supabaseShowcase';
 
@@ -144,6 +145,7 @@ function userData(client: SupabaseClient): UserData {
         if (error) throw new DatabaseError('settle_assistant', error);
       },
     },
+    renders: supabaseRenders(client),
     showcase: supabaseShowcase(client),
     branding: supabaseBranding(client),
 

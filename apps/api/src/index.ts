@@ -4,6 +4,7 @@ import type { AssetOptions } from './assetRoutes';
 import { signedFileStore, type Bucket } from './files';
 import { httpLauncher } from './jobs';
 import { noMailer, resendMailer } from './mailer';
+import { httpRenderLauncher, type RenderLauncher } from './renderRoutes';
 import { s3Bucket } from './s3Bucket';
 import { supabaseBackend } from './supabaseBackend';
 
@@ -37,6 +38,11 @@ interface Bindings {
   CAD_WORKER_URL?: string;
   /** Jeton d'accès au convertisseur (secret). */
   CAD_WORKER_TOKEN?: string;
+  /** `mock` : rendu simulé. `http` : worker Blender à `RENDER_WORKER_URL`. Absent : rendus fermés. */
+  RENDER_MODE?: string;
+  RENDER_WORKER_URL?: string;
+  /** Jeton d'accès au worker de rendu (secret). */
+  RENDER_WORKER_TOKEN?: string;
   /** Clé de l'API Claude (secret). Jamais dans le dépôt ni côté navigateur. */
   ANTHROPIC_API_KEY?: string;
   /** `mock` : réponses enregistrées, sans appel. `claude` : appels réels, si la clé est là. Absent : assistant fermé. */
@@ -77,6 +83,15 @@ function assetOptions(env: Bindings): AssetOptions | undefined {
   return { ...common, launcher: null };
 }
 
+/** Moteur de rendu, ou rien si l'environnement n'est pas réglé. */
+function rendererOf(env: Bindings): RenderLauncher | 'mock' | undefined {
+  if (env.RENDER_MODE === 'mock') return 'mock';
+  if (env.RENDER_MODE === 'http' && env.RENDER_WORKER_URL) {
+    return httpRenderLauncher({ url: env.RENDER_WORKER_URL, ...(env.RENDER_WORKER_TOKEN ? { token: env.RENDER_WORKER_TOKEN } : {}) });
+  }
+  return undefined;
+}
+
 /** Assistant de cotes, ou rien si l'environnement n'est pas réglé. Une clé seule ne suffit pas : le mode se choisit. */
 function assistantOf(env: Bindings): Assistant | undefined {
   if (env.ASSISTANT_MODE === 'mock') return mockAssistant;
@@ -89,6 +104,7 @@ export default {
   fetch(request: Request, env: Bindings): Response | Promise<Response> {
     const assets = assetOptions(env);
     const assistant = assistantOf(env);
+    const renderer = rendererOf(env);
     const app = createApp(supabaseBackend({ url: env.SUPABASE_URL, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }), {
       allowedOrigins: (env.ALLOWED_ORIGINS ?? '')
         .split(',')
@@ -98,6 +114,7 @@ export default {
       ...(env.WEB_APP_URL ? { webUrl: env.WEB_APP_URL } : {}),
       ...(assets ? { assets } : {}),
       ...(assistant ? { assistant } : {}),
+      ...(renderer ? { renderer } : {}),
       domains: { ...(env.BASE_DOMAIN ? { baseDomain: env.BASE_DOMAIN } : {}), ...(env.DOMAIN_CNAME_TARGET ? { cnameTarget: env.DOMAIN_CNAME_TARGET } : {}) },
     });
     return app.fetch(request);

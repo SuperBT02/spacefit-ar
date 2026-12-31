@@ -36,6 +36,10 @@ export const API_ERROR_CODES = [
   'assistant_quota_reached',
   'assistant_paused',
   'assistant_unavailable',
+  // Rendus photoréalistes (phase 5)
+  'render_quota_reached',
+  'renders_paused',
+  'renderer_unavailable',
   // Matières de l'atelier
   'material_not_in_palette',
   'internal',

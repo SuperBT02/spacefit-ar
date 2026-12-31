@@ -23,6 +23,7 @@ import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
 import { registerBrandRoutes } from './brandRoutes';
 import { registerDomainRoutes, type DomainOptions } from './domainRoutes';
 import { registerProjectRoutes } from './projectRoutes';
+import { registerRenderRoutes, type RenderLauncher } from './renderRoutes';
 import { registerShowcaseRoutes } from './showcaseRoutes';
 
 export interface AppOptions {
@@ -36,6 +37,8 @@ export interface AppOptions {
   assets?: AssetOptions;
   /** Domaine de la plateforme et cible DNS des domaines d'ateliers. Absents : sous-domaines et domaines propres inactifs. */
   domains?: DomainOptions;
+  /** Moteur de rendu photoréaliste ; il partage le stockage des fichiers importés. Absent : les rendus sont fermés (503). */
+  renderer?: RenderLauncher | 'mock';
   /** Assistant de cotes. Absent : la demande écrite est fermée (503). */
   assistant?: Assistant;
   /** Horloge de l'espace admin, remplaçable dans les tests. */
@@ -99,7 +102,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   /* ── Organisation active ───────────────────────────────────────────────────────────── */
 
   // Phase de test : aucune route ne crée d'atelier hors de l'espace admin (`/v1/admin/organizations`).
-  const ORG_PATHS = ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*', '/v1/activity', '/v1/workshop/*', '/v1/showcase', '/v1/showcase/*', '/v1/quotes', '/v1/quotes/*'];
+  const ORG_PATHS = ['/v1/creations', '/v1/creations/*', '/v1/projects', '/v1/projects/*', '/v1/assets', '/v1/assets/*', '/v1/activity', '/v1/workshop/*', '/v1/renders', '/v1/renders/*', '/v1/showcase', '/v1/showcase/*', '/v1/quotes', '/v1/quotes/*'];
   for (const path of ORG_PATHS) app.use(path, requireOrganization);
 
   async function requireOrganization(c: Context<Env>, next: () => Promise<void>): Promise<Response | void> {
@@ -224,6 +227,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   registerDomainRoutes(app, backend, options.domains ?? {});
   registerAssetRoutes(app, backend, options.assets);
   registerAssistantRoutes(app, options.assistant);
+  registerRenderRoutes(app, backend, options.assets ? { files: options.assets.files, launcher: options.renderer ?? null } : undefined);
 
   return app;
 }

@@ -1,4 +1,5 @@
 import { assetSchema, derivativeKindSchema } from '@spacefit/contracts';
+import { supabaseRenderReport } from './supabaseRenders';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { AssetData, AssetFailure, AssetResult, AssetStep, JobReportOutcome, LaunchedJob, StoredAsset, WorkerData } from './ports';
@@ -115,6 +116,7 @@ export function supabaseAssets(client: SupabaseClient): AssetData {
 /** Résultat d'un job, sans session : la base vérifie le secret du job. */
 export function supabaseWorker(anonymous: SupabaseClient): WorkerData {
   return {
+    reportRender: supabaseRenderReport(anonymous),
     async reportJob(jobId, secret, succeeded, result): Promise<JobReportOutcome> {
       const { data, error } = await anonymous.rpc('job_report', { target_job: jobId, secret, succeeded, result });
       if (error?.code === 'SF404' || error?.code === '22P02') return 'not_found';
