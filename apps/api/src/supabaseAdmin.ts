@@ -1,4 +1,6 @@
 import {
+  aiBudgetSchema,
+  aiLimitsSchema,
   adminContentSchema,
   adminOrganizationDetailSchema,
   adminOrganizationSchema,
@@ -94,6 +96,13 @@ export function supabaseAdmin(client: SupabaseClient): AdminData {
         }),
         adminOrganizationSchema,
       ),
+    aiBudget: () => read('adminAiBudget', client.rpc('admin_ai_budget'), aiBudgetSchema),
+    setAiLimits: (orgId, limits) =>
+      read('adminSetAiLimits', client.rpc('admin_set_ai_limits', { target_org: orgId, assistant: limits.assistant, renders: limits.renders }), aiLimitsSchema),
+    async setAiCeiling(ceilingUsd, reason) {
+      const set = await read('adminSetAiCeiling', client.rpc('admin_set_ai_ceiling', { ceiling_usd: ceilingUsd, why: reason }), z.number());
+      return set.ok ? read('adminAiBudget', client.rpc('admin_ai_budget'), aiBudgetSchema) : set;
+    },
     invite: (orgId, email, role) =>
       read('adminInvite', client.rpc('admin_invite', { target_org: orgId, invite_email: email, invite_role: role }), adminOrganizationSchema),
     openContent: (orgId, reason) => read('adminOpenContent', client.rpc('admin_open_content', { target_org: orgId, why: reason }), adminContentSchema),

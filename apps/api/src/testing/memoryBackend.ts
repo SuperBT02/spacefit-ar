@@ -1,4 +1,4 @@
-import type { AdminOrganization, AssistantUsage, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
+import type { AdminOrganization, AiBudget, AiLimits, AssistantUsage, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
@@ -45,6 +45,8 @@ export class MemoryBackend implements Backend {
   readonly aiTasks: { id: string; orgId: string; userId: string; key: string; secret: string; state: 'reserved' | 'confirmed' | 'released'; counted: boolean; follows: string | null; outcome: string | null; costUsd: number }[] = [];
   /** Demandes à l'assistant autorisées par atelier et par mois (50 dans la base). */
   assistantLimit = 50;
+  /** Limites réglées par l'administrateur pour un atelier. */
+  readonly aiLimits = new Map<string, AiLimits>();
   /** Plafond de dépense du mois, en dollars (50 dans la base). */
   aiCeilingUsd = 50;
   /** Conversions autorisées par organisation (50 dans la base). */
@@ -53,10 +55,34 @@ export class MemoryBackend implements Backend {
   deniedByDatabase = 0;
   private clock = Date.parse('2026-12-24T12:00:00Z');
 
+  private aiBudget(): AiBudget {
+    const spent = this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0);
+    return {
+      ceilingUsd: this.aiCeilingUsd,
+      spentUsd: Math.round(spent * 100) / 100,
+      paused: spent >= this.aiCeilingUsd,
+      resumesAt: '2027-01-01T00:00:00+00:00',
+      organizations: [...this.organizations.values()].map((organization) => {
+        const tasks = this.aiTasks.filter((task) => task.orgId === organization.id);
+        const limits = this.aiLimits.get(organization.id);
+        return {
+          id: organization.id,
+          name: organization.name,
+          status: organization.status,
+          assistantLimit: limits?.assistant ?? this.assistantLimit,
+          renderLimit: limits?.renders ?? 20,
+          assistantUsed: tasks.filter((task) => task.counted && task.state !== 'released').length,
+          failed: tasks.filter((task) => task.state === 'released').length,
+          costUsd: Math.round(tasks.reduce((sum, task) => sum + task.costUsd, 0) * 100) / 100,
+        };
+      }),
+    };
+  }
+
   private assistantUsage(orgId: string): AssistantUsage {
     const spent = this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0);
     return {
-      limit: this.assistantLimit,
+      limit: this.aiLimits.get(orgId)?.assistant ?? this.assistantLimit,
       used: this.aiTasks.filter((task) => task.orgId === orgId && task.counted && task.state !== 'released').length,
       paused: spent >= this.aiCeilingUsd,
       resumesAt: '2027-01-01T00:00:00+00:00',
@@ -281,6 +307,21 @@ export class MemoryBackend implements Backend {
           organization.limits = limits;
           this.audit('limits', organization, 'Limites modifiées.');
           return { ok: true, value: this.adminView(organization) };
+        }),
+      aiBudget: () => guard(() => ({ ok: true, value: this.aiBudget() })),
+      setAiLimits: (orgId, limits) =>
+        guard(() => {
+          const organization = org(orgId);
+          if (!organization) return notFound;
+          this.aiLimits.set(orgId, limits);
+          this.audit('limits', organization, 'Limites de l’assistant et des rendus modifiées.');
+          return { ok: true, value: limits };
+        }),
+      setAiCeiling: (ceilingUsd, reason) =>
+        guard(() => {
+          this.aiCeilingUsd = ceilingUsd;
+          this.audit('limits', null, 'Plafond de l’assistant et des rendus modifié.', reason);
+          return { ok: true, value: this.aiBudget() };
         }),
       invite: (orgId, email, role) =>
         guard(() => {

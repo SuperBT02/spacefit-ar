@@ -1,6 +1,7 @@
 import type { UsagePeriod, UsageRow } from '@spacefit/contracts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { AiBudgetPanel } from './AiBudgetPanel';
 import { fetchUsage } from './api';
 import { Notice, NUM, PageTitle, PANEL, Pill, Segmented, SectionTitle, ShareBar, TD, TH } from './components/AdminParts';
 import { AdminScreen } from './components/AdminScreen';
@@ -131,6 +132,8 @@ export function UsagePage() {
       </section>
 
       <p className="text-xs leading-snug text-[var(--sf-soft)]">{T.usageNote}</p>
+
+      <AiBudgetPanel />
     </AdminScreen>
   );
 }

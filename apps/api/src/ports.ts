@@ -33,6 +33,8 @@ import type {
   Door,
   Guest,
   GuestProject,
+  AiBudget,
+  AiLimits,
   AssistantUsage,
   GuideState,
   GuideUpdateRequest,
@@ -353,6 +355,10 @@ export interface AdminData {
   openContent(orgId: string, reason: string): Promise<AdminResult<AdminContent>>;
   content(orgId: string): Promise<AdminResult<AdminContent>>;
   log(kind: AuditKind | null, limit: number): Promise<AdminResult<AuditLine[]>>;
+  /** Dépense réelle du mois pour l'assistant et les rendus, et usage par atelier. */
+  aiBudget(): Promise<AdminResult<AiBudget>>;
+  setAiLimits(orgId: string, limits: AiLimits): Promise<AdminResult<AiLimits>>;
+  setAiCeiling(ceilingUsd: number, reason: string): Promise<AdminResult<AiBudget>>;
   domain(orgId: string): Promise<AdminResult<WorkshopDomain>>;
   setDomainAllowed(orgId: string, allowed: boolean): Promise<AdminResult<WorkshopDomain>>;
   /** Met le domaine demandé en service, ou l'en retire. */

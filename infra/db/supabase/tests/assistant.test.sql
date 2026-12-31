@@ -107,11 +107,14 @@ select throws_ok($$ select public.reserve_assistant('a0000000-0000-0000-0000-000
 /* ── Administrateur : coût réel, limites, plafond ────────────────────────────────────── */
 
 select pg_temp.login('99999999-0000-0000-0000-000000000009', 'aal2');
-select is(public.admin_ai_budget() ->> 'spentUsd', '0.03', 'la dépense du mois additionne le coût réel, échecs compris');
-select is(public.admin_ai_budget() -> 'organizations' -> 0 ->> 'assistantUsed', '3', 'l''administrateur lit l''usage de chaque atelier');
+-- La base locale peut contenir d'autres ateliers : on lit la ligne de l'atelier A.
+create function pg_temp.budget_row(target uuid) returns jsonb language sql as $$
+  select item from jsonb_array_elements(public.admin_ai_budget() -> 'organizations') as item where item ->> 'id' = target::text $$;
+select is(pg_temp.budget_row('a0000000-0000-0000-0000-00000000000a') ->> 'costUsd', '0.03', 'le coût du mois additionne le coût réel, échecs compris');
+select is(pg_temp.budget_row('a0000000-0000-0000-0000-00000000000a') ->> 'assistantUsed', '3', 'l''administrateur lit l''usage de chaque atelier');
 select is(public.admin_set_ai_limits('a0000000-0000-0000-0000-00000000000a', 10, 5), '{"assistant":10,"renders":5}'::jsonb, 'l''administrateur règle les deux limites');
 select pg_temp.logout();
-select is((select count(*) from public.admin_audit_log where kind = 'limits')::int, 1, 'le réglage est inscrit au journal');
+select is((select count(*) from public.admin_audit_log where kind = 'limits' and org_id = 'a0000000-0000-0000-0000-00000000000a')::int, 1, 'le réglage est inscrit au journal');
 select pg_temp.login('99999999-0000-0000-0000-000000000009', 'aal2');
 select is(public.admin_set_ai_ceiling(0.02, 'essai du plafond'), 0.02, 'l''administrateur règle le plafond du mois');
 

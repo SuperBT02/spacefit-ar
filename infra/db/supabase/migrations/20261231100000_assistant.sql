@@ -190,7 +190,7 @@ begin
     raise exception 'a reason is required' using errcode = 'SF400';
   end if;
   select b.ai_ceiling_usd into before from private.platform_budget b for update;
-  update private.platform_budget set ai_ceiling_usd = ceiling_usd;
+  update private.platform_budget set ai_ceiling_usd = ceiling_usd where id;
   perform private.audit('limits', null, format('Plafond de l''assistant et des rendus, dollars par mois : %s → %s.', before, ceiling_usd), why);
   return ceiling_usd;
 end $$;

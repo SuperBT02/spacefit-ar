@@ -158,3 +158,49 @@ export const contentAccessLogResponseSchema = z.object({
 
 /** Activité déclarée par l'application pour l'atelier actif. */
 export const recordActivityRequestSchema = z.object({ kind: z.enum(['sign_in', 'ar_open']) });
+
+/* ── Assistant et rendus : limites par atelier, coût réel, plafond du mois (phase 5) ──── */
+
+/** Les deux limites de la phase 5, réglées à la main comme les quatre autres. */
+export const aiLimitsSchema = z.object({
+  /** Demandes à l'assistant par mois. */
+  assistant: z.number().int().min(0).max(100_000),
+  /** Rendus photoréalistes par mois. */
+  renders: z.number().int().min(0).max(100_000),
+});
+export type AiLimits = z.infer<typeof aiLimitsSchema>;
+
+/** Limites d'un atelier créé sans réglage particulier. */
+export const DEFAULT_AI_LIMITS: AiLimits = { assistant: 50, renders: 20 };
+
+export const aiBudgetRowSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  status: orgStatusSchema,
+  assistantLimit: z.number().int().nonnegative(),
+  renderLimit: z.number().int().nonnegative(),
+  /** Demandes comptées ce mois : réussies ou en cours, jamais les échecs. */
+  assistantUsed: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  /** Coût réel du mois en dollars, échecs facturés compris. */
+  costUsd: z.number().nonnegative(),
+});
+export type AiBudgetRow = z.infer<typeof aiBudgetRowSchema>;
+
+/** Dépense réelle du mois et usage par atelier. Des compteurs et des montants, aucun contenu. */
+export const aiBudgetSchema = z.object({
+  ceilingUsd: z.number().nonnegative(),
+  spentUsd: z.number().nonnegative(),
+  /** Vrai quand le plafond est atteint : l'assistant et les rendus sont arrêtés pour tous. */
+  paused: z.boolean(),
+  resumesAt: z.iso.datetime({ offset: true }),
+  organizations: z.array(aiBudgetRowSchema),
+});
+export type AiBudget = z.infer<typeof aiBudgetSchema>;
+
+export const aiCeilingRequestSchema = z.object({
+  ceilingUsd: z.number().min(0).max(100_000),
+  /** Motif, inscrit au journal. */
+  reason: z.string().trim().min(5).max(300),
+});
+export type AiCeilingRequest = z.infer<typeof aiCeilingRequestSchema>;

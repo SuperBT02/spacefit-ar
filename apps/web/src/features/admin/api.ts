@@ -1,4 +1,8 @@
 import {
+  aiBudgetSchema,
+  aiLimitsSchema,
+  type AiBudget,
+  type AiLimits,
   adminContentSchema,
   adminCreateOrganizationResponseSchema,
   adminLogResponseSchema,
@@ -70,3 +74,13 @@ export const setWorkshopDomain = (orgId: string, change: { allowed?: boolean; st
 export async function fetchLog(kind: AuditKind | null): Promise<AuditLine[]> {
   return (await request(adminLogResponseSchema, `/v1/admin/log${kind ? `?kind=${kind}` : ''}`, { method: 'GET' })).lines;
 }
+
+/* Assistant et rendus (phase 5) : coût réel du mois, limites par atelier, plafond. */
+
+export const fetchAiBudget = (): Promise<AiBudget> => request(aiBudgetSchema, '/v1/admin/ai', { method: 'GET' });
+
+export const setAiLimits = (orgId: string, limits: AiLimits): Promise<AiLimits> =>
+  request(aiLimitsSchema, `/v1/admin/organizations/${orgId}/ai-limits`, { method: 'PUT', body: limits });
+
+export const setAiCeiling = (ceilingUsd: number, reason: string): Promise<AiBudget> =>
+  request(aiBudgetSchema, '/v1/admin/ai/ceiling', { method: 'PUT', body: { ceilingUsd, reason } });

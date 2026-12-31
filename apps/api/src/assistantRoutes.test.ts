@@ -1,4 +1,4 @@
-import { assistantEditResponseSchema, assistantStatusSchema, ORG_HEADER } from '@spacefit/contracts';
+import { aiBudgetSchema, assistantEditResponseSchema, assistantStatusSchema, ORG_HEADER } from '@spacefit/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { mockAssistant, type Assistant, type EditQuestion } from './assistant/assistant';
@@ -138,5 +138,57 @@ describe('assistant de cotes (EF-30 to EF-34)', () => {
     expect(closed.status).toBe(503);
     const off = await createApp(backend, { allowedOrigins: [] }).request('/v1/workshop/assistant', { headers: { authorization: 'Bearer alice' } });
     expect(assistantStatusSchema.parse(await off.json()).enabled).toBe(false);
+  });
+});
+
+describe('admin: real cost, limits and ceiling of the assistant', () => {
+  const ADMIN = { id: '99999999-0000-4000-8000-000000000009', email: 'admin@spacefit.test' };
+  const admin = async (method: string, path: string, token: string, body?: unknown) => {
+    const response = await app().request(path, {
+      method,
+      headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: (await response.json()) as unknown };
+  };
+
+  beforeEach(() => {
+    backend.addUser('admin', ADMIN);
+    backend.admins.set('admin', 'ok');
+  });
+
+  it('shows the real spend of the month and each workshop usage, without any content', async () => {
+    await ask('alice', 'Passe la largeur à 180 cm.');
+    await ask('alice', 'panne du service');
+    const { status, body } = await admin('GET', '/v1/admin/ai', 'admin');
+    expect(status).toBe(200);
+    const budget = aiBudgetSchema.parse(body);
+    expect(budget).toMatchObject({ ceilingUsd: 50, spentUsd: 0.01, paused: false });
+    expect(budget.organizations.find((row) => row.id === orgA)).toMatchObject({ assistantUsed: 1, failed: 1, assistantLimit: 50, renderLimit: 20, costUsd: 0.01 });
+    expect(JSON.stringify(body)).not.toContain('largeur');
+  });
+
+  it('sets a workshop limits, which apply at once', async () => {
+    expect((await admin('PUT', `/v1/admin/organizations/${orgA}/ai-limits`, 'admin', { assistant: 1, renders: 0 })).body).toEqual({ assistant: 1, renders: 0 });
+    expect((await ask('alice', 'Passe la largeur à 180 cm.')).status).toBe(200);
+    expect((await ask('alice', 'Passe la largeur à 180 cm.')).code).toBe('assistant_quota_reached');
+    expect((await ask('bob', 'Passe la largeur à 180 cm.')).status).toBe(200);
+    expect((await admin('PUT', `/v1/admin/organizations/${orgA}/ai-limits`, 'admin', { assistant: -1, renders: 0 })).status).toBe(400);
+  });
+
+  it('moves the ceiling only with a reason, and the pause follows', async () => {
+    await ask('alice', 'Passe la largeur à 180 cm.');
+    expect((await admin('PUT', '/v1/admin/ai/ceiling', 'admin', { ceilingUsd: 0.005, reason: '' })).status).toBe(400);
+    const lowered = await admin('PUT', '/v1/admin/ai/ceiling', 'admin', { ceilingUsd: 0.005, reason: 'essai du plafond' });
+    expect(aiBudgetSchema.parse(lowered.body)).toMatchObject({ ceilingUsd: 0.005, paused: true });
+    expect((await ask('bob', 'Passe la largeur à 180 cm.')).code).toBe('assistant_paused');
+    await admin('PUT', '/v1/admin/ai/ceiling', 'admin', { ceilingUsd: 50, reason: 'reprise après essai' });
+    expect((await ask('bob', 'Passe la largeur à 180 cm.')).status).toBe(200);
+  });
+
+  it('answers "not found" to anyone but the administrator', async () => {
+    expect((await admin('GET', '/v1/admin/ai', 'alice')).status).toBe(404);
+    expect((await admin('PUT', `/v1/admin/organizations/${orgA}/ai-limits`, 'alice', { assistant: 1000, renders: 1000 })).status).toBe(404);
+    expect((await admin('PUT', '/v1/admin/ai/ceiling', 'bob', { ceilingUsd: 1000, reason: 'plus de budget' })).status).toBe(404);
   });
 });

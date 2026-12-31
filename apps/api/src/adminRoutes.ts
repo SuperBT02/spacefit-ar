@@ -1,4 +1,6 @@
 import {
+  aiCeilingRequestSchema,
+  aiLimitsSchema,
   adminCreateOrganizationRequestSchema,
   adminInviteRequestSchema,
   adminReasonRequestSchema,
@@ -149,6 +151,24 @@ export function registerAdminRoutes(app: Hono<Env>, options: AdminOptions): void
     if (!id) return missing(c);
     if (!body.success) return fail(c, 400, 'invalid_request', 'Limites invalides.');
     return answer(c, await admin(c).setLimits(id, body.data));
+  });
+
+  /* ── Assistant et rendus : coût réel, limites, plafond du mois ──────────────────────── */
+
+  app.get('/v1/admin/ai', async (c) => answer(c, await admin(c).aiBudget()));
+
+  app.put('/v1/admin/ai/ceiling', async (c) => {
+    const body = aiCeilingRequestSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'reason_required', 'Indiquez le plafond et le motif du changement.');
+    return answer(c, await admin(c).setAiCeiling(body.data.ceilingUsd, body.data.reason));
+  });
+
+  app.put('/v1/admin/organizations/:orgId/ai-limits', async (c) => {
+    const id = orgId(c);
+    const body = aiLimitsSchema.safeParse(await readJson(c));
+    if (!id) return missing(c);
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Limites invalides.');
+    return answer(c, await admin(c).setAiLimits(id, body.data));
   });
 
   app.post('/v1/admin/organizations/:orgId/invites', async (c) => {

@@ -1,4 +1,4 @@
-import { adminCreateOrganizationResponseSchema, adminLogResponseSchema, adminOverviewSchema, adminUsageResponseSchema, meResponseSchema } from '@spacefit/contracts';
+import { aiBudgetSchema, adminCreateOrganizationResponseSchema, adminLogResponseSchema, adminOverviewSchema, adminUsageResponseSchema, meResponseSchema } from '@spacefit/contracts';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
@@ -98,6 +98,16 @@ describe('admin area on local Supabase', () => {
     expect((await direct.rpc('admin_set_limits', { target_org: orgId, conversions: 9999, storage_bytes: 1, showcase: 1, projects: 1 })).error?.code).toBe('SF404');
     expect((await direct.from('admin_audit_log').select('*')).error?.code).toBe('42501');
     expect((await direct.from('organizations').update({ status: 'active', conversion_limit: 9999 }).eq('id', orgId)).error?.code).toBe('42501');
+
+    // Phase 5 : dépense réelle et limites de l'assistant, lues et réglées par l'administrateur seulement.
+    const budget = aiBudgetSchema.parse(await (await call('GET', '/v1/admin/ai', strong)).json());
+    expect(budget.organizations.find((row) => row.id === orgId)).toMatchObject({ assistantLimit: 50, renderLimit: 20, assistantUsed: 0 });
+    expect((await call('GET', '/v1/admin/ai', artisan.token)).status).toBe(404);
+    expect(await (await call('PUT', `/v1/admin/organizations/${orgId}/ai-limits`, strong, { assistant: 10, renders: 5 })).json()).toEqual({ assistant: 10, renders: 5 });
+    expect((await direct.rpc('admin_set_ai_limits', { target_org: orgId, assistant: 9999, renders: 9999 })).error?.code).toBe('SF404');
+    expect((await direct.rpc('admin_set_ai_ceiling', { ceiling_usd: 9999, why: 'plus de budget' })).error?.code).toBe('SF404');
+    const sameCeiling = await call('PUT', '/v1/admin/ai/ceiling', strong, { ceilingUsd: budget.ceilingUsd, reason: 'Vérification du test' });
+    expect(aiBudgetSchema.parse(await sameCeiling.json()).ceilingUsd).toBe(budget.ceilingUsd);
 
     // Suspension : l'atelier est gelé, et tout figure au journal.
     expect((await call('POST', `/v1/admin/organizations/${orgId}/status`, strong, { status: 'suspended', reason: 'Fin du test' })).status).toBe(200);
