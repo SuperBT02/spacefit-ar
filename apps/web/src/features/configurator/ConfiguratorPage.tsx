@@ -5,6 +5,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { centerGroupPivots } from '@spacefit/core/commands';
 import { countPrimitives, createDocumentId, type SceneDocument } from '@spacefit/core/scene';
 import { formatDimensions } from '@spacefit/core/units';
+import { useSessionStore } from '@/features/account/sessionStore';
+import { AssistantPanel } from '@/features/assistant/AssistantPanel';
 import { FinishSwatch } from '@/features/catalog/components/FinishSwatch';
 import { PhoneHandoff } from '@/features/catalog/components/PhoneHandoff';
 import { ProductViewer } from '@/features/catalog/components/ProductViewer';
@@ -23,6 +25,9 @@ import type { CountParam, LengthParam, ParametricModel, ParamValues, ToggleParam
 
 /** Où retrouver une création enregistrée : l'atelier (cible saas, synchronisé) ou l'appareil (démo). */
 const CREATIONS_PATH = import.meta.env.VITE_TARGET === 'saas' ? '/atelier/creations' : '/creations';
+
+/** L'assistant de cotes passe par l'API : il n'existe que dans la cible saas, pour un artisan connecté. */
+const SAAS = import.meta.env.VITE_TARGET === 'saas';
 
 /** Jeu laissé de chaque côté quand on ajuste le meuble à l'emplacement (cm au total). */
 const FIT_CLEARANCE = 2;
@@ -50,6 +55,7 @@ function Configurator({ model }: { model: ParametricModel }) {
   // Résultat du dernier enregistrement, valable pour le réglage enregistré seulement.
   const [lastSave, setLastSave] = useState<{ query: string; state: 'done' | 'failed' } | null>(null);
   const { values, finish } = config;
+  const orgId = useSessionStore((state) => (SAAS ? state.organizations.find((organization) => organization.status === 'active')?.id : undefined));
 
   const update = (patch: Readonly<Record<string, number>>) => setConfig((current) => ({ ...current, values: normalizeValues(model, { ...current.values, ...patch }) }));
 
@@ -176,6 +182,8 @@ function Configurator({ model }: { model: ParametricModel }) {
               <span className="ml-2 text-sm font-normal text-muted">estimation indicative</span>
             </p>
           </header>
+
+          {orgId && <AssistantPanel orgId={orgId} model={model} values={values} finish={finish} configKey={query} onApply={(nextValues, nextFinish) => setConfig({ values: normalizeValues(model, nextValues), finish: nextFinish })} />}
 
           <section aria-label="Réglages" className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5">
             {model.params.map((param) => {

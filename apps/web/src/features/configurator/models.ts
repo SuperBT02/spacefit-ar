@@ -91,6 +91,11 @@ const bookcase: ParametricModel = {
   params: BOOKCASE_PARAMS,
   finishes: finishesOf('bibliotheque-trame'),
   range: bookcaseRange,
+  rules: [
+    'Les panneaux font 2 cm. Chaque travée doit faire entre 25 et 90 cm de large : le nombre de travées possible dépend donc de la largeur.',
+    'Il faut au moins 20 cm libres entre deux niveaux : le nombre de tablettes possible dépend de la hauteur.',
+    'Avec les portes basses, il faut au moins 1 tablette par travée.',
+  ],
   dimensions: (values) => ({ width: cm(values.l ?? 160), depth: cm(values.p ?? 34), height: cm(values.h ?? 200) }),
   describe: (values) => {
     const bays = values.t ?? 3;
@@ -196,6 +201,10 @@ const sideboard: ParametricModel = {
   params: SIDEBOARD_PARAMS,
   finishes: finishesOf('buffet-rive'),
   range: sideboardRange,
+  rules: [
+    'Chaque porte doit faire entre 30 et 62 cm de large : le nombre de portes possible dépend de la largeur.',
+    'Le nombre de tablettes intérieures possible dépend de la hauteur (pieds de 18 cm, environ 20 cm par niveau).',
+  ],
   dimensions: (values) => ({ width: cm(values.l ?? 160), depth: cm(values.p ?? 45), height: cm(values.h ?? 80) }),
   describe: (values) => {
     const doors = values.t ?? 4;
@@ -297,6 +306,7 @@ const table: ParametricModel = {
   params: TABLE_PARAMS,
   finishes: finishesOf('table-banquet'),
   range: (key) => staticRange(TABLE_PARAMS, key),
+  rules: ['Compter 60 cm par convive sur chaque longueur, et une place à chaque bout si le plateau fait au moins 85 cm de large.'],
   dimensions: (values) => ({ width: cm(values.l ?? 200), depth: cm(values.p ?? 95), height: cm(values.h ?? 75) }),
   describe: (values) => {
     const lines = [`${tableSeats(values)} convives à l’aise, ${fmt((values.h ?? 75) - (values.e ?? 4) - 9)} cm de hauteur libre sous la ceinture.`];

@@ -62,6 +62,11 @@ export interface ParametricModel {
   range: (key: string, values: ParamValues) => ParamRange;
   /** Hors-tout exact du meuble configuré (m). */
   dimensions: (values: ParamValues) => Dimensions;
+  /**
+   * Règles de fabrication, en phrases : ce que l'assistant de cotes doit savoir des bornes croisées.
+   * Texte éprouvé par l'essai des 20 demandes : le rejouer après toute modification.
+   */
+  rules: readonly string[];
   /** Explications affichées sous les réglages (répartition des travées, hauteur utile…). */
   describe: (values: ParamValues) => string[];
   /** Estimation indicative du prix (€), arrondie à la dizaine. */
