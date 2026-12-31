@@ -4,7 +4,7 @@
 -- Lancement : `npm run db:test` (Supabase local, pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(38);
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@atelier-a.test', now()),
@@ -59,6 +59,9 @@ select is(
   'la clé du modèle est calculée par la base, sous le dossier de l''atelier');
 select is((public.render_usage('a0000000-0000-0000-0000-00000000000a') ->> 'used')::int, 1, 'le rendu en attente compte tout de suite');
 select is(pg_temp.shoot('a0000000-0000-0000-0000-00000000000a', 'rendu-0001') -> 'render', 'null'::jsonb, 'la même clé ne crée pas deux rendus');
+select throws_ok($$ select public.render_report(pg_temp.id('r1'), 'x', true, '{}'::jsonb) $$, 'SF404', null, 'tant que le rendu n''est pas lancé, aucun résultat n''est accepté');
+select isnt(pg_temp.keep('r1', public.start_render(pg_temp.id('r1'))) ->> 'secret', null, 'le modèle envoyé, le rendu se lance et tire son secret');
+select throws_ok($$ select public.start_render(pg_temp.id('r1')) $$, 'SF003', null, 'un rendu ne se lance qu''une fois');
 select is(public.member_render(pg_temp.id('r1')) ->> 'outputKey', (select value ->> 'outputKey' from ctx where name = 'r1'), 'l''atelier retrouve son rendu et ses clés');
 
 select pg_temp.anonymous();
@@ -73,6 +76,7 @@ select pg_temp.login('aaaaaaaa-0000-0000-0000-000000000001');
 select is(public.list_renders('a0000000-0000-0000-0000-00000000000a') -> 0 ->> 'state', 'succeeded', 'le rendu réussi est listé');
 select is((public.list_renders('a0000000-0000-0000-0000-00000000000a') -> 0 ->> 'sizeBytes')::int, 1330031, 'avec la taille de son image');
 select pg_temp.keep('r2', pg_temp.shoot('a0000000-0000-0000-0000-00000000000a', 'rendu-0002'));
+select pg_temp.keep('r2', public.start_render(pg_temp.id('r2')));
 select is((public.render_usage('a0000000-0000-0000-0000-00000000000a') ->> 'used')::int, 2, 'deux rendus comptés');
 select throws_ok($$ select pg_temp.shoot('a0000000-0000-0000-0000-00000000000a', 'rendu-0003') $$, 'SF017', null, 'la limite de l''atelier bloque le rendu suivant');
 select is(public.render_report(pg_temp.id('r2'), pg_temp.secret('r2'), false, '{"reason":"dimension_mismatch","computeSeconds":2.5,"costUsd":0.0008}'::jsonb), 'ok', 'le worker signale un échec');
@@ -82,6 +86,7 @@ select is(public.member_render(pg_temp.id('r2')) -> 'render' ->> 'error', 'dimen
 /* ── Un rendu sans réponse est clos à son échéance ───────────────────────────────────── */
 
 select pg_temp.keep('r3', pg_temp.shoot('a0000000-0000-0000-0000-00000000000a', 'rendu-0004'));
+select pg_temp.keep('r3', public.start_render(pg_temp.id('r3')));
 select pg_temp.logout();
 update public.renders set deadline_at = now() - interval '1 minute' where id = pg_temp.id('r3');
 select pg_temp.anonymous();
@@ -106,6 +111,7 @@ select is(public.list_renders('a0000000-0000-0000-0000-00000000000a'), null, 'Bo
 select is(public.member_render(pg_temp.id('r1')), null, 'Bob n''obtient ni le rendu ni ses clés');
 select is(public.render_usage('a0000000-0000-0000-0000-00000000000a'), null, 'Bob ne lit pas l''usage de l''atelier A');
 select throws_ok($$ select pg_temp.shoot('a0000000-0000-0000-0000-00000000000a', 'rendu-0006') $$, 'SF404', null, 'Bob ne lance pas de rendu pour l''atelier A');
+select throws_ok($$ select public.start_render(pg_temp.id('r1')) $$, 'SF404', null, 'ni ne relance un rendu de l''atelier A');
 select is((public.render_usage('b0000000-0000-0000-0000-00000000000b') ->> 'used')::int, 0, 'l''usage de A ne touche pas celui de B');
 
 /* ── Administrateur et plafond commun ────────────────────────────────────────────────── */

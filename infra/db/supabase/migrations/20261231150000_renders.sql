@@ -3,8 +3,9 @@
 -- rendu échoué ne consomme pas le quota. Son coût réel (secondes de calcul) entre dans la dépense
 -- du mois, face au même plafond que l'assistant.
 --
--- Rien ne s'écrit directement dans `renders`, même par un membre : `create_render`, puis
--- `render_report` avec le secret à usage unique du rendu, que seul le worker reçoit. Les clés de
+-- Rien ne s'écrit directement dans `renders`, même par un membre : `create_render` réserve,
+-- `start_render` lance une fois le modèle envoyé et tire le secret à usage unique du rendu, puis
+-- `render_report` écrit le résultat avec ce secret, que seul le worker reçoit. Les clés de
 -- stockage (modèle envoyé, image rendue) sont calculées ici, jamais reçues de la requête.
 
 create type public.render_state as enum ('queued', 'succeeded', 'failed', 'expired');
@@ -25,6 +26,8 @@ create table public.renders (
   -- Empreinte SHA-256 du secret remis au worker. Le secret lui-même n'est pas stocké.
   callback_hash text not null,
   deadline_at timestamptz not null,
+  -- Posé par `start_render` : avant, le modèle n'est pas encore envoyé et aucun résultat n'est accepté.
+  started_at timestamptz,
   input_key text not null,
   output_key text not null,
   output_bytes bigint check (output_bytes is null or output_bytes > 0),
@@ -92,8 +95,9 @@ begin
 end $$;
 
 /**
- * Crée un rendu et réserve son unité. Rend `{ render, secret, inputKey, outputKey, deadlineAt }` ;
- * `render` est vide si cette demande a déjà été traitée (même clé d'idempotence).
+ * Crée un rendu et réserve son unité. Rend `{ render, inputKey }` : l'API signe alors le lien
+ * d'envoi du modèle. `render` est vide si cette demande a déjà été traitée (même clé
+ * d'idempotence). Sans `start_render` dans les 30 minutes, le rendu est clos et l'unité rendue.
  */
 create function public.create_render(
   target_org uuid, idem text, render_label text, render_recipe jsonb,
@@ -124,12 +128,36 @@ begin
   end if;
   insert into public.renders (id, org_id, label, recipe, width_m, depth_m, height_m, idempotency_key, callback_hash, deadline_at, input_key, output_key, created_by)
   values (new_id, target_org, btrim(render_label), render_recipe, width, depth, height, idem,
-          encode(sha256(convert_to(secret, 'UTF8')), 'hex'), now() + interval '20 minutes',
+          encode(sha256(convert_to(secret, 'UTF8')), 'hex'), now() + interval '30 minutes',
           'org/' || target_org || '/renders/' || new_id || '/model.glb',
           'org/' || target_org || '/renders/' || new_id || '/image.png', (select auth.uid()))
   returning * into created;
-  return jsonb_build_object('render', private.render_json(created), 'secret', secret,
-                            'inputKey', created.input_key, 'outputKey', created.output_key, 'deadlineAt', created.deadline_at);
+  -- Le secret tiré ici n'est remis à personne : seul celui de `start_render` ouvre le résultat.
+  return jsonb_build_object('render', private.render_json(created), 'inputKey', created.input_key);
+end $$;
+
+/**
+ * Le modèle est envoyé : lance le rendu, une seule fois. Tire le secret du worker et rend
+ * `{ render, secret, inputKey, outputKey, deadlineAt }`. Le worker a 20 minutes pour répondre.
+ */
+create function public.start_render(target_render uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  secret text := encode(extensions.gen_random_bytes(32), 'hex');
+  r public.renders;
+begin
+  select * into r from public.renders x where x.id = target_render for update;
+  if r.id is null or not private.is_org_member(r.org_id) then
+    raise exception 'render not found' using errcode = 'SF404';
+  end if;
+  if r.state <> 'queued' or r.started_at is not null or r.deadline_at < now() then
+    raise exception 'render cannot start' using errcode = 'SF003';
+  end if;
+  update public.renders
+    set callback_hash = encode(sha256(convert_to(secret, 'UTF8')), 'hex'), started_at = now(), deadline_at = now() + interval '20 minutes'
+    where id = r.id returning * into r;
+  return jsonb_build_object('render', private.render_json(r), 'secret', secret,
+                            'inputKey', r.input_key, 'outputKey', r.output_key, 'deadlineAt', r.deadline_at);
 end $$;
 
 /** Rendus de l'atelier, du plus récent au plus ancien. `null` si l'appelant n'en est pas membre. */
@@ -170,6 +198,9 @@ declare
 begin
   select * into r from public.renders x where x.id = target_render for update;
   if r.id is null or r.callback_hash <> encode(sha256(convert_to(coalesce(secret, ''), 'UTF8')), 'hex') then
+    raise exception 'render not found' using errcode = 'SF404';
+  end if;
+  if r.started_at is null then
     raise exception 'render not found' using errcode = 'SF404';
   end if;
   if r.state <> 'queued' then
@@ -219,13 +250,13 @@ end $$;
 revoke all on function
   private.render_used(uuid), private.expire_renders(uuid), private.render_json(public.renders),
   public.render_usage(uuid), public.create_render(uuid, text, text, jsonb, public.length_m, public.length_m, public.length_m),
-  public.list_renders(uuid), public.member_render(uuid), public.render_report(uuid, text, boolean, jsonb)
+  public.start_render(uuid), public.list_renders(uuid), public.member_render(uuid), public.render_report(uuid, text, boolean, jsonb)
   from public, anon;
 revoke all on function private.render_used(uuid), private.expire_renders(uuid) from authenticated;
 grant execute on function private.render_json(public.renders) to authenticated;
 grant execute on function
   public.render_usage(uuid), public.create_render(uuid, text, text, jsonb, public.length_m, public.length_m, public.length_m),
-  public.list_renders(uuid), public.member_render(uuid)
+  public.start_render(uuid), public.list_renders(uuid), public.member_render(uuid)
   to authenticated;
 -- Le worker n'a pas de session : le secret du rendu est sa seule preuve.
 grant execute on function public.render_report(uuid, text, boolean, jsonb) to anon, authenticated;
