@@ -57,7 +57,7 @@ test('une demande ambiguë donne une question, une panne n’est pas décomptée
   await expect(panel.getByText('1 demande sur 50 ce mois')).toBeVisible();
 });
 
-test('un artisan lance un rendu, le suit et ouvre l’image ; un échec n’est pas décompté (EF-34)', async ({ page }) => {
+test('un artisan lance un rendu, le suit et ouvre l’image (EF-34)', async ({ page }) => {
   await signIn(page, `rendu-${run}@spacefit.test`, `Atelier Rendu ${run}`);
   // Rendu SIMULÉ de l'API (`RENDER_MODE=mock`) : le parcours et les écrans, pas le calcul.
   await page.goto('/#/sur-mesure/table');
