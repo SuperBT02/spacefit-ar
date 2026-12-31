@@ -84,6 +84,12 @@ export class MemoryBackend implements Backend {
     };
   }
 
+  /** Versions qu'un client invité voit dans ce projet, ou `null` sans invitation valable. */
+  private async shownVersions(token: string, user: AuthUser, projectId: string): Promise<string[] | null> {
+    const project = await this.forUser(token, user).projects.guestProject(projectId);
+    return project ? project.variants.map((variant) => variant.version.id) : null;
+  }
+
   private aiSpent(): number {
     return this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0) + this.renderRows.reduce((sum, row) => sum + row.costUsd, 0);
   }
@@ -461,7 +467,7 @@ export class MemoryBackend implements Backend {
           if (usage.paused) return { ok: false, reason: 'paused' };
           if (usage.used >= usage.limit) return { ok: false, reason: 'quota_reached' };
           const id = crypto.randomUUID();
-          const render: Render = { id, label: input.label, recipe: input.recipe, dimensions: input.dimensions, state: 'queued', error: '', sizeBytes: null, createdAt: now(), finishedAt: null };
+          const render: Render = { id, label: input.label, recipe: input.recipe, dimensions: input.dimensions, state: 'queued', error: '', sizeBytes: null, versionId: null, createdAt: now(), finishedAt: null };
           this.renderRows.push({ render, orgId, key: input.idempotencyKey, secret: null, costUsd: 0 });
           return { ok: true, render: structuredClone(render), inputKey: renderKey(orgId, id, 'model') };
         },
@@ -471,6 +477,32 @@ export class MemoryBackend implements Backend {
           if (row.render.state !== 'queued' || row.secret !== null) return { ok: false, reason: 'not_ready' };
           row.secret = crypto.randomUUID() + crypto.randomUUID();
           return { ok: true, render: structuredClone(row.render), secret: row.secret, inputKey: renderKey(row.orgId, renderId, 'model'), outputKey: renderKey(row.orgId, renderId, 'image'), deadlineAt: new Date(this.clock + 20 * 60_000).toISOString() };
+        },
+        attach: async (renderId, versionId) => {
+          const row = this.renderRows.find((candidate) => candidate.render.id === renderId);
+          if (!row || !memberOrg(row.orgId)) return { ok: false, reason: 'not_found' };
+          if (versionId !== null) {
+            const version = [...this.projects.values()].filter((project) => project.orgId === row.orgId).flatMap((project) => [...project.documents.values()]).find((candidate) => candidate.id === versionId);
+            if (!version) return { ok: false, reason: 'not_found' };
+            if (row.render.state !== 'succeeded') return { ok: false, reason: 'not_ready' };
+            const gap = Math.max(...(['width', 'depth', 'height'] as const).map((axis) => Math.abs(version.dimensions[axis] - row.render.dimensions[axis])));
+            if (gap > 0.001) return { ok: false, reason: 'mismatch' };
+          }
+          row.render.versionId = versionId;
+          return { ok: true, render: structuredClone(row.render) };
+        },
+        guestList: async (projectId) => {
+          const shown = await this.shownVersions(token, user, projectId);
+          if (!shown) return null;
+          return this.renderRows
+            .filter((row) => row.render.state === 'succeeded' && row.render.versionId !== null && shown.includes(row.render.versionId))
+            .map(({ render }) => ({ id: render.id, versionId: render.versionId ?? '', recipe: render.recipe, dimensions: render.dimensions, sizeBytes: render.sizeBytes ?? 1, createdAt: render.createdAt }));
+        },
+        guestFile: async (projectId, renderId) => {
+          const shown = await this.shownVersions(token, user, projectId);
+          const row = this.renderRows.find((candidate) => candidate.render.id === renderId);
+          if (!shown || !row || row.render.state !== 'succeeded' || row.render.versionId === null || !shown.includes(row.render.versionId)) return null;
+          return { outputKey: renderKey(row.orgId, renderId, 'image'), sizeBytes: row.render.sizeBytes ?? 1 };
         },
         get: async (renderId) => {
           const row = this.renderRows.find((candidate) => candidate.render.id === renderId);

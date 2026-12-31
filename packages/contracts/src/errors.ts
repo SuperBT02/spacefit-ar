@@ -40,6 +40,7 @@ export const API_ERROR_CODES = [
   'render_quota_reached',
   'renders_paused',
   'renderer_unavailable',
+  'render_mismatch',
   // Matières de l'atelier
   'material_not_in_palette',
   'internal',

@@ -1,4 +1,4 @@
-import { renderSchema, renderUsageSchema } from '@spacefit/contracts';
+import { guestRenderSchema, renderSchema, renderUsageSchema } from '@spacefit/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { RenderData, RenderReportOutcome, WorkerData } from './ports';
@@ -48,6 +48,24 @@ export function supabaseRenders(client: SupabaseClient): RenderData {
       if (error) throw fault('start_render', error);
       const started = startedSchema.parse(data);
       return { ok: true, ...started, deadlineAt: new Date(started.deadlineAt).toISOString() };
+    },
+    async attach(renderId, versionId) {
+      const { data, error } = await client.rpc('attach_render', { target_render: renderId, target_version: versionId });
+      if (error?.code === 'SF404') return { ok: false, reason: 'not_found' };
+      if (error?.code === 'SF003') return { ok: false, reason: 'not_ready' };
+      if (error?.code === 'SF018') return { ok: false, reason: 'mismatch' };
+      if (error) throw fault('attach_render', error);
+      return { ok: true, render: renderSchema.parse(data) };
+    },
+    async guestList(projectId) {
+      const { data, error } = await client.rpc('guest_renders', { target_project: projectId });
+      if (error) throw fault('guest_renders', error);
+      return data === null ? null : z.array(guestRenderSchema).parse(data);
+    },
+    async guestFile(projectId, renderId) {
+      const { data, error } = await client.rpc('guest_render', { target_project: projectId, target_render: renderId });
+      if (error) throw fault('guest_render', error);
+      return data === null ? null : z.object({ outputKey: z.string(), sizeBytes: z.number().int().positive() }).parse(data);
     },
     async get(renderId) {
       const { data, error } = await client.rpc('member_render', { target_render: renderId });

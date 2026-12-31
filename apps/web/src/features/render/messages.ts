@@ -1,4 +1,4 @@
-import type { Render, RenderRecipe } from '@spacefit/contracts';
+import { RENDER_TOLERANCE_M, type Render, type RenderRecipe } from '@spacefit/contracts';
 
 /** Textes du rendu photoréaliste (EF-34). Aucun prix : seulement des nombres de rendus. */
 export const RENDER_TEXT = {
@@ -18,6 +18,14 @@ export const RENDER_TEXT = {
   open: 'Voir l’image',
   download: 'Télécharger',
   close: 'Fermer l’image',
+  versionTitle: 'Images pour le client',
+  versionIntro: 'Un rendu réussi aux cotes de cette version peut être montré au client invité du projet.',
+  versionEmpty: 'Aucun rendu aux cotes de cette version. Lancez-en un depuis le modèle réglable, avec ces mêmes cotes.',
+  show: 'Montrer au client',
+  hide: 'Retirer',
+  shown: 'Visible par le client',
+  guestTitle: 'Images de l’atelier',
+  guestCaption: 'Image calculée à partir du modèle exact de cette version.',
 } as const;
 
 export const AMBIANCE_LABEL: Record<RenderRecipe['ambiance'], string> = { studio: 'Studio clair', living: 'Salon de jour', workshop: 'Atelier' };
@@ -69,4 +77,9 @@ export function renderFailureText(code: string, resumesAt: string | null): strin
     default:
       return 'Le rendu n’a pas pu être lancé. Réessayez.';
   }
+}
+
+/** Deux jeux de cotes sont-ils les mêmes, à 1 mm près ? Un rendu ne se joint qu'à la version qu'il montre. */
+export function sameDimensions(a: { width: number; depth: number; height: number }, b: { width: number; depth: number; height: number }): boolean {
+  return Math.max(Math.abs(a.width - b.width), Math.abs(a.depth - b.depth), Math.abs(a.height - b.height)) <= RENDER_TOLERANCE_M;
 }

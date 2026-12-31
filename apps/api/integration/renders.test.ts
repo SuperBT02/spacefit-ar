@@ -1,9 +1,10 @@
-import { createRenderResponseSchema, listRendersResponseSchema, ORG_HEADER, renderSchema } from '@spacefit/contracts';
+import { createRenderResponseSchema, guestRendersResponseSchema, listRendersResponseSchema, ORG_HEADER, renderSchema, versionSummarySchema } from '@spacefit/contracts';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { MemoryBucket, signedFileStore } from '../src/files';
 import { supabaseBackend } from '../src/supabaseBackend';
+import { seedProject, type Call } from '../src/testing/projectFlow';
 import { authOptions, orgFor, publishableKey, service, url } from './support';
 
 /**
@@ -15,8 +16,8 @@ const run = Date.now().toString(36);
 const API = 'https://api.spacefit.test';
 const GLB = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 12, 0, 0, 0]);
 
-async function account(label: string): Promise<string> {
-  const email = `${label}-${run}@spacefit.test`;
+async function account(label: string, address?: string): Promise<string> {
+  const email = address ?? `${label}-${run}@spacefit.test`;
   const password = `pw-${crypto.randomUUID()}`;
   const created = await service().auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
@@ -37,12 +38,12 @@ describe('photoreal renders on local Supabase', () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
-  const shoot = async (token: string, orgId: string, label: string) => {
+  const shoot = async (token: string, orgId: string, label: string, dimensions = { width: 1.8, depth: 0.34, height: 2.1 }) => {
     key += 1;
     const reserved = await call('POST', '/v1/renders', token, orgId, {
       label,
       recipe: { ambiance: 'studio', angle: 'three_quarter', format: 'landscape' },
-      dimensions: { width: 1.8, depth: 0.34, height: 2.1 },
+      dimensions,
       sizeBytes: GLB.byteLength,
       idempotencyKey: `it-rendu-${run}-${key}`,
     });
@@ -83,5 +84,40 @@ describe('photoreal renders on local Supabase', () => {
     const rows = await service().from('renders').select('state, cost_usd, compute_seconds').eq('org_id', orgA).order('created_at');
     expect((rows.data ?? []).map((row) => row.state)).toEqual(['failed', 'failed', 'succeeded']);
     expect(Number(rows.data?.[2]?.cost_usd)).toBeCloseTo(0.0032, 4);
+  });
+
+  it('shows the invited client only the renders joined to the version of their project', async () => {
+    const clientEmail = `p5r-client-${run}@spacefit.test`;
+    const [alice, bob, client] = await Promise.all([account('p5v-alice'), account('p5v-bob'), account('p5v-client', clientEmail)]);
+    const [orgA, orgB] = await Promise.all([orgFor(alice, 'Atelier P5V A', `p5v-a-${run}`), orgFor(bob, 'Atelier P5V B', `p5v-b-${run}`)]);
+    const forOrg = (orgId: string): Call => (method, path, token, body, headers = {}) =>
+      Promise.resolve(
+        app.request(path, {
+          method,
+          headers: { authorization: `Bearer ${token}`, [ORG_HEADER]: orgId, ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+    const seed = await seedProject(forOrg(orgA), alice, orgA, `c_p5v_${run}`);
+    expect((await call('POST', `/v1/projects/${seed.projectId}/guests`, alice, orgA, { email: clientEmail, name: 'Sonia' })).status).toBe(201);
+    const shared = await call('POST', `/v1/projects/${seed.projectId}/variants/${seed.variantId}/versions`, alice, orgA, { note: 'Première proposition' });
+    const version = versionSummarySchema.parse(await shared.json());
+
+    const good = await shoot(alice, orgA, 'Bibliothèque du salon', version.dimensions);
+    const other = await shoot(alice, orgA, 'Autre meuble');
+    const guest = (path: string) => app.request(`/v1/guest/projects/${seed.projectId}/renders${path}`, { headers: { authorization: `Bearer ${client}` } });
+    expect(guestRendersResponseSchema.parse(await (await guest('')).json()).renders).toEqual([]);
+
+    const attach = (token: string, orgId: string, renderId: string | undefined, versionId: string | null) => call('PUT', `/v1/renders/${renderId}/version`, token, orgId, { versionId });
+    expect((await attach(alice, orgA, other.render?.id, version.id)).status).toBe(409);
+    expect((await attach(bob, orgB, good.render?.id, version.id)).status).toBe(404);
+    expect(renderSchema.parse(await (await attach(alice, orgA, good.render?.id, version.id)).json()).versionId).toBe(version.id);
+
+    const seen = guestRendersResponseSchema.parse(await (await guest('')).json()).renders;
+    expect(seen).toMatchObject([{ id: good.render?.id, versionId: version.id, dimensions: version.dimensions }]);
+    expect((await guest(`/${good.render?.id}/file`)).status).toBe(200);
+    expect((await guest(`/${other.render?.id}/file`)).status).toBe(404);
+    // Un autre compte n'a aucune invitation pour ce projet.
+    expect((await app.request(`/v1/guest/projects/${seed.projectId}/renders`, { headers: { authorization: `Bearer ${bob}` } })).status).toBe(404);
   });
 });

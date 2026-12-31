@@ -1,10 +1,12 @@
 import {
+  attachRenderRequestSchema,
   createRenderRequestSchema,
   MAX_RENDER_MODEL_BYTES,
   RENDER_SIZES,
   RENDER_TOLERANCE_M,
   renderReportSchema,
   type CreateRenderResponse,
+  type GuestRendersResponse,
   type ListRendersResponse,
   type Render,
   type RenderFileResponse,
@@ -237,5 +239,38 @@ export function registerRenderRoutes(app: Hono<Env>, backend: Backend, options: 
     if (!stored || stored.render.state !== 'succeeded' || stored.render.sizeBytes === null) return missing(c);
     const link = await files.downloadUrl(stored.outputKey, DOWNLOAD_TTL);
     return c.json({ ...link, sizeBytes: stored.render.sizeBytes } satisfies RenderFileResponse);
+  });
+
+  /** Joint le rendu à une version figée d'un projet : son client invité le verra. `null` le détache. */
+  app.put('/v1/renders/:renderId/version', async (c) => {
+    const body = attachRenderRequestSchema.safeParse(await readJson(c));
+    if (!body.success) return fail(c, 400, 'invalid_request', 'Version invalide.');
+    const stored = await load(c);
+    if (!stored) return missing(c);
+    const attached = await c.get('data').renders.attach(stored.render.id, body.data.versionId);
+    if (attached.ok) return c.json(attached.render satisfies Render);
+    if (attached.reason === 'mismatch') return fail(c, 409, 'render_mismatch', 'Ce rendu n’a pas les cotes de cette version.');
+    if (attached.reason === 'not_ready') return fail(c, 409, 'not_ready', 'Seul un rendu réussi se joint à une version.');
+    return missing(c);
+  });
+
+  /* ── Client final ──────────────────────────────────────────────────────────────────── */
+
+  // Le client ne voit que les rendus joints à la dernière version figée d'une variante de SON projet.
+  const gone = (c: Context): Response => fail(c, 404, 'not_found', 'Ce lien n’est plus valable, ou il n’est pas pour cette adresse.');
+
+  app.get('/v1/guest/projects/:projectId/renders', async (c) => {
+    const id = uuid.safeParse(c.req.param('projectId'));
+    const renders = id.success ? await c.get('data').renders.guestList(id.data) : null;
+    return renders ? c.json({ renders } satisfies GuestRendersResponse) : gone(c);
+  });
+
+  app.get('/v1/guest/projects/:projectId/renders/:renderId/file', async (c) => {
+    const ids = z.object({ projectId: uuid, renderId: uuid }).safeParse({ projectId: c.req.param('projectId'), renderId: c.req.param('renderId') });
+    if (!files || !ids.success) return gone(c);
+    const image = await c.get('data').renders.guestFile(ids.data.projectId, ids.data.renderId);
+    if (!image) return gone(c);
+    const link = await files.downloadUrl(image.outputKey, DOWNLOAD_TTL);
+    return c.json({ ...link, sizeBytes: image.sizeBytes } satisfies RenderFileResponse);
   });
 }

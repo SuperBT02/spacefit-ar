@@ -15,6 +15,7 @@ import { ProgressSteps } from './components/ProgressSteps';
 import { SpacePanel } from './components/SpacePanel';
 import { VariantsSection } from './components/VariantsSection';
 import { VersionsPanel } from './components/VersionsPanel';
+import { VersionRenders } from '@/features/render/VersionRenders';
 import { dateTime, longDate, shortDate } from './format';
 import { PROJECT_TEXT as T, projectError } from './messages';
 import { errorCode, useProject, type ProjectErrorCode } from './useProject';
@@ -123,6 +124,7 @@ export function ProjectPage() {
             <div className="flex min-w-0 flex-[999_1_38rem] flex-col gap-5">
               <VariantsSection orgId={orgId} project={project} run={run} selectedId={variant?.id ?? null} onSelect={setSelected} />
               {variant ? <VersionsPanel project={project} variant={variant} /> : null}
+              {variant?.versions[0] ? <VersionRenders orgId={orgId} version={variant.versions[0]} /> : null}
               <Panel title={T.commentsTitle} delay={0.58}>
                 <CommentThread
                   comments={project.comments}

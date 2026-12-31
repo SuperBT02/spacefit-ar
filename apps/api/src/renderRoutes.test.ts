@@ -1,9 +1,10 @@
-import { createRenderResponseSchema, listRendersResponseSchema, ORG_HEADER, renderFileResponseSchema, renderSchema, type RenderJobPayload } from '@spacefit/contracts';
+import { createRenderResponseSchema, guestRendersResponseSchema, listRendersResponseSchema, ORG_HEADER, renderFileResponseSchema, renderSchema, versionSummarySchema, type RenderJobPayload } from '@spacefit/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { MemoryBucket, signedFileStore, type FileStore } from './files';
 import type { RenderLauncher } from './renderRoutes';
 import { MemoryBackend } from './testing/memoryBackend';
+import { seedProject } from './testing/projectFlow';
 
 const API = 'https://api.spacefit.test';
 const ALICE = { id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'alice@atelier-a.test' };
@@ -205,5 +206,81 @@ describe('photoreal renders (EF-34)', () => {
     build(null);
     expect((await list('alice'))?.enabled).toBe(false);
     expect((await reserve('alice')).status).toBe(503);
+  });
+});
+
+describe('renders shown to the invited client', () => {
+  const SONIA = { id: 'dddddddd-0000-4000-8000-000000000004', email: 'sonia@example.test' };
+  const VERSION_DIMENSIONS = { width: 2.12, depth: 0.34, height: 2.36 };
+
+  /** Un rendu réussi aux cotes données, par le parcours complet. */
+  async function rendered(token: string, dimensions: { width: number; depth: number; height: number }, label = 'Bibliothèque du salon'): Promise<string> {
+    const response = await call('POST', '/v1/renders', token, { ...request(label), dimensions });
+    const created = createRenderResponseSchema.parse(await response.json());
+    await upload(created.upload.url, created.upload.headers);
+    expect((await call('POST', `/v1/renders/${created.render.id}/start`, token)).status).toBe(200);
+    return created.render.id;
+  }
+
+  async function project() {
+    const seed = await seedProject(call, 'alice', orgA);
+    expect((await call('POST', `/v1/projects/${seed.projectId}/guests`, 'alice', { email: SONIA.email, name: 'Sonia' })).status).toBe(201);
+    const shared = await call('POST', `/v1/projects/${seed.projectId}/variants/${seed.variantId}/versions`, 'alice', { note: 'Première proposition' });
+    expect(shared.status).toBe(201);
+    return { ...seed, versionId: versionSummarySchema.parse(await shared.json()).id };
+  }
+
+  const guestList = async (token: string, projectId: string) => {
+    const response = await call('GET', `/v1/guest/projects/${projectId}/renders`, token);
+    return response.ok ? guestRendersResponseSchema.parse(await response.json()).renders : null;
+  };
+
+  beforeEach(() => backend.addUser('sonia', SONIA));
+
+  it('joins a render to the version it shows, and only that one', async () => {
+    const seed = await project();
+    const good = await rendered('alice', VERSION_DIMENSIONS);
+    const other = await rendered('alice', { width: 1.8, depth: 0.34, height: 2.1 });
+    const failed = await rendered('alice', VERSION_DIMENSIONS, 'Bibliothèque en panne');
+
+    const attach = (token: string, renderId: string, versionId: string | null) => call('PUT', `/v1/renders/${renderId}/version`, token, { versionId });
+    expect(renderSchema.parse(await (await attach('alice', good, seed.versionId)).json()).versionId).toBe(seed.versionId);
+    const mismatch = await attach('alice', other, seed.versionId);
+    expect(mismatch.status).toBe(409);
+    expect(((await mismatch.json()) as { error: { code: string } }).error.code).toBe('render_mismatch');
+    expect((await attach('alice', failed, seed.versionId)).status).toBe(409);
+    expect((await attach('bob', good, null)).status).toBe(404);
+    expect((await attach('alice', good, crypto.randomUUID())).status).toBe(404);
+  });
+
+  it('shows the invited client the renders of their project, and nothing else', async () => {
+    const seed = await project();
+    const good = await rendered('alice', VERSION_DIMENSIONS);
+    const loose = await rendered('alice', VERSION_DIMENSIONS);
+    expect(await guestList('sonia', seed.projectId)).toEqual([]);
+    await call('PUT', `/v1/renders/${good}/version`, 'alice', { versionId: seed.versionId });
+
+    const seen = await guestList('sonia', seed.projectId);
+    expect(seen).toHaveLength(1);
+    expect(seen?.[0]).toMatchObject({ id: good, versionId: seed.versionId, dimensions: VERSION_DIMENSIONS });
+    // Ni le nom du rendu, ni son état, ni rien de l'atelier.
+    expect(Object.keys(seen?.[0] ?? {}).sort()).toEqual(['createdAt', 'dimensions', 'id', 'recipe', 'sizeBytes', 'versionId']);
+
+    const link = await call('GET', `/v1/guest/projects/${seed.projectId}/renders/${good}/file`, 'sonia');
+    expect(link.status).toBe(200);
+    const image = await app.request(renderFileResponseSchema.parse(await link.json()).url.slice(API.length));
+    expect(image.headers.get('content-type')).toBe('image/png');
+
+    // Un rendu non joint, un autre compte, un projet inconnu : même réponse.
+    expect((await call('GET', `/v1/guest/projects/${seed.projectId}/renders/${loose}/file`, 'sonia')).status).toBe(404);
+    expect(await guestList('bob', seed.projectId)).toBeNull();
+    expect((await call('GET', `/v1/guest/projects/${seed.projectId}/renders/${good}/file`, 'bob')).status).toBe(404);
+    expect(await guestList('sonia', crypto.randomUUID())).toBeNull();
+    // Le client n'a pas accès aux routes de l'atelier.
+    expect((await call('GET', '/v1/renders', 'sonia')).status).toBe(403);
+
+    // Détaché : il disparaît pour le client.
+    await call('PUT', `/v1/renders/${good}/version`, 'alice', { versionId: null });
+    expect(await guestList('sonia', seed.projectId)).toEqual([]);
   });
 });

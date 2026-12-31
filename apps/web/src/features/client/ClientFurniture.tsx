@@ -5,6 +5,7 @@ import { formatDimensions } from '@spacefit/core/units';
 import { arPath } from '@/features/ar/subject';
 import { ProductViewer } from '@/features/catalog/components/ProductViewer';
 import { CommentThread } from '@/features/projects/components/CommentThread';
+import { GuestRenders } from '@/features/render/GuestRenders';
 import { VerdictPill } from '@/features/projects/components/VerdictPill';
 import { formatSpace, longDate, shortDate } from '@/features/projects/format';
 import { brandStyle } from '@/features/showcase/brand';
@@ -123,6 +124,8 @@ export function ClientFurniture({ project, variants, selected, onSelect, onAnswe
                 {state}
               </p>
             ) : null}
+
+            <GuestRenders projectId={project.project.id} versionId={version.id} title={project.project.title} />
 
             <div className="flex flex-col gap-2.5">
               <h2 className="text-base font-semibold tracking-tight">{T.commentsTitle}</h2>

@@ -44,6 +44,8 @@ export const renderSchema = z.object({
   /** Raison d'un échec, en code : `dimension_mismatch`, `renderer_unavailable`, `deadline exceeded`… */
   error: z.string(),
   sizeBytes: z.number().int().positive().nullable(),
+  /** Version figée à laquelle le rendu est joint : le client invité de ce projet le voit. */
+  versionId: z.uuid().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
   finishedAt: z.iso.datetime({ offset: true }).nullable(),
 });
@@ -102,3 +104,21 @@ export const renderReportSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: z.string().trim().min(1).max(60), computeSeconds: z.number().min(0).max(86_400).optional() }),
 ]);
 export type RenderReport = z.infer<typeof renderReportSchema>;
+
+/** Joint un rendu réussi à une version figée (ou l'en détache avec `null`). */
+export const attachRenderRequestSchema = z.strictObject({ versionId: z.uuid().nullable() });
+export type AttachRenderRequest = z.infer<typeof attachRenderRequestSchema>;
+
+/** Ce que le client invité voit d'un rendu : ni nom d'atelier, ni état, ni coût. */
+export const guestRenderSchema = z.object({
+  id: z.uuid(),
+  versionId: z.uuid(),
+  recipe: renderRecipeSchema,
+  dimensions: dimensionsSchema,
+  sizeBytes: z.number().int().positive(),
+  createdAt: z.iso.datetime({ offset: true }),
+});
+export type GuestRender = z.infer<typeof guestRenderSchema>;
+
+export const guestRendersResponseSchema = z.object({ renders: z.array(guestRenderSchema) });
+export type GuestRendersResponse = z.infer<typeof guestRendersResponseSchema>;

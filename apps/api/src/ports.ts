@@ -36,6 +36,7 @@ import type {
   AiBudget,
   AiLimits,
   AssistantUsage,
+  GuestRender,
   Render,
   RenderRecipe,
   RenderUsage,
@@ -258,6 +259,12 @@ export interface RenderData {
   start(renderId: string): Promise<{ ok: true; render: Render; secret: string; inputKey: string; outputKey: string; deadlineAt: string } | { ok: false; reason: 'not_found' | 'not_ready' }>;
   /** Un rendu d'un atelier de l'appelant, ou `null`. */
   get(renderId: string): Promise<StoredRender | null>;
+  /** Joint le rendu à une version figée, ou l'en détache. `mismatch` : les cotes ne sont pas celles de la version. */
+  attach(renderId: string, versionId: string | null): Promise<{ ok: true; render: Render } | { ok: false; reason: 'not_found' | 'not_ready' | 'mismatch' }>;
+  /** Rendus que le client invité voit dans son projet. `null` sans invitation valable. */
+  guestList(projectId: string): Promise<GuestRender[] | null>;
+  /** Clé de l'image d'un rendu visible par le client invité. */
+  guestFile(projectId: string, renderId: string): Promise<{ outputKey: string; sizeBytes: number } | null>;
 }
 
 /* ── Vitrine publique et demandes de devis (phase 4) ─────────────────────────────────── */
