@@ -51,3 +51,41 @@ export const editPlanSchema = z.strictObject({
   message: z.string().trim().min(1).max(600),
 });
 export type EditPlan = z.infer<typeof editPlanSchema>;
+
+/**
+ * Fiche d'un meuble réglable, telle que l'IA la reçoit avec la demande : réglages, bornes du
+ * moment, règles de fabrication, finitions. Cotes en cm, comme dans le configurateur. Aucune
+ * donnée de personne : ni client, ni projet, ni atelier.
+ */
+export const furnitureSheetSchema = z.strictObject({
+  /** Type d'objet, « Bibliothèque sur-mesure ». */
+  kind: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80),
+  params: z
+    .array(
+      z.strictObject({
+        key: identifierSchema,
+        label: z.string().trim().min(1).max(60),
+        kind: z.enum(['length', 'count', 'toggle']),
+        value: z.number().finite(),
+        min: z.number().finite(),
+        max: z.number().finite(),
+        /** Pas d'une cote, en cm. */
+        step: z.number().positive().optional(),
+      }),
+    )
+    .min(1)
+    .max(24),
+  rules: z.array(z.string().trim().min(1).max(240)).max(12),
+  finishes: z.array(z.strictObject({ id: identifierSchema, label: z.string().trim().min(1).max(60) })).min(1).max(24),
+  finishId: identifierSchema,
+});
+export type FurnitureSheet = z.infer<typeof furnitureSheetSchema>;
+
+/** Demande écrite de l'artisan. `answerTo` : la demande d'origine, quand il répond à une question de l'assistant. */
+export const editRequestSchema = z.strictObject({
+  sheet: furnitureSheetSchema,
+  request: z.string().trim().min(1).max(500),
+  answerTo: z.string().trim().min(1).max(500).optional(),
+});
+export type EditRequest = z.infer<typeof editRequestSchema>;
