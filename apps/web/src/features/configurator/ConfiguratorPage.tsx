@@ -12,6 +12,7 @@ import { PhoneHandoff } from '@/features/catalog/components/PhoneHandoff';
 import { ProductViewer } from '@/features/catalog/components/ProductViewer';
 import type { Finish } from '@/features/catalog/data/types';
 import { FitVerdictCard } from '@/features/fit/FitVerdictCard';
+import { RenderPanel } from '@/features/render/RenderPanel';
 import { cn } from '@/lib/cn';
 import { formatPrice } from '@/lib/format';
 import { saveCreation } from '@/lib/persistence/creations';
@@ -236,6 +237,8 @@ function Configurator({ model }: { model: ParametricModel }) {
               </ButtonLink>
             </div>
           </div>
+
+          {orgId && <RenderPanel orgId={orgId} label={`${model.name} sur-mesure`} build={() => model.build(values, finish.materials)} />}
 
           <FitVerdictCard size={size} name={`${model.name} sur-mesure`} onAdjust={adjustToSpace} />
 
