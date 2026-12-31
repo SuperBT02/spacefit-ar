@@ -1362,3 +1362,113 @@ second appareil, arrêt, reprise, passage avant la caméra.
 - La carte du client invité n'a pas été vue à l'écran, seulement testée par l'API et la base.
 - Essai sur un vrai téléphone, et avec un lecteur d'écran.
 - Les pages « Demandes », « Marque » et les détails d'un projet ou d'un fichier n'ont pas de guide.
+
+### 10.15 Phase 5 : ce qui est en place
+
+État au 2026-12-31, sur la branche `claude/project-thread-hw1usb`, partie de la tête de la phase 4. Tout
+tourne en local, avec des ateliers fictifs. Rien n'est déployé sur la version de test en ligne. Plan et
+décisions : https://claude.ai/artifact/RYdHMiDXZ8HcxhnS4eKsvR.
+
+**Décisions de produit** (Rayen, 31/12/2026).
+
+- Modèle de l'assistant : **Claude Sonnet 5.6**, le moins cher qui réussit le jeu des 20 demandes trois
+  fois de suite (20 sur 20, aucune cote fausse ; Opus 5.6 aussi ; Haiku 5.5 échoue). Environ 0,007 $ par demande.
+- Rendu : **Blender Cycles sur Modal**, GPU en région UE. Un service d'images par IA redessine le meuble : écarté.
+- Les demandes à l'assistant partent **hors UE** (l'API Claude n'a pas de région européenne) : accepté pour
+  la phase de test, avec des données fictives ; à trancher avant les vrais clients.
+- Le client invité ne déclenche jamais l'assistant ni un rendu. Sa demande écrite reste un commentaire du projet.
+- Limites par défaut d'un atelier : 50 demandes et 20 rendus par mois. Plafond de dépense : 50 $ par mois,
+  commun à tous les ateliers, pour l'assistant et les rendus.
+- L'assistant ne change les cotes que sur les modèles réglables ; ailleurs, les matières seulement.
+
+**Modification par une demande écrite** (EF-30 à EF-33).
+
+| Où | Quoi |
+| --- | --- |
+| `packages/contracts/src/editPlan.ts` | `EditPlan`, fiche du meuble, fiche d'un fichier importé, contrats de l'API |
+| `packages/core/src/editplan` | `applyEditPlan` : vérifie puis applique en entier, ou rejette en entier |
+| `apps/api/src/assistant` | Consigne et format de réponse (ceux de l'essai), port `Assistant`, Claude, mode simulé |
+| `apps/api/src/assistantRoutes.ts` | `/v1/workshop/assistant`, `/edit`, `/materials` : réserver, interroger, solder |
+| `apps/web/src/features/assistant` | Fiches, proposition « avant, après », panneaux du configurateur et du fichier importé |
+
+- L'IA ne modifie rien : elle rend un plan. L'exécuteur n'arrondit jamais au pas et ne rabat jamais dans
+  les bornes ; un réglage non touché devenu impossible fait rejeter tout le plan.
+- Les noms des champs du plan (`set_param`, `finish_id`…) sont ceux de l'essai : en changer impose de le rejouer.
+- Le plan n'est jamais appliqué par le serveur. Le navigateur le passe à l'exécuteur sur le vrai modèle,
+  mesure l'avant et l'après sur les deux modèles construits (`computeExactBounds`), et l'artisan confirme.
+- Fichier importé : le format de réponse ne contient aucune opération sur une cote ; l'API traite toute
+  réponse qui en porterait une comme illisible, et l'exécuteur la rejette encore.
+- Ce qui part chez le fournisseur : la phrase de l'artisan et la fiche (réglages, bornes, règles, finitions ;
+  ou groupes de pièces et matières permises). Ni compte, ni atelier, ni client, ni fichier.
+- Le texte d'une demande n'est jamais gardé en base : seulement l'état, le modèle, les jetons et le coût.
+
+**Rendu photoréaliste** (EF-34).
+
+| Où | Quoi |
+| --- | --- |
+| `packages/contracts/src/renders.ts` | `RenderRecipe` (trois listes), rendu, demande du worker, rapport |
+| `apps/api/src/renderRoutes.ts` | `/v1/renders`, `/start`, `/file`, `/version`, routes du client, rappel du worker, rendu simulé |
+| `workers/blender` | `spacefit_render` (demande, cadrage, scène Cycles, job) et `modal_app.py` |
+| `apps/web/src/features/render` | Panneau de rendu, images pour le client, galerie du client invité |
+
+- Trois temps : `create_render` réserve l'unité et rend la clé du modèle ; le navigateur envoie le GLB par
+  lien signé ; `start_render` tire le secret du worker. Le résultat ne s'écrit que par `render_report`.
+- Le worker importe le GLB tel quel, le remesure, et ne sort aucune image si les cotes diffèrent de plus
+  de 1 mm ou si le modèle n'est pas posé au sol. L'API refait ce contrôle sur les cotes signées dans le
+  lien de rappel, et vérifie que l'image a bien été écrite.
+- Tout échec rend l'unité : moteur injoignable, calcul interrompu, cotes différentes, image absente,
+  échéance dépassée. Le coût réel reste compté dans la dépense du mois.
+- La caméra est celle de l'application (`frameBounds`, champ vertical de 30°). Repères : un point three
+  `(x, y, z)` devient `(x, -z, y)` dans Blender.
+- Un rendu réussi se joint à une version figée aux mêmes cotes (`attach_render`). Le client invité ne
+  voit, par `guest_renders` et `guest_render`, que ceux de la dernière version figée de son projet.
+- Plusieurs cartes graphiques acceptées : le 31/12/2026, aucun L4 n'a été disponible en région UE pendant 25 minutes.
+
+**Base.** Migrations `20261231100000_assistant`, `20261231150000_renders`, `20261231170000_render_versions`.
+
+- `ai_tasks` et `renders` ne s'écrivent que par des fonctions ; l'empreinte du secret ne se lit pas.
+- Codes : `SF015` limite de demandes, `SF016` plafond atteint, `SF017` limite de rendus, `SF018` rendu
+  aux autres cotes que la version.
+- Une réservation jamais soldée est rendue : 5 minutes pour une demande, l'échéance pour un rendu.
+- La réponse à une question de l'assistant n'est pas décomptée, une fois par question.
+- `private.platform_budget` porte le plafond ; `admin_set_ai_ceiling` exige un motif et l'inscrit au journal.
+
+**Admin.** `/admin/consommation` : dépense réelle du mois face au plafond, usage et limites par atelier.
+Routes `/v1/admin/ai`, `/v1/admin/ai/ceiling`, `/v1/admin/organizations/:id/ai-limits`.
+
+**Réglages de l'API.** `ASSISTANT_MODE` (`mock` ou `claude`), `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`,
+`RENDER_MODE` (`mock` ou `http`), `RENDER_WORKER_URL`, `RENDER_WORKER_TOKEN`. `npm run env:local` met
+les deux modes à `mock` et garde la clé.
+
+**Preuves.**
+
+| Niveau | Outil | Commande |
+| --- | --- | --- |
+| Base seule | pgTAP, 101 assertions de plus (`assistant`, `renders`, `render_versions`) | `npm run db:test` |
+| Cœur : exécuteur | Vitest | `npm run test` |
+| Web : jeu des 20 demandes sur les vrais modèles, 12 réponses piégées | Vitest | `npm run test` |
+| API avec base simulée | Vitest : `assistant`, `assistantRoutes`, `renderRoutes` | `npm run test` |
+| API sur Supabase local | Vitest : assistant, rendus, admin | `npm run test:integration` |
+| Worker de rendu, sans Blender | pytest | `npm run worker:render:test` |
+
+Essais réels : 20 demandes × 3 passes × 3 modèles (1,20 $) ; 7 demandes de matières (0,03 $) ; 3 meubles
+rendus par Cycles et comparés au moteur (cotes identiques, aucun pixel au-delà de 1 px sur 1 600 × 1 200,
+6 s par image) ; 4 rendus avec le worker (`scene.py`). Dans un navigateur, sur la pile locale : la demande
+écrite sur un modèle réglable, et le panneau de rendu avec le rendu simulé.
+
+**Écarts et restes.**
+
+- **Le worker de rendu n'est pas déployé.** Il ne sert qu'une API en ligne : le vrai rendu ne marchera
+  dans l'application qu'avec la phase 5 sur la version de test (secret Modal `spacefit-render`).
+- **La question de l'assistant se répond dans un champ libre**, pas par des boutons de choix comme sur la
+  maquette : des boutons demandent un champ de plus dans le format de réponse, donc de rejouer l'essai.
+- **Une version de projet ne garde pas les réglages du modèle** : l'assistant n'y change pas de cote, et
+  un rendu se lance depuis le modèle réglable. La page du projet propose les rendus aux cotes de la version.
+- Les cotes d'un rendu sont mesurées par le navigateur, pas par l'API : le worker et l'API vérifient
+  que le modèle envoyé a ces cotes, pas qu'il est la version.
+- Écrans non vus dans un navigateur : le bloc admin, le panneau du fichier importé, « Images pour le
+  client » et la galerie du client invité. Parcours Playwright : écrit pour l'assistant, non lancé sur
+  ce poste ; aucun pour les rendus.
+- L'éclairage des trois ambiances est à affiner : le bois sort plus terne que dans le moteur.
+- Le temps d'attente d'un GPU et de démarrage du conteneur n'est pas mesuré.
+- IGES et DXF en calque, cités pour la phase 5 en 10.6, ne sont pas faits.

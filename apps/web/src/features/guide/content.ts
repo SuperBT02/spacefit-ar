@@ -92,7 +92,15 @@ export const PAGE_GUIDES: Readonly<Record<GuidedPage, PageGuide>> = {
         body: 'Saisissez largeur, profondeur et hauteur en centimètres. Le modèle reste dans des cotes réalisables.',
         target: 'section[aria-label="Réglages"]',
       },
+      {
+        title: 'Ou demandez-le en une phrase',
+        body: 'Écrivez « mets-la à 1m80 de large » : l’assistant propose, vous relisez l’avant et l’après, puis vous appliquez. Rien ne change sans vous.',
+      },
       { title: 'Gardez-le', body: 'Enregistrez le meuble dans vos créations, ou ajoutez-le à un projet client.' },
+      {
+        title: 'Faites-en une image',
+        body: 'Le rendu photoréaliste part du modèle exact, aux mêmes cotes. Vous pourrez le montrer à votre client depuis son projet.',
+      },
     ],
   },
   studio: {

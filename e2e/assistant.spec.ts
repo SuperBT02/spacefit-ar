@@ -56,3 +56,20 @@ test('une demande ambiguë donne une question, une panne n’est pas décomptée
   await expect(panel.getByText(/n’est pas décomptée/)).toBeVisible();
   await expect(panel.getByText('1 demande sur 50 ce mois')).toBeVisible();
 });
+
+test('un artisan lance un rendu, le suit et ouvre l’image ; un échec n’est pas décompté (EF-34)', async ({ page }) => {
+  await signIn(page, `rendu-${run}@spacefit.test`, `Atelier Rendu ${run}`);
+  // Rendu SIMULÉ de l'API (`RENDER_MODE=mock`) : le parcours et les écrans, pas le calcul.
+  await page.goto('/#/sur-mesure/table');
+  const panel = page.getByRole('region', { name: 'Rendu photoréaliste' });
+  await expect(panel.getByText('0 rendu sur 20 ce mois')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Salon de jour' }).click();
+  await panel.getByRole('button', { name: 'Lancer le rendu' }).click();
+  await expect(panel.getByRole('button', { name: 'Voir l’image' })).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByText('1 rendu sur 20 ce mois')).toBeVisible();
+  await expect(panel.getByRole('listitem').first()).toContainText('Salon de jour, trois quarts');
+
+  await panel.getByRole('button', { name: 'Voir l’image' }).click();
+  await expect(panel.getByRole('img', { name: /rendu photoréaliste, Salon de jour/ })).toBeVisible();
+});

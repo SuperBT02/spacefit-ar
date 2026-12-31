@@ -79,6 +79,8 @@ npm run dev:saas -w @spacefit/web   # front avec comptes ; API : npm run dev -w 
 npm run worker:cad:setup # installe le convertisseur CAO (Python 3.12, dans workers/cad/.venv)
 npm run worker:cad       # convertisseur local sur http://127.0.0.1:8790/jobs
 npm run worker:cad:test  # ses tests (pytest)
+npm run worker:render:test # tests du worker de rendu, sans Blender (pytest)
+npm run code:local -- adresse   # code de connexion sur la base locale, sans e-mail
 npm run deploy:test      # publie la version de test en ligne (API puis front ; `-- api` ou `-- web` pour un seul)
 ```
 
@@ -96,7 +98,7 @@ packages/core       TypeScript pur, sans React : units, scene, commands, history
 packages/contracts  schémas Zod partagés : API, puis jobs, EditPlan, RenderRecipe
 infra/db            Supabase : migrations SQL, politiques RLS, tests d'isolation pgTAP
 workers/cad         Python : OpenCASCADE et trimesh, conversion et remesure (local ; Modal quand l'API sera en ligne)
-workers/blender     (phases 3 et 5) Python sur Modal : scripts bpy versionnés
+workers/blender     Python sur Modal : rendu Cycles, scripts bpy versionnés (pas encore déployé)
 ```
 
 Dans `apps/web/src` :
@@ -105,7 +107,7 @@ Dans `apps/web/src` :
 app        shell, routes, layout, providers
 three      briques R3F partagées : stage, materials, dimensions, SceneNodeRenderer
 features   catalog | configurator | fit | cutlist | studio | ar | capture | gallery
-           account | projects | client | assets | showcase | admin (cible saas seulement)
+           account | projects | client | assets | showcase | admin | assistant | render (cible saas seulement)
 stores     stores zustand transverses (creations, gallery, prefs)
 lib        persistance IndexedDB, utilitaires navigateur
 ui         design system (Button, Sheet, NumberInputCm…)
@@ -390,6 +392,30 @@ Offres gratuites, comptes fictifs seulement, séparée de la démo publique. Non
   `PAGE_GUIDES`.
 - L'essai à la caméra passe par `GuideGate` : le guide s'affiche avant que la caméra démarre, jamais dessus.
 - Les parcours Playwright coupent le guide (`spacefit.guide = off` dans `playwright.config.ts`).
+
+## Assistant et rendu (phase SaaS 5) — points d'attention
+
+État détaillé : `docs/ARCHITECTURE.md` §10.15.
+
+- **L'IA rend un plan, elle ne modifie rien.** `applyEditPlan` (`core/editplan`) le vérifie puis l'applique en
+  entier, ou le rejette en entier : jamais d'arrondi au pas, jamais de rabat dans les bornes. Le plan n'est
+  jamais appliqué par le serveur ; l'artisan confirme l'avant et l'après, mesurés sur les deux modèles.
+- **La consigne, la fiche et les noms des champs du plan sont ceux de l'essai des 20 demandes** (Sonnet 5.6,
+  20 sur 20 à trois passes). Toute modification se rejoue sur ce jeu avant d'être mise en service.
+- Sur un fichier importé, l'assistant ne change que les matières, dans la palette de l'atelier.
+- **Ne part chez le fournisseur que la phrase de l'artisan et la fiche du meuble.** Ni compte, ni atelier,
+  ni client, ni fichier. Le texte d'une demande n'est jamais gardé en base.
+- `ai_tasks` et `renders` ne s'écrivent que par leurs fonctions : réserver, puis solder avec le secret à
+  usage unique. **Tout échec rend l'unité** (EF-34) ; le coût réel reste compté dans la dépense du mois.
+- Un rendu ne redimensionne, ne déplace ni ne retouche le meuble. Le worker ET l'API vérifient que le modèle
+  rendu a les cotes annoncées, à 1 mm près. Aucune étape générative ne passe sur l'image.
+- `RenderRecipe` : des choix dans des listes, lus par nos scripts `bpy` (`workers/blender`). Aucun code généré.
+- Aucun prix côté atelier ni côté client : des nombres de demandes et de rendus. Les montants sont à l'admin.
+- En développement : `ASSISTANT_MODE=mock` et `RENDER_MODE=mock` (défauts de `npm run env:local`). Le worker
+  de rendu ne sert qu'une API en ligne. Après un changement de `.dev.vars`, relancer l'API.
+- Appliquer une migration nouvelle sans vider la base locale : `npx supabase migration up --workdir infra/db`.
+  `npm run db:reset` efface les comptes locaux : demander à Rayen avant.
+- Connexion locale sans e-mail : `npm run code:local -- adresse`.
 
 ## SaaS : IA et workers
 
