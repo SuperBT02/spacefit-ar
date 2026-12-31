@@ -17,6 +17,8 @@ import { fail, readJson, type Env } from './http';
 import type { Backend, CreationWrite } from './ports';
 import { noMailer, type Mailer } from './mailer';
 import { registerAdminRoutes } from './adminRoutes';
+import type { Assistant } from './assistant/assistant';
+import { registerAssistantRoutes } from './assistantRoutes';
 import { registerAssetRoutes, type AssetOptions } from './assetRoutes';
 import { registerBrandRoutes } from './brandRoutes';
 import { registerDomainRoutes, type DomainOptions } from './domainRoutes';
@@ -34,6 +36,8 @@ export interface AppOptions {
   assets?: AssetOptions;
   /** Domaine de la plateforme et cible DNS des domaines d'ateliers. Absents : sous-domaines et domaines propres inactifs. */
   domains?: DomainOptions;
+  /** Assistant de cotes. Absent : la demande écrite est fermée (503). */
+  assistant?: Assistant;
   /** Horloge de l'espace admin, remplaçable dans les tests. */
   now?: () => Date;
 }
@@ -219,6 +223,7 @@ export function createApp(backend: Backend, options: AppOptions): Hono<Env> {
   registerBrandRoutes(app, backend, options.assets?.files);
   registerDomainRoutes(app, backend, options.domains ?? {});
   registerAssetRoutes(app, backend, options.assets);
+  registerAssistantRoutes(app, options.assistant);
 
   return app;
 }

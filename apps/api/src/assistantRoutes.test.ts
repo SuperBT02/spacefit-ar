@@ -1,0 +1,142 @@
+import { assistantEditResponseSchema, assistantStatusSchema, ORG_HEADER } from '@spacefit/contracts';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app';
+import { mockAssistant, type Assistant, type EditQuestion } from './assistant/assistant';
+import { MemoryBackend } from './testing/memoryBackend';
+
+const ALICE = { id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'alice@atelier-a.test' };
+const BOB = { id: 'bbbbbbbb-0000-4000-8000-000000000002', email: 'bob@atelier-b.test' };
+
+const sheet = {
+  kind: 'Bibliothèque sur-mesure',
+  name: 'Trame',
+  params: [{ key: 'l', label: 'Largeur', kind: 'length', value: 160, min: 60, max: 240, step: 1 }],
+  rules: [],
+  finishes: [{ id: 'chene-argile', label: 'Chêne et argile' }],
+  finishId: 'chene-argile',
+};
+
+let backend: MemoryBackend;
+let orgA: string;
+let orgB: string;
+let seen: EditQuestion[];
+let key = 0;
+
+/** Assistant d'essai : note ce qu'il reçoit, puis répond comme le mode simulé. */
+const spy: Assistant = {
+  async proposeEdit(question) {
+    seen.push(question);
+    const reply = await mockAssistant.proposeEdit(question);
+    return reply.ok ? { ...reply, usage: { model: 'claude-sonnet-5-6', inputTokens: 2480, outputTokens: 150, costUsd: 0.00646 } } : reply;
+  },
+};
+
+function app(assistant: Assistant | null = spy) {
+  return createApp(backend, { allowedOrigins: [], ...(assistant ? { assistant } : {}) });
+}
+
+async function ask(token: string, request: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}, assistant: Assistant | null = spy) {
+  key += 1;
+  const response = await app(assistant).request('/v1/workshop/assistant/edit', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ sheet, request, idempotencyKey: `demande-${String(key).padStart(4, '0')}`, ...extra }),
+  });
+  const body: unknown = await response.json();
+  return { status: response.status, body, ok: response.ok ? assistantEditResponseSchema.parse(body) : null, code: (body as { error?: { code?: string } }).error?.code };
+}
+
+async function status(token: string, headers: Record<string, string> = {}) {
+  const response = await app().request('/v1/workshop/assistant', { headers: { authorization: `Bearer ${token}`, ...headers } });
+  return response.ok ? assistantStatusSchema.parse(await response.json()) : null;
+}
+
+beforeEach(() => {
+  backend = new MemoryBackend();
+  backend.addUser('alice', ALICE);
+  backend.addUser('bob', BOB);
+  orgA = backend.seedOrganization(ALICE, 'Atelier A', 'atelier-a');
+  orgB = backend.seedOrganization(BOB, 'Atelier B', 'atelier-b');
+  seen = [];
+});
+
+describe('assistant de cotes (EF-30 to EF-34)', () => {
+  it('returns the plan and counts the request', async () => {
+    expect((await status('alice'))?.usage).toMatchObject({ limit: 50, used: 0, paused: false });
+    const reply = await ask('alice', 'Passe la largeur à 180 cm.');
+    expect(reply.status).toBe(200);
+    expect(reply.ok?.plan).toMatchObject({ outcome: 'apply', operations: [{ op: 'set_param', key: 'l', value: 180, unit: 'cm' }] });
+    expect(reply.ok?.usage.used).toBe(1);
+  });
+
+  it('sends the provider the request and the furniture sheet, and nothing about the account', async () => {
+    await ask('alice', 'Passe la largeur à 180 cm.');
+    expect(seen).toHaveLength(1);
+    expect(Object.keys(seen[0] ?? {}).sort()).toEqual(['answerTo', 'request', 'sheet']);
+    const sent = JSON.stringify(seen[0]);
+    for (const secret of [ALICE.email, ALICE.id, orgA, 'Atelier A']) expect(sent).not.toContain(secret);
+  });
+
+  it('does not count a request the assistant could not answer (EF-34)', async () => {
+    const failed = await ask('alice', 'panne du service');
+    expect(failed.status).toBe(503);
+    expect(failed.code).toBe('assistant_unavailable');
+    expect((await status('alice'))?.usage.used).toBe(0);
+    const crashed = await ask('alice', 'x', {}, {}, { proposeEdit: async () => Promise.reject(new Error('réseau')) });
+    expect(crashed.status).toBe(503);
+    expect((await status('alice'))?.usage.used).toBe(0);
+    expect(backend.aiTasks.every((task) => task.state === 'released')).toBe(true);
+  });
+
+  it('does not count the answer to a question (EF-32), once', async () => {
+    const question = await ask('alice', 'Ajoute 10 à la largeur.');
+    expect(question.ok?.plan.outcome).toBe('clarify');
+    const answer = await ask('alice', '10 cm', { answerTo: 'Ajoute 10 à la largeur.', followUp: question.ok?.task });
+    expect(answer.status).toBe(200);
+    expect(seen[1]).toMatchObject({ request: '10 cm', answerTo: 'Ajoute 10 à la largeur.' });
+    expect(answer.ok?.usage.used).toBe(1);
+    const again = await ask('alice', '10 mm', { answerTo: 'Ajoute 10 à la largeur.', followUp: question.ok?.task });
+    expect(again.ok?.usage.used).toBe(2);
+  });
+
+  it('stops at the workshop limit without calling the provider', async () => {
+    backend.assistantLimit = 1;
+    expect((await ask('alice', 'Passe la largeur à 180 cm.')).status).toBe(200);
+    const refused = await ask('alice', 'Passe la largeur à 180 cm.');
+    expect(refused.status).toBe(403);
+    expect(refused.code).toBe('assistant_quota_reached');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('pauses for every workshop once the monthly ceiling is reached', async () => {
+    backend.aiCeilingUsd = 0.006;
+    expect((await ask('alice', 'Passe la largeur à 180 cm.')).status).toBe(200);
+    const paused = await ask('bob', 'Passe la largeur à 180 cm.');
+    expect(paused.status).toBe(503);
+    expect(paused.code).toBe('assistant_paused');
+    expect((await status('bob'))?.usage.paused).toBe(true);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('keeps each workshop usage apart and refuses another workshop', async () => {
+    await ask('alice', 'Passe la largeur à 180 cm.');
+    expect((await status('bob'))?.usage.used).toBe(0);
+    expect((await ask('bob', 'Passe la largeur à 180 cm.', {}, { [ORG_HEADER]: orgA })).status).toBe(403);
+    expect(await status('bob', { [ORG_HEADER]: orgA })).toBeNull();
+    expect(backend.aiTasks.filter((task) => task.orgId === orgB)).toHaveLength(0);
+  });
+
+  it('refuses the same request sent twice, a malformed one, and says when the assistant is not configured', async () => {
+    const body = { sheet, request: 'Passe la largeur à 180 cm.', idempotencyKey: 'meme-cle-0001' };
+    const send = () => app().request('/v1/workshop/assistant/edit', { method: 'POST', headers: { authorization: 'Bearer alice', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(409);
+    expect((await ask('alice', '')).status).toBe(400);
+    expect((await ask('alice', 'x'.repeat(501))).status).toBe(400);
+    expect((await ask('alice', 'x', { sheet: { ...sheet, client: 'Mme Mansour' } })).status).toBe(400);
+    const closed = await ask('alice', 'x', {}, {}, null);
+    expect(closed.status).toBe(503);
+    const off = await createApp(backend, { allowedOrigins: [] }).request('/v1/workshop/assistant', { headers: { authorization: 'Bearer alice' } });
+    expect(assistantStatusSchema.parse(await off.json()).enabled).toBe(false);
+  });
+});

@@ -89,3 +89,36 @@ export const editRequestSchema = z.strictObject({
   answerTo: z.string().trim().min(1).max(500).optional(),
 });
 export type EditRequest = z.infer<typeof editRequestSchema>;
+
+/** Usage de l'assistant dans l'atelier actif. Des nombres de demandes, jamais un montant. */
+export const assistantUsageSchema = z.object({
+  limit: z.number().int().nonnegative(),
+  used: z.number().int().nonnegative(),
+  /** Vrai quand le plafond de la plateforme est atteint : l'assistant est en pause pour tous. */
+  paused: z.boolean(),
+  /** Début du mois suivant : la limite et la pause repartent de là. */
+  resumesAt: z.iso.datetime({ offset: true }),
+});
+export type AssistantUsage = z.infer<typeof assistantUsageSchema>;
+
+export const assistantStatusSchema = z.object({
+  /** Faux quand cet environnement n'a pas d'assistant configuré. */
+  enabled: z.boolean(),
+  usage: assistantUsageSchema,
+});
+export type AssistantStatus = z.infer<typeof assistantStatusSchema>;
+
+export const assistantEditRequestSchema = editRequestSchema.extend({
+  /** Même clé pour une même demande : un nouvel essai ne la compte pas deux fois. */
+  idempotencyKey: z.string().regex(/^[a-zA-Z0-9_-]{8,120}$/),
+  /** Tâche dont l'artisan répond à la question : sa réponse n'est pas décomptée. */
+  followUp: z.uuid().optional(),
+});
+export type AssistantEditRequest = z.infer<typeof assistantEditRequestSchema>;
+
+export const assistantEditResponseSchema = z.object({
+  task: z.uuid(),
+  plan: editPlanSchema,
+  usage: assistantUsageSchema,
+});
+export type AssistantEditResponse = z.infer<typeof assistantEditResponseSchema>;

@@ -22,3 +22,12 @@ JOBS_MODE=mock
 # Convertisseur local : `npm run worker:cad`. En ligne : le point d'entrée Modal, avec son jeton.
 # CAD_WORKER_URL=http://127.0.0.1:8790/jobs
 # CAD_WORKER_TOKEN=
+
+# Assistant de cotes (phase 5). `mock` : réponses enregistrées des 20 demandes de l'essai, sans appel
+# ni dépense. `claude` : appels réels, avec la clé ci-dessous. Absent : la demande écrite est fermée.
+ASSISTANT_MODE=mock
+# Clé de l'API Claude, créée dans la Console (espace de travail avec une limite de dépense).
+# Elle ne va JAMAIS dans le dépôt, ni dans une variable VITE_, ni dans une conversation.
+# ANTHROPIC_API_KEY=sk-ant-...
+# Modèle, parmi ceux dont le tarif est connu de l'API. Par défaut : claude-sonnet-5-6, retenu par l'essai.
+# ASSISTANT_MODEL=claude-sonnet-5-6

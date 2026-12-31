@@ -30,6 +30,8 @@ const has = (name) => kept.some((line) => line.split('=')[0].trim() === name);
 const added = [
   ...(has('FILES_SIGNING_SECRET') ? [] : [`FILES_SIGNING_SECRET=${randomBytes(32).toString('hex')}`]),
   ...(has('JOBS_MODE') ? [] : ['JOBS_MODE=mock']),
+  // Assistant de cotes : réponses enregistrées, sans appel ni dépense, tant qu'on n'a pas choisi `claude`.
+  ...(has('ASSISTANT_MODE') ? [] : ['ASSISTANT_MODE=mock']),
 ];
 writeFileSync(
   'apps/api/.dev.vars',

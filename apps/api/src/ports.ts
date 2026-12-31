@@ -33,6 +33,7 @@ import type {
   Door,
   Guest,
   GuestProject,
+  AssistantUsage,
   GuideState,
   GuideUpdateRequest,
   Organization,
@@ -73,6 +74,7 @@ export interface UserData {
   contentAccessLog(orgId: string): Promise<{ at: string; detail: string; reason: string }[] | null>;
   admin: AdminData;
   guide: GuideData;
+  assistant: AssistantData;
   showcase: ShowcaseData;
   branding: BrandingData;
   listCreations(orgId: string): Promise<CreationSummary[]>;
@@ -138,6 +140,25 @@ export interface ProjectData {
   guestDecide(projectId: string, versionId: string, decision: Decision, comment: string): Promise<ProjectResult<Approval>>;
   /** Carte d'accueil du client : déjà vue ? Avec `mark`, elle est notée vue. `null` sans invitation valide. */
   guestGuide(projectId: string, mark: boolean): Promise<boolean | null>;
+}
+
+/**
+ * Quota de l'assistant de cotes (EF-34) : réserver, puis solder avec le secret rendu à la réservation.
+ * Une demande en échec est rendue ; son coût réel est gardé dans les deux cas.
+ */
+export interface AssistantData {
+  usage(orgId: string): Promise<AssistantUsage | null>;
+  reserve(orgId: string, idempotencyKey: string, followUp?: string): Promise<{ ok: true; task: string; secret: string } | { ok: false; reason: 'duplicate' | 'quota_reached' | 'paused' | 'forbidden' }>;
+  settle(task: string, secret: string, result: AssistantSettlement): Promise<void>;
+}
+
+export interface AssistantSettlement {
+  succeeded: boolean;
+  outcome: 'apply' | 'clarify' | 'refuse' | null;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
 }
 
 /** Guide de première connexion de l'utilisateur, dans un atelier. `null` s'il n'en est pas membre. */

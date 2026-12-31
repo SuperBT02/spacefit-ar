@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { claudeAssistant, mockAssistant, type Assistant } from './assistant/assistant';
 import type { AssetOptions } from './assetRoutes';
 import { signedFileStore, type Bucket } from './files';
 import { httpLauncher } from './jobs';
@@ -36,6 +37,12 @@ interface Bindings {
   CAD_WORKER_URL?: string;
   /** Jeton d'accès au convertisseur (secret). */
   CAD_WORKER_TOKEN?: string;
+  /** Clé de l'API Claude (secret). Jamais dans le dépôt ni côté navigateur. */
+  ANTHROPIC_API_KEY?: string;
+  /** `mock` : réponses enregistrées, sans appel. `claude` : appels réels, si la clé est là. Absent : assistant fermé. */
+  ASSISTANT_MODE?: string;
+  /** Modèle de l'assistant, parmi ceux dont le tarif est connu. Par défaut : celui retenu par l'essai. */
+  ASSISTANT_MODEL?: string;
   /** Domaine de la plateforme, pour les sous-domaines d'ateliers : `spacefit.app`. Absent tant qu'il n'est pas acheté. */
   BASE_DOMAIN?: string;
   /** Cible du CNAME des domaines propres : `domaines.spacefit.app`. */
@@ -70,10 +77,18 @@ function assetOptions(env: Bindings): AssetOptions | undefined {
   return { ...common, launcher: null };
 }
 
+/** Assistant de cotes, ou rien si l'environnement n'est pas réglé. Une clé seule ne suffit pas : le mode se choisit. */
+function assistantOf(env: Bindings): Assistant | undefined {
+  if (env.ASSISTANT_MODE === 'mock') return mockAssistant;
+  if (env.ASSISTANT_MODE === 'claude' && env.ANTHROPIC_API_KEY) return claudeAssistant({ apiKey: env.ANTHROPIC_API_KEY, model: env.ASSISTANT_MODEL });
+  return undefined;
+}
+
 /** Point d'entrée Cloudflare Workers. */
 export default {
   fetch(request: Request, env: Bindings): Response | Promise<Response> {
     const assets = assetOptions(env);
+    const assistant = assistantOf(env);
     const app = createApp(supabaseBackend({ url: env.SUPABASE_URL, publishableKey: env.SUPABASE_PUBLISHABLE_KEY }), {
       allowedOrigins: (env.ALLOWED_ORIGINS ?? '')
         .split(',')
@@ -82,6 +97,7 @@ export default {
       mailer: env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM }) : noMailer,
       ...(env.WEB_APP_URL ? { webUrl: env.WEB_APP_URL } : {}),
       ...(assets ? { assets } : {}),
+      ...(assistant ? { assistant } : {}),
       domains: { ...(env.BASE_DOMAIN ? { baseDomain: env.BASE_DOMAIN } : {}), ...(env.DOMAIN_CNAME_TARGET ? { cnameTarget: env.DOMAIN_CNAME_TARGET } : {}) },
     });
     return app.fetch(request);

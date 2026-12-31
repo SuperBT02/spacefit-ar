@@ -1,4 +1,4 @@
-import type { AdminOrganization, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
+import type { AdminOrganization, AssistantUsage, AuditLine, Creation, CreationSummary, GuideState, Organization, OrgLimits, OrgRole, OrgStatus, UsageRow } from '@spacefit/contracts';
 import type { AdminData, AdminResult, AuthUser, Backend, CreationWrite, PublicData, UserData, WorkerData } from '../ports';
 import { memoryAssets, memoryWorker, stored as storedAsset, type AssetHost, type MemoryAsset } from './memoryAssets';
 import { memoryProjects, type MemoryProject } from './memoryProjects';
@@ -41,11 +41,27 @@ export class MemoryBackend implements Backend {
   /** Guide de première connexion : `atelier/utilisateur` → état. */
   readonly guides = new Map<string, GuideState>();
   readonly guestGuides = new Set<string>();
+  /** Tâches de l'assistant, comme la table `ai_tasks`. */
+  readonly aiTasks: { id: string; orgId: string; userId: string; key: string; secret: string; state: 'reserved' | 'confirmed' | 'released'; counted: boolean; follows: string | null; outcome: string | null; costUsd: number }[] = [];
+  /** Demandes à l'assistant autorisées par atelier et par mois (50 dans la base). */
+  assistantLimit = 50;
+  /** Plafond de dépense du mois, en dollars (50 dans la base). */
+  aiCeilingUsd = 50;
   /** Conversions autorisées par organisation (50 dans la base). */
   conversionQuota = 50;
   /** Nombre de requêtes arrivées jusqu'à la base pour une organisation interdite. */
   deniedByDatabase = 0;
   private clock = Date.parse('2026-12-24T12:00:00Z');
+
+  private assistantUsage(orgId: string): AssistantUsage {
+    const spent = this.aiTasks.reduce((sum, task) => sum + task.costUsd, 0);
+    return {
+      limit: this.assistantLimit,
+      used: this.aiTasks.filter((task) => task.orgId === orgId && task.counted && task.state !== 'released').length,
+      paused: spent >= this.aiCeilingUsd,
+      resumesAt: '2027-01-01T00:00:00+00:00',
+    };
+  }
 
   /** Avance l'horloge de la base (pour faire expirer une invitation). */
   advance(milliseconds: number): void {
@@ -361,6 +377,29 @@ export class MemoryBackend implements Backend {
           if (request.action === 'restart') Object.assign(state, { seen: [], stopped: false });
           this.guides.set(key, state);
           return structuredClone(state);
+        },
+      },
+      assistant: {
+        usage: async (orgId) => (memberOrg(orgId) ? this.assistantUsage(orgId) : null),
+        reserve: async (orgId, key, followUp) => {
+          if (!memberOrg(orgId)) return { ok: false, reason: 'forbidden' };
+          if (this.aiTasks.some((task) => task.orgId === orgId && task.key === key)) return { ok: false, reason: 'duplicate' };
+          const usage = this.assistantUsage(orgId);
+          if (usage.paused) return { ok: false, reason: 'paused' };
+          const question = this.aiTasks.find((task) => task.id === followUp && task.orgId === orgId && task.userId === user.id && task.state === 'confirmed' && task.outcome === 'clarify');
+          const isAnswer = question !== undefined && !this.aiTasks.some((task) => task.follows === question.id);
+          if (!isAnswer && usage.used >= usage.limit) return { ok: false, reason: 'quota_reached' };
+          const task = { id: crypto.randomUUID(), orgId, userId: user.id, key, secret: crypto.randomUUID(), state: 'reserved' as const, counted: !isAnswer, follows: isAnswer ? question.id : null, outcome: null, costUsd: 0 };
+          this.aiTasks.push(task);
+          return { ok: true, task: task.id, secret: task.secret };
+        },
+        settle: async (id, secret, result) => {
+          const task = this.aiTasks.find((candidate) => candidate.id === id && candidate.secret === secret);
+          if (!task) throw new Error('task not found');
+          if (task.state !== 'reserved') return;
+          task.state = result.succeeded ? 'confirmed' : 'released';
+          task.outcome = result.succeeded ? result.outcome : null;
+          task.costUsd = result.costUsd;
         },
       },
       showcase: memoryShowcase(this.showcaseHost(memberOrg, now)),

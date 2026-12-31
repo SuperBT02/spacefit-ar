@@ -32,6 +32,10 @@ export const API_ERROR_CODES = [
   'unsupported_image',
   'domain_not_allowed',
   'domain_taken',
+  // Assistant de cotes (phase 5)
+  'assistant_quota_reached',
+  'assistant_paused',
+  'assistant_unavailable',
   // Matières de l'atelier
   'material_not_in_palette',
   'internal',

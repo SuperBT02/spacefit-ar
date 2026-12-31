@@ -1,4 +1,4 @@
-import { creationSchema, creationSummarySchema, guideStateSchema, organizationSchema, type Creation, type CreationSummary, type Organization } from '@spacefit/contracts';
+import { assistantUsageSchema, creationSchema, creationSummarySchema, guideStateSchema, organizationSchema, type Creation, type CreationSummary, type Organization } from '@spacefit/contracts';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { AuthUser, Backend, CreationWrite, UserData } from './ports';
@@ -112,6 +112,36 @@ function userData(client: SupabaseClient): UserData {
         if (error?.code === 'SF404') return null;
         if (error) throw new DatabaseError('update_guide', error);
         return guideStateSchema.parse(data);
+      },
+    },
+    assistant: {
+      async usage(orgId) {
+        const { data, error } = await client.rpc('assistant_usage', { target_org: orgId });
+        if (error) throw new DatabaseError('assistant_usage', error);
+        return data === null ? null : assistantUsageSchema.parse(data);
+      },
+      async reserve(orgId, idempotencyKey, followUp) {
+        const { data, error } = await client.rpc('reserve_assistant', { target_org: orgId, idem: idempotencyKey, follow_up: followUp ?? null });
+        if (error?.code === 'SF015') return { ok: false, reason: 'quota_reached' };
+        if (error?.code === 'SF016') return { ok: false, reason: 'paused' };
+        if (error?.code === 'SF404') return { ok: false, reason: 'forbidden' };
+        if (error) throw new DatabaseError('reserve_assistant', error);
+        const reserved = data as { task: string | null; secret?: string };
+        if (reserved.task === null || reserved.secret === undefined) return { ok: false, reason: 'duplicate' };
+        return { ok: true, task: reserved.task, secret: reserved.secret };
+      },
+      async settle(task, secret, result) {
+        const { error } = await client.rpc('settle_assistant', {
+          target_task: task,
+          secret,
+          succeeded: result.succeeded,
+          task_outcome: result.outcome,
+          used_model: result.model,
+          tokens_in: result.inputTokens,
+          tokens_out: result.outputTokens,
+          cost: result.costUsd,
+        });
+        if (error) throw new DatabaseError('settle_assistant', error);
       },
     },
     showcase: supabaseShowcase(client),
